@@ -85,6 +85,7 @@ import {
 import { CliError } from '../exec.ts';
 import { skillDriftRows } from './skills.ts';
 import { discoverClones, paletteOf, requireClone, type Clone } from '../fleet.ts';
+import { nodeVersionRefreshLine, refreshNodeVersion } from '../node-version.ts';
 import { applyArtifact, type Artifact } from '../generate/index.ts';
 import { themeArtifact, themeName, themePath } from '../generate/theme-json.ts';
 import {
@@ -1363,6 +1364,48 @@ const reportShellHook = (hangar: Hangar): readonly string[] => {
  * tool. A dozen green rows on every run is a wall people learn to scroll past, and the recommended
  * tools stay out of here entirely: `setup` is where you are choosing what to install.
  */
+/*
+ * Whether `.hangar/node-version` holds what the managed repo's default branch pins
+ * (`node-version.ts`). Counted, because `--fix` closes it; a skip -- no Node step, a pin below the
+ * CLI's floor -- is a fact about the repo and only noted.
+ */
+const reportNodeVersion = (
+  hangar: Hangar,
+  clones: readonly Clone[],
+  fix: boolean,
+): readonly string[] => {
+  const label = 'node follows default';
+  const refresh = refreshNodeVersion(hangar, clones, !fix);
+  const { followed, previous, outcome } = refresh;
+  if (followed.kind === 'skip') {
+    ok(`${label.padEnd(22)} ${pc.dim(`not followed — ${followed.reason}`)}`);
+    note(
+      previous === undefined
+        ? 'The hangar runs the tracked .nvmrc.'
+        : `${tildify(hangar.paths.nodeVersionFile)} still says ${previous}; delete it to fall back to the tracked .nvmrc.`,
+    );
+    return [];
+  }
+  if (outcome === 'unchanged') {
+    ok(`${label.padEnd(22)} ${pc.dim(`Node ${followed.version}`)}`);
+    return [];
+  }
+  if (outcome === 'written') {
+    ok(`wrote ${tildify(hangar.paths.nodeVersionFile)}`);
+    note(nodeVersionRefreshLine(refresh) ?? '');
+    return [];
+  }
+  const message =
+    previous === undefined
+      ? `${tildify(hangar.paths.nodeVersionFile)} is missing — the hangar runs the tracked .nvmrc, not the repo's Node ${followed.version}`
+      : `${tildify(hangar.paths.nodeVersionFile)} says ${previous}, the repo's default branch pins ${followed.version}`;
+  warn(message);
+  note(
+    '`hangar doctor --fix` writes it; `sync`, `checkout-default`, `catch-up` and `tmp merge` do too.',
+  );
+  return [message];
+};
+
 const reportEnvironmentRow = (hangar: Hangar): readonly string[] => {
   const report = inspectEnvironment(hangar.root);
   if (report.missingRequired.length === 0) {
@@ -1969,6 +2012,7 @@ export const doctor = (hangar: Hangar, ref: string | undefined, opts: DoctorOpti
    */
   reportPlatform();
   hangarWarnings.push(...reportEnvironmentRow(hangar));
+  hangarWarnings.push(...reportNodeVersion(hangar, all, opts.fix === true));
   hangarWarnings.push(...reportSecretVariables(hangar, opts.fix === true));
 
   const { driver, source } = terminal(hangar);

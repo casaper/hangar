@@ -42,7 +42,7 @@ Facts already probed:
   - Run every gate under Node 26: `pnpm golden` (diff only the manifest's platform rows), the MCP
     probe (nothing on stderr), and `pnpm deps:survey` (the `@types/node` row now tracks 26).
 
-- [ ] **2. The resolver and the generated file.** This is `feat(doctor)`.
+- [x] **2. The resolver and the generated file.** This is `feat(doctor)`.
   - Add a new module `src/node-version.ts`.
     - **A pure part:** `followedNodeVersion(raw: string | undefined, floorMajor: number)`
       returns either `{ version }` or `{ skip: reason }`. The skip reasons are: no step declares
@@ -79,7 +79,7 @@ Facts already probed:
     and whitespace input is parsed, a missing source is skipped, and the path is under `.hangar/`. Also add one case to
     `two-hangars.test.ts` if the reader caches anything; it should not.
 
-- [ ] **3. Refresh after fetches and at `SessionEnd`.** This is `feat(sync)`.
+- [x] **3. Refresh after fetches and at `SessionEnd`.** This is `feat(sync)`.
   - Call `refreshNodeVersion` after the fetch in `commands/sync.ts`, `commands/checkout-default.ts`
     and `commands/catch-up.ts`, and at the end of `tmp merge` (`commands/tmp.ts`, or wherever
     `tmp merge` lives). Each call honours `-n`/`--quiet`.
@@ -88,7 +88,7 @@ Facts already probed:
     sessions". Keep that text in a pure builder.
   - When `tmp merge` runs with `--quiet` it prints nothing.
 
-- [ ] **4. Docs.** This is `docs(...)`, folded into the commits above where they belong.
+- [x] **4. Docs.** This is `docs(...)`, folded into the commits above where they belong.
   - `app/CLAUDE.md`: in the untracked inventory, add `.hangar/node-version` and name its writers.
     Also update the `hangar_use_node` line (~L84) and the `.nvmrc` pair paragraph.
   - Also update:
@@ -101,6 +101,16 @@ Facts already probed:
       tmp merge and doctor now refresh it).
   - Grep `nvmrc` across both `CLAUDE.md`s, `.claude/modes/*.md` and both skills before
     committing.
+
+### Deviations in 2–4
+
+- Tasks 2–4 are one `feat(doctor)` commit, because the shared `refreshNodeVersionQuietly` ties
+  the code for 2 and 3 together.
+- Every trigger resolves across all clones (~0.4s for 16), never just the one that fetched. A
+  fetch of a sibling's ref would leave the fetching clone's `origin/<default>` stale.
+- The environment row is renamed to `node (pinned)`. The golden delta is exactly the three
+  `setup-dry-*.txt` rows.
+- `tryDefaultBranch` supplies the branch, so a config without one skips rather than throwing.
 
 ## Verification
 

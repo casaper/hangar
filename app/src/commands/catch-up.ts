@@ -5,6 +5,7 @@ import { openPullRequests, repoRef } from '../bitbucket.ts';
 import { tryDefaultBranch } from '../config/default-branch.ts';
 import { CliError } from '../exec.ts';
 import type { Clone } from '../fleet.ts';
+import { refreshNodeVersionQuietly } from '../node-version.ts';
 import {
   conflictedFiles,
   currentBranch,
@@ -531,6 +532,7 @@ const start = async (hangar: Hangar, clone: Clone, opts: CatchUpOptions): Promis
   const fetched = git(repo, fetchArgv);
   if (!fetched.ok)
     restoreAndThrow(new CliError(`fetch failed in ${clone.name}`, fetched.stderr.trim()));
+  refreshNodeVersionQuietly(hangar, false);
   if (!refExists(repo, target.ref)) {
     restoreAndThrow(new CliError(`${target.ref} does not exist, even after fetching`));
   }

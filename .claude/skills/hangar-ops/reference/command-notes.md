@@ -482,6 +482,15 @@ Drift is never fatal and never blocks anything. What it costs is recoverability:
 is a config nobody can rebuild. If you see it, the fix is a hand edit to the example — nothing
 generates it.
 
+## The hangar's own Node follows the repo
+
+`.hangar/node-version` holds the Node pin of the managed repo's default branch, and the hangar
+root's `.envrc` loads it in place of `.nvmrc`. `sync`, `checkout-default`, `catch-up` and
+`tmp merge` refresh it after their fetch and print one line only when it moved; `doctor` reports
+drift and `--fix` writes it. A move reaches root shells by itself (direnv watches the file). The
+tmux server needs `hangar colours sync`, and the two mode sessions need `hangar up --restart`,
+which is the user's.
+
 ## `ci` reads CI, and only reads it
 
 `hangar ci status | log | tests | jobs` is what a clone's agent runs when the user asks why a

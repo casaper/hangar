@@ -43,7 +43,7 @@ if ! command -v node >/dev/null 2>&1 || [ ! -d "$hangar/app/node_modules" ]; the
   echo >&2
   if ! command -v node >/dev/null 2>&1; then
     echo "  There is no \`node\` on PATH, so direnv has not loaded this hangar's toolchain." >&2
-    echo "  It is what provides Node (from .nvmrc), pnpm, and \`hangar\` itself." >&2
+    echo "  It is what provides Node (from .hangar/node-version or .nvmrc), pnpm, and \`hangar\` itself." >&2
     echo >&2
     echo "    cd $hangar && direnv allow" >&2
   else

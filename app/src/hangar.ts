@@ -134,6 +134,8 @@ export type HangarPaths = {
   readonly vscodeBookmarksLock: string;
   /** Held for the length of one real `tmp merge`; `tmp-merge-lock.ts` has why. */
   readonly tmpMergeLock: string;
+  /** The Node version this hangar follows, generated; `node-version.ts` has why. */
+  readonly nodeVersionFile: string;
   /**
    * One statusline script for every clone; it derives the hue from its stdin payload.
    *
@@ -226,6 +228,7 @@ export const pathsFor = (
     vscodeBookmarksState: join(root, '.hangar', 'vscode-bookmarks.json'),
     vscodeBookmarksLock: join(root, '.hangar', 'vscode-bookmarks.lock'),
     tmpMergeLock: join(root, '.hangar', 'tmp-merge.lock'),
+    nodeVersionFile: join(root, '.hangar', 'node-version'),
     statuslineScript: join(claudeDir, `${id}-clone-statusline.sh`),
     memory: join(claudeDir, `${id}-memory`),
   });

@@ -79,6 +79,12 @@ Above the clones it also:
 - warns when a declared `editor.rootPathKeys` table has no file in any clone to apply it to;
 - compares `forge.defaultBranch` with each clone's `origin/HEAD` and only warns
   (`reference/config.md`);
+- holds `.hangar/node-version` to the Node pin on the newest clone's `origin/<default>`
+  (`node follows default`) and writes it under `--fix`. It counts, because `--fix` closes it; a
+  repo with no Node step or a pin below the CLI's floor is a fact and only noted. `sync`,
+  `checkout-default`, `catch-up` and `tmp merge` run the same refresh after they fetch, across
+  every clone rather than the one that fetched, so a fetch of a sibling's ref cannot move the
+  version backwards;
 - reports the two mode settings files without repairing them, and migrates a legacy
   `colour-assignments.json`.
 

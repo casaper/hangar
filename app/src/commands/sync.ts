@@ -4,6 +4,7 @@ import { openPullRequests, repoRef, type PullRequest } from '../bitbucket.ts';
 import { requireDefaultBranch } from '../config/default-branch.ts';
 import { CliError } from '../exec.ts';
 import { discoverClones, knownClonesHint, requireClone, type Clone } from '../fleet.ts';
+import { refreshNodeVersionQuietly } from '../node-version.ts';
 import {
   conflictedFiles,
   currentBranch,
@@ -903,6 +904,7 @@ const integrate = async (
     restoreStash(clone, run.stashLabel);
     throw new CliError(`fetch failed in ${clone.name}`, fetched.stderr.trim());
   }
+  refreshNodeVersionQuietly(hangar, false);
 
   // 4. the target has to EXIST before anything is integrated onto it. Refusing here rather
   //    than falling back to the default branch is the point: a rebase onto the wrong base is

@@ -139,7 +139,10 @@ Two consequences worth knowing up front:
 `.nvmrc` Node version per directory — both are honoured, by direnv at the hangar root and by
 `hangar install` inside a clone; fnm is preferred only because it is a real binary and answers
 faster). On macOS, Homebrew as well — it is where the GNU userland and every install hint come
-from. Node 26 (`.nvmrc`), and `pnpm`, which direnv activates for you.
+from. Node 26 (`.nvmrc`), and `pnpm`, which direnv activates for you. Once `hangar doctor --fix`
+has run, the hangar root runs the Node your repo's default branch pins instead (the first
+`repo.install[]` step with a `nodeVersionFile`), kept current by every `sync`, `checkout-default`,
+`catch-up` and `tmp merge`.
 
 `lsof` is the one that looks optional and is not: it is how a running process is attributed to a
 clone at all — a live Claude Code session by its working directory, a dev server by its listening

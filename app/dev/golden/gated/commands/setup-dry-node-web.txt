@@ -4,7 +4,7 @@ hangar setup — %SETUP%
 Environment
 ok  git                found
 ok  direnv             found
-ok  node (.nvmrc)      found
+ok  node (pinned)      found
 ok  pnpm               found
 ok  lsof               found
 ok  jq                 found

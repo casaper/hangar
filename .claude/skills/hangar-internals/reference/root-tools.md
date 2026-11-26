@@ -132,3 +132,11 @@ rather than `hangar` subcommands, what each refuses, and how `personal-skills/` 
   order, deliberately. The probe is last and conditional in both: an Intel Mac without
   `brew shellenv` in its profile has the variable unset, and stopping at the default aborts the
   whole `.envrc` on a machine that has Homebrew.
+- **Which file `hangar_use_node` reads is `.envrc`'s choice**: the generated
+  `.hangar/node-version` when it is non-empty, else the tracked `.nvmrc`, with a `watch_file` on
+  the generated one even while it is absent so its first write reloads every root shell. The
+  generated file follows the managed repo's default branch (`src/node-version.ts`). A hard link
+  from `.nvmrc` into a clone was tried first and did not survive: a checkout replaces the file,
+  and the link silently became a copy with a different inode. Rewriting the tracked `.nvmrc`
+  instead would be a merge conflict on every pull, with a value that is per hangar. The tracked
+  pair stays the CLI's floor, and a repo pin below it is reported, never followed.

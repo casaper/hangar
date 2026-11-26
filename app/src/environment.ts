@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { onPath } from './exec.ts';
 import { platform } from './platform/index.ts';
 import { home } from './user-paths.ts';
+import { NODE_VERSION_FILE, parseNodePin } from './node-version.ts';
 
 /**
  * The external programs Hangar depends on, and the ones it merely wants.
@@ -61,28 +62,36 @@ const nvmPresent = (): boolean => {
 };
 
 /**
- * Is the running Node the version this hangar pins in `.nvmrc`?
+ * Is the running Node the version this hangar pins?
  *
  * A PRESENCE check would be worthless: this code is running under Node, so `node` is on PATH
  * by construction and the row could never go red. What actually goes wrong is the version --
  * a shell where direnv has not loaded, or an fnm that never installed the pinned release,
- * runs the CLI under whatever Node happens to come first on PATH. `.nvmrc` and `app/.nvmrc`
- * are a pair, so the hangar root's copy is the authority.
+ * runs the CLI under whatever Node happens to come first on PATH.
  *
- * A missing or unparseable `.nvmrc` reports OK rather than inventing a failure: whether the
- * hangar pins a version at all is its own business, and its absence is not this check's
- * finding.
+ * The pin is the one `.envrc` loads: the generated `.hangar/node-version` (the managed repo's
+ * default branch, `node-version.ts`) when it exists, else the tracked `.nvmrc`. An exact pin is
+ * compared exactly, a bare major by major -- so a shell still on 26.0 fails a 26.13.1 pin.
+ *
+ * A missing or unparseable pin reports OK rather than inventing a failure: whether the hangar
+ * pins a version at all is its own business, and its absence is not this check's finding.
  */
-const nodeMatchesNvmrc = (root: string): boolean => {
-  let pinned: string;
-  try {
-    pinned = readFileSync(join(root, '.nvmrc'), 'utf8');
-  } catch {
-    return true;
+export const nodeMatchesPin = (pinned: string | undefined, running: string): boolean => {
+  if (pinned === undefined) return true;
+  const want = pinned.split('.');
+  const have = running.split('.');
+  return want.every((part, i) => part === have[i]);
+};
+
+const effectivePin = (root: string): string | undefined => {
+  for (const file of [NODE_VERSION_FILE, '.nvmrc']) {
+    try {
+      return parseNodePin(readFileSync(join(root, file), 'utf8'));
+    } catch {
+      continue;
+    }
   }
-  const want = /^\s*v?(\d+)/.exec(pinned)?.[1];
-  if (want === undefined) return true;
-  return process.versions.node.split('.')[0] === want;
+  return undefined;
 };
 
 export const TOOLS: readonly Tool[] = Object.freeze([
@@ -103,12 +112,12 @@ export const TOOLS: readonly Tool[] = Object.freeze([
     // The name carries the CONDITION because the renderer's verb is fixed at `MISSING`: a
     // bare `node` row reading MISSING on a machine where node plainly works would send
     // someone off installing what they already have. What is missing is the pinned version.
-    name: 'node (.nvmrc)',
+    name: 'node (pinned)',
     kind: 'required',
     why: 'the CLI is a Node program with no build step, and a shell without direnv runs it under whatever Node came first on PATH',
     install:
-      'installed per directory by fnm or nvm from .nvmrc — run `direnv allow` at the hangar root',
-    detect: nodeMatchesNvmrc,
+      'installed by fnm or nvm from .hangar/node-version, else .nvmrc — run `direnv allow` (or `direnv reload`) at the hangar root',
+    detect: (root) => nodeMatchesPin(effectivePin(root), process.versions.node),
   },
   {
     name: 'pnpm',
@@ -268,7 +277,7 @@ export type EnvironmentReport = {
  *
  * Takes the hangar ROOT rather than reading a module constant, because the one check that is not
  * purely about the machine -- whether the running Node matches the pinned version -- reads that
- * hangar's `.nvmrc`, and two hangars may pin different versions.
+ * hangar's pin, and two hangars may pin different versions.
  */
 export const inspectEnvironment = (root: string): EnvironmentReport => {
   const statuses = TOOLS.map((tool) => ({ tool, present: toolPresent(root, tool) }));

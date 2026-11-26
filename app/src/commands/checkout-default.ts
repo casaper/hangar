@@ -3,6 +3,7 @@ import pc from 'picocolors';
 import { requireDefaultBranch, tryDefaultBranch } from '../config/default-branch.ts';
 import { CliError } from '../exec.ts';
 import { discoverClones, knownClonesHint, requireClone, type Clone } from '../fleet.ts';
+import { refreshNodeVersionQuietly } from '../node-version.ts';
 import {
   currentBranch,
   fetchArgs,
@@ -225,6 +226,7 @@ export const landOnBranch = (
     // an unreachable origin would make this command useless on a train.
     warn('fetch did not complete — working from the refs this clone already has');
   }
+  refreshNodeVersionQuietly(hangar, false);
 
   // Allowed to persist: this is the real run, past every guard and past the dry-run return.
   const target = wanted ?? requireDefaultBranch(hangar, { persist: true });

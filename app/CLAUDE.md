@@ -81,7 +81,8 @@ check pnpm's own publish dates with `npm view pnpm time`. The commit is `chore(d
 
 `pnpm` is not assumed to be on PATH: the hangar root's `.envrc` runs `hangar_use_pnpm` (defined
 in `.envrc.hangar`), which has corepack write its shims into the gitignored `.hangar/pnpm-bin/`
-and puts that directory on PATH — alongside `hangar_use_node .nvmrc`, `hangar_use_gnu`, `PATH_add bin`,
+and puts that directory on PATH — alongside `hangar_use_node` (the generated
+`.hangar/node-version`, else `.nvmrc`), `hangar_use_gnu`, `PATH_add bin`,
 `PATH_add .local/bin` (the `claude` shim that picks a mode) and `PATH_add app/node_modules/.bin`
 — which is how `tsc`, `eslint` and `prettier` are reached. If any of those commands is not found, the answer is
 almost always that direnv has not loaded: run `direnv allow` at the hangar root.
@@ -552,6 +553,8 @@ Not tracked, and what writes each:
 - `.hangar/port-pins.json` — **INPUT** — `hangar ports pin` / `unpin` / `take`, nothing else
 - `.hangar/claude-tmux.conf` — `hangar up`, every run
 - `.hangar/pnpm-bin/` — corepack's pnpm shims — direnv, through `hangar_use_pnpm`
+- `.hangar/node-version` — the Node the managed repo's default branch pins, which `.envrc`
+  prefers over `.nvmrc` — `doctor --fix`, `sync`, `checkout-default`, `catch-up`, `tmp merge`
 - `.remember/` — developer-mode session state, not a `hangar` command's
 
 Tracked: this file, the root `CLAUDE.md`, `README.md`, `bin/**`, `.local/bin/**`, `app/**`,
@@ -655,7 +658,11 @@ More root files are hand-maintained and belong to this package rather than to th
   A `personal-skills/*.cjs` script is tested by exporting its pure half when
   `require.main !== module` and loading it with `createRequire` (`test/clip-frontmatter.test.ts`).
 - **`.nvmrc` and `app/.nvmrc`** are a pair on one major — the root pins the exact release
-  (`26.13.1`), `app/.nvmrc` the major (`26`). Move them together.
+  (`26.13.1`), `app/.nvmrc` the major (`26`). Move them together. They are the CLI's own pin and
+  floor, not what this hangar runs: `.envrc` loads the generated `.hangar/node-version` first,
+  which follows the managed repo's default branch (`src/node-version.ts`), and a repo pin below
+  the floor is not followed. Moving the floor is a `chore(deps)` with `@types/node` and
+  `engines`.
 - **`.claude/skills/**` is tracked, and both skills are artifacts of this package.** A command
   whose flags change is a `hangar-ops/reference/commands.md` edit (the tables and tool map; the
   per-command traps are in `command-notes.md`); a design decision that changes

@@ -35,6 +35,7 @@ import {
 } from '../jira-records.ts';
 import { CliError, sleepSync } from '../exec.ts';
 import { discoverClones, type Clone } from '../fleet.ts';
+import { refreshNodeVersionQuietly } from '../node-version.ts';
 import { STORE_GIT_FENCE_CONTENT, storeGitFencePath } from '../hangar-files.ts';
 import { isAlive } from '../procs.ts';
 import { tryTakeLock } from '../tmp-merge-lock.ts';
@@ -362,6 +363,7 @@ export const tmpMerge = (hangar: Hangar, opts: TmpMergeOptions): void => {
     serialised(hangar, dryRun, () => {
       runMerge(hangar, dryRun);
     });
+    refreshNodeVersionQuietly(hangar, dryRun);
     return;
   }
   captureOutput();
@@ -369,6 +371,7 @@ export const tmpMerge = (hangar: Hangar, opts: TmpMergeOptions): void => {
     serialised(hangar, dryRun, () => {
       runMerge(hangar, dryRun);
     });
+    refreshNodeVersionQuietly(hangar, dryRun);
   } catch (error) {
     releaseCapture(true);
     throw error;
