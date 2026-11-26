@@ -139,7 +139,7 @@ Two consequences worth knowing up front:
 `.nvmrc` Node version per directory — both are honoured, by direnv at the hangar root and by
 `hangar install` inside a clone; fnm is preferred only because it is a real binary and answers
 faster). On macOS, Homebrew as well — it is where the GNU userland and every install hint come
-from. Node 24 (`.nvmrc`), and `pnpm`, which direnv activates for you.
+from. Node 26 (`.nvmrc`), and `pnpm`, which direnv activates for you.
 
 `lsof` is the one that looks optional and is not: it is how a running process is attributed to a
 clone at all — a live Claude Code session by its working directory, a dev server by its listening
@@ -147,7 +147,7 @@ port. Without it `hangar sync --all` stops skipping busy clones and `hangar remo
 both of its liveness guards, and each of those failures looks exactly like "nothing is running".
 
 **Node is a requirement of the tool, not of your repository.** Hangar is a TypeScript program that
-Node runs directly, so Node 24, direnv and fnm have to be on the machine whatever the repo you
+Node runs directly, so Node 26, direnv and fnm have to be on the machine whatever the repo you
 point it at is written in — SQL, Go, Ruby, anything. What your clones need in order to build is a
 separate question, and one you answer in the config (`repo.install[]`) rather than here.
 

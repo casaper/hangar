@@ -6,7 +6,7 @@
     "moduleResolution": "nodenext",
     "types": ["node"],
 
-    // No build step: Node 24 strips the types at load time, so `bin/hangar` runs src/cli.ts
+    // No build step: Node 26 strips the types at load time, so `bin/hangar` runs src/cli.ts
     // directly. `erasableSyntaxOnly` is what keeps that honest -- it rejects enums,
     // parameter properties and namespaces, which the stripper cannot handle.
     "noEmit": true,

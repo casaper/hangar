@@ -215,7 +215,7 @@ The two nets:
   should carry it**, and **an unenumerated diff is the finding**: write the expected delta down
   before making the change. `dev/golden/README.md` has why each of those holds.
 - **`pnpm test` covers what a capture structurally cannot, and nothing else.** `app/test/`, run by
-  `node --test` with no flags — Node 24 strips the types, and `test/**/*.ts` is in the tsconfig
+  `node --test` with no flags — Node 26 strips the types, and `test/**/*.ts` is in the tsconfig
   include so the suite is checked under the same strict flags as `src/`. Four things live there
   and the boundary matters:
   - **Two hangars in ONE process.** `dev/golden.sh` runs the binary once per hangar, so a module-level
@@ -654,7 +654,8 @@ More root files are hand-maintained and belong to this package rather than to th
   skill needs, and how to test any of them.
   A `personal-skills/*.cjs` script is tested by exporting its pure half when
   `require.main !== module` and loading it with `createRequire` (`test/clip-frontmatter.test.ts`).
-- **`.nvmrc` and `app/.nvmrc`** are a pair, both `24`. Move them together.
+- **`.nvmrc` and `app/.nvmrc`** are a pair on one major — the root pins the exact release
+  (`26.13.1`), `app/.nvmrc` the major (`26`). Move them together.
 - **`.claude/skills/**` is tracked, and both skills are artifacts of this package.** A command
   whose flags change is a `hangar-ops/reference/commands.md` edit (the tables and tool map; the
   per-command traps are in `command-notes.md`); a design decision that changes

@@ -161,7 +161,11 @@ test("the bar's own ticket field reads the binding the way issueKeyFor does", ()
     for (const bound of ['BE-2', NO_TICKET, 'not-a-key', undefined]) {
       if (bound === undefined) git('config', '--unset-all', 'branch.feature/BE-1_x.ticket');
       else git('config', 'branch.feature/BE-1_x.ticket', bound);
-      assert.equal(field(), issueKeyFor(hangar, 'feature/BE-1_x', bindingMeaning(bound)), bound);
+      assert.equal(
+        field(),
+        issueKeyFor(hangar, 'feature/BE-1_x', bindingMeaning(bound)),
+        bound ?? 'unset',
+      );
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
