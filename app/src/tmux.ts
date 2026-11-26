@@ -559,8 +559,8 @@ export const tmuxServer = (hangar: Hangar): TmuxServer => {
   const ensureNodeOnPath = (): void => {
     // `process.execPath` is the real installation path rather than a per-shell fnm multishell
     // link, so it is a directory that is still there tomorrow. It carries the Node version, so a
-    // `.nvmrc` bump moves it -- and moves it for a fresh `colours sync` too, which is the command
-    // that writes this.
+    // new `.hangar/node-version` moves it -- at the next `colours sync`, the command that writes
+    // this.
     const wanted = pathWithNode(serverPath() ?? process.env['PATH'], dirname(process.execPath));
     if (wanted === undefined) return;
     tmux(['set-environment', '-g', 'PATH', wanted]);
