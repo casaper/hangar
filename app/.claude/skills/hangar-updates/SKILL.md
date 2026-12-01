@@ -48,7 +48,9 @@ script replaces, and it was where earlier sweeps went wrong. Sections:
   stop and ask: lifting a hold is a migration with its own plan, not a bump.
 - **MAJOR AVAILABLE** — ask; never take it in a sweep.
 - **AUDIT** — each advisory's fix and when it clears. A fix past the floor lands through the
-  transitive update in step 3; one still inside the floor waits, like everything else.
+  transitive update in step 3; one still inside the floor waits, like everything else. A row
+  reading _no patched release in its major_ can still clear when a TAKE row's parent moves to
+  the dependency's next major, so step 4's `pnpm audit` is the verdict, not this row.
 - **CURRENT** — nothing to do.
 
 If TAKE is empty and no AUDIT fix is past the floor, there is nothing to sweep: report the WAITS
