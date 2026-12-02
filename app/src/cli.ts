@@ -34,7 +34,6 @@ import {
 } from './commands/key.ts';
 import { jiraPlan } from './commands/jira-plan.ts';
 import { golden } from './commands/dev.ts';
-import { release } from './commands/release.ts';
 import { list } from './commands/list.ts';
 import { mcp } from './commands/mcp.ts';
 import { closeClones, type CloseOptions } from './commands/close.ts';
@@ -91,10 +90,8 @@ import { CliError } from './exec.ts';
 /**
  * The CLI's version, read from `app/package.json` rather than repeated here.
  *
- * It used to be the literal `'1.0.0'`, which is the kind of duplicate nothing notices until a
- * release tool moves the other copy: semantic-release bumps `app/package.json` and would have
- * left `hangar --version` answering last year's number forever. Reading it is the only way the
- * two cannot disagree.
+ * A literal here would be a second copy of the version that nothing keeps in step with
+ * `app/package.json`. Reading it is the only way the two cannot disagree.
  *
  * The cast is not decoration -- `JSON.parse` returns `any`, which `strictTypeChecked` rejects.
  * The cost is one small synchronous read per invocation, `jira hook` included.
@@ -1254,8 +1251,7 @@ program
  * repository itself and nothing about it is promised to an operator -- which is why neither
  * subcommand has a row in `hangar-ops/reference/commands.md`. It is not in `NEEDS_NO_CONFIG`:
  * a capture of a hangar with no config would be a capture of the schema defaults, the one
- * output the regression net must never be able to mistake for a real one, and a release cut
- * from an unconfigured checkout would be cut from the same fiction.
+ * output the regression net must never be able to mistake for a real one.
  */
 const dev = program
   .command('dev', { hidden: true })
@@ -1271,16 +1267,6 @@ dev
   )
   .action((options: { out: string; indices?: string }) => {
     golden(requireHangar(), options);
-  });
-
-dev
-  .command('release')
-  .description("Run this repo's gates, then hand over to semantic-release")
-  .option('-n, --dry-run', 'run the gates and semantic-release --dry-run, change nothing')
-  .option('--skip-checks', 'skip the gates, having just run them by hand')
-  .option('-y, --yes', 'do not ask before releasing, for a run with no terminal to ask at')
-  .action((options) => {
-    release(requireHangar(), options);
   });
 
 /**
@@ -1423,8 +1409,8 @@ key
 const report = (error: unknown): never => {
   if (error instanceof CliError) {
     console.error(`${pc.red('error')}: ${error.message}`);
-    // Every LINE indented, not just the first. Six hints in this CLI are already several lines
-    // long (`release`'s preflight, `config/load`'s discovery failure) and each of them printed
+    // Every LINE indented, not just the first. Several hints in this CLI run to several lines
+    // (`config/load`'s discovery failure among them) and each of them printed
     // its first line under the `error:` gutter and the rest hard against the left margin, which
     // reads as two messages rather than one.
     if (error.hint !== undefined) {

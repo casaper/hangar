@@ -89,12 +89,11 @@ rather than `hangar` subcommands, what each refuses, and how `personal-skills/` 
   a force-push looks like the obvious next step. The capability and the refusal were one decision.
   It covers `push`, `send-pack`, `http-push` (through a `-c alias.*=` too, and past every git
   global that takes a value, `--namespace` and `--config-env` included), `gh pr create|new|merge`,
-  `gh release create`, a `gh api` call that writes to a `pulls` or `releases` endpoint, a release
-  (`hangar dev release`, the `release` script, `semantic-release`), and hangar's own
-  `push` and `pr create|update` unless the invocation carries `-n` -- and the palette's acting hangar keys,
-  `key pr` without `-n`, `key bg` and `key palette --entry`, which reach the same forge write and a
-  second headless agent. Only those forms, because a refusal of every `hangar key` would also catch
-  a `grep` or a commit body naming one. Token-based so
+  `gh release create`, a `gh api` call that writes to a `pulls` or `releases` endpoint, and
+  hangar's own `push` and `pr create|update` unless the invocation carries `-n` -- and the
+  palette's acting hangar keys, `key pr` without `-n`, `key bg` and `key palette --entry`, which
+  reach the same forge write and a second headless agent. Only those forms, because a refusal of
+  every `hangar key` would also catch a `grep` or a commit body naming one. Token-based so
   `git log --grep=push` and a file called `push.ts` survive. A managed repo may forbid pushing in
   its own rules; this is not per-project, and holds in a fresh clone and in a repo that has no
   such rule.

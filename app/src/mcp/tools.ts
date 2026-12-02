@@ -104,8 +104,8 @@ const ideExposures: readonly Exposure[] = IDE_KINDS.flatMap((kind) => [
  *
  * **These commands are deliberately absent, and the Bash denials stay in force beside them:**
  * `claude` is operator mode's escalation boundary -- `ops.settings.json` denies it and the
- * command itself refuses when `$CLAUDECODE` is set; `dev golden` and `dev release` are hidden
- * maintainer commands whose whole interface contract is that nothing about them is promised to
+ * command itself refuses when `$CLAUDECODE` is set; `dev golden` is a hidden
+ * maintainer command whose whole interface contract is that nothing about them is promised to
  * an operator; `jira hook` is a `PreToolUse` hook rather than a command, with a fail-open
  * contract a tool call would defeat; `key` is the far end of a tmux key; `mcp` is this server;
  * and `exec` takes a shell snippet no schema could constrain. `setup` IS exposed, as a preview and
@@ -671,9 +671,6 @@ export const argvFor = (
  *   command that must not, is worse than none.
  * - **`down`** refuses under `$CLAUDECODE` for the same reason, and would end the session that
  *   called it along with every other one in the hangar.
- * - **`dev release`** pushes to origin and cuts a version. Its confirmation reads `/dev/tty` and
- *   fails closed, so the ONLY way it completes as a tool call is with `-y`, which means exposing
- *   it is exposing the dangerous form of it. It stays a thing a person types.
  * - **`dev golden`** writes a capture to `-o <dir>`, and the gate is `pnpm golden`, a script that
  *   runs the binary once per fixture and normalises the result. One call is a PARTIAL capture
  *   that would read as the gate without being it -- and aimed at `dev/golden/gated` it would
@@ -702,7 +699,6 @@ export const NOT_EXPOSED: readonly string[] = [
   'down',
   'exec',
   'dev golden',
-  'dev release',
   'jira hook',
   'key bg',
   'key edit',

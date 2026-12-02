@@ -1333,10 +1333,9 @@ worth stating, because each one is a property somebody would otherwise have to r
   concurrent redraws against one stale record spawn exactly ONE refresher.
 - **It is the one place the bar spends a Node startup, and the one place that can fail
   silently.** `bin/hangar` needs `node` on PATH, and a tmux server inherits the environment of
-  whatever shell started it -- which is why `bin/hangar` carries its own no-node check and why
-  `app/.husky/commit-msg` reaches commitlint by path. Here that check writes into `/dev/null`, so
-  a server started outside direnv would take the lock, release it and never update the record,
-  with the bar looking merely stale. Baking an absolute node path would be worse, not better: fnm
+  whatever shell started it -- which is why `bin/hangar` carries its own no-node check. Here
+  that check writes into `/dev/null`, so a server started outside direnv would take the lock,
+  release it and never update the record, with the bar looking merely stale. Baking an absolute node path would be worse, not better: fnm
   moves it with the Node version, which is the whole reason `hangar_use_node` exists. **The
   diagnostic is to type `hangar pr refresh <clone>` yourself** -- the same command, with its
   output attached. Verified end to end here: a record planted with `fetchedAt=1` and a marker URL

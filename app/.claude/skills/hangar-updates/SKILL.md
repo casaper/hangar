@@ -14,8 +14,8 @@ can move. Safe has three parts, and every step below serves one of them:
   user explicitly says so for that package.
 - **The line** — a sweep stays inside each package's current major (or the line a hold sets).
   A new major is a decision with its own changelog to read, so it is asked about, never taken.
-- **The gates** — every gate in `app/CLAUDE.md` passes after the move, plus the two that only a
-  dependency change needs (schema and changelog baseline).
+- **The gates** — every gate in `app/CLAUDE.md` passes after the move, plus the schema check,
+  which only a dependency change needs.
 
 The rules behind these (caret restoring, peer ceilings, `@types/node`, the pnpm pin) are in
 `app/CLAUDE.md`'s dependency-sweep section, which is already in context. This skill is the
@@ -75,7 +75,7 @@ Then the transitive sweep, which is also what lands audit fixes:
 
 ```bash
 pnpm update                     # bare: leaves the manifest alone; pnpm 12 rejects --depth
-pnpm peers check                # only the standing conventional-commits-parser line is expected
+pnpm peers check                # expect no unmet peers
 git diff --stat                 # package.json and pnpm-lock.yaml, nothing else
 git diff pnpm-lock.yaml | grep -E '^[-+]  [@a-z]' | sort -u   # what moved, for the commit body
 ```
@@ -92,7 +92,6 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 pnpm golden && git diff --exit-code dev/golden/gated
 pnpm scan
 hangar config schema --check                       # zod is the schema's second input; run always
-pnpm changelog && git diff --exit-code ../CHANGELOG.md   # the changelog toolchain's own check
 pnpm audit                                         # re-read: did the fixes land?
 hangar ports >/dev/null && hangar config validate  # a runtime smoke; dotenv, yaml, zod load here
 ```
@@ -116,14 +115,14 @@ chore(deps): Take dotenv 18.0.8 and the undici 7.30.1 advisory fix
 Waits on the floor: <pkg version and its clear date, from WAITS and AUDIT>. Held, re-measured
 today: <each HELD row's evidence line>. Asked, not taken: <any MAJOR AVAILABLE>.
 
-typecheck, lint, format:check, test (<n>), golden, scan, the schema check and the changelog
-baseline are clean.
+typecheck, lint, format:check, test (<n>), golden, scan and the schema check are clean.
 
 Co-Authored-By: …
 ```
 
 The body is the regression record, so make it specific. Wrap at 100, and never start a line with
-a lone word and a colon (`Held:`), because commitlint reads that as a footer. **Never push.** End
+a lone word and a colon (`Held:`), because a Conventional Commits parser reads that as a footer.
+**Never push.** End
 by telling the user that `main` is ahead and that pushing is theirs:
 `! git -C <hangar root> push`.
 

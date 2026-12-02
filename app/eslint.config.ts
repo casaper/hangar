@@ -17,8 +17,7 @@ export default defineConfig([
    * one worth explaining. `.remember/` is a plugin's scratch directory: gitignored, outside the
    * tsconfig, and it drops `.ts` files into `.remember/tmp/`. `projectService` then refuses them
    * with "was not found by the project service", which is a lint error on a file nobody wrote
-   * and git does not track -- red in normal operation, and `hangar dev release` runs lint as a
-   * gate, so it blocked releases rather than merely being noise.
+   * and git does not track -- red in normal operation, which turns a gate into noise.
    */
   globalIgnores(['node_modules/', '.remember/']),
   eslint.configs.recommended,

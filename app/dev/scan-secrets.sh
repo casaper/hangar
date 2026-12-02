@@ -1,9 +1,9 @@
 #!/bin/sh
 # gitleaks over the whole history, from wherever it is invoked.
 #
-# A script rather than a one-line package.json entry, for the reason `golden.sh` and
-# `changelog.sh` are: it has to mean the same thing everywhere. `pnpm scan:secrets` runs from
-# `app/`, the pre-commit hook and CI run from the git root, and gitleaks resolves BOTH its scan
+# A script rather than a one-line package.json entry, for the reason `golden.sh` is: it has to
+# mean the same thing everywhere. `pnpm scan:secrets` runs from `app/`, the pre-commit hook runs
+# from the git root, and gitleaks resolves BOTH its scan
 # target and its `.gitleaks.toml` relative to the working directory -- so left implicit, the same
 # command would silently scan a subdirectory with the DEFAULT rule set and report "no leaks found".
 #

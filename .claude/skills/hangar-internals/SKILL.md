@@ -1,6 +1,6 @@
 ---
 name: hangar-internals
-description: Load before editing app/src/**, bin/hangar-*, the claude mode shim, .claude/modes/**, the release config or the commitlint/husky setup, and before debugging a sync, rebase-default, checkout-default, open, resume, tmp merge, plans collect, jira hook, ide sync, colours, doctor or release run. Design rationale for the hangar fleet CLI, one subsystem per reference file — why sync asks the forge for a branch's pull-request target instead of guessing, how tmp merge points a ticket's many cached names at one record, what ide vscode sync refuses to write, what doctor checks, the Jira hook's fail-open contract, why forge.defaultBranch is stored rather than re-derived. This is the why; app/CLAUDE.md is the how, and hangar-ops is the command surface.
+description: Load before editing app/src/**, bin/hangar-*, the claude mode shim, .claude/modes/**, the husky pre-commit hook, and before debugging a sync, rebase-default, checkout-default, open, resume, tmp merge, plans collect, jira hook, ide sync, colours or doctor run. Design rationale for the hangar fleet CLI, one subsystem per reference file — why sync asks the forge for a branch's pull-request target instead of guessing, how tmp merge points a ticket's many cached names at one record, what ide vscode sync refuses to write, what doctor checks, the Jira hook's fail-open contract, why forge.defaultBranch is stored rather than re-derived. This is the why; app/CLAUDE.md is the how, and hangar-ops is the command surface.
 ---
 
 # `hangar` internals
@@ -44,7 +44,7 @@ take the one that matches what you are touching:
 | changing `bin/hangar-waypoint`, `hangar-commit-gate`, `hangar-rewrite` or `hangar-exec-guard`, or `personal-skills/` | `reference/root-tools.md` |
 | changing `hangar ci`, `jenkins.ts`, the forge's build-status reader, or the identity file's CI section | `reference/ci.md` |
 | probing git, Claude Code permissions, a command's file I/O, a generated script or a VS Code extension without touching the live fleet | `reference/probing.md` |
-| cutting a release, changing what a commit type is worth, the CHANGELOG's sections, the commitlint rules or the husky hooks; rewriting this repo's history | `reference/release.md` |
+| the hygiene scans, the husky pre-commit hook, the commit convention; rewriting this repo's history | `reference/hooks-and-history.md` |
 | changing `hangar dev golden` or what it captures | `app/dev/golden/README.md` |
 
 `status`, `list`, `plans stamp` and `teach-rg` have no reference file: their code and the

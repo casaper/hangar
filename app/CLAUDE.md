@@ -30,7 +30,7 @@ hangar root for the reason below.
 > `app/`.
 >
 > **There is one file at that level, and it is scripts and nothing else.** The root
-> `package.json` exists so `pnpm release` and the other gates can be run from the hangar root
+> `package.json` exists so the gates can be run from the hangar root
 > instead of `cd app` first, and it declares **no `dependencies`, no `devDependencies`, no
 > `"type"`, no `workspaces` and no `packageManager`** — which is what keeps the paragraph above
 > true rather than merely historical. `app/pnpm-workspace.yaml` stays the workspace root and
@@ -63,14 +63,14 @@ cd app && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 # never pipe a gate into `tail`/`grep` in a commit chain: the pipe's exit is tail's, so red passes
 pnpm golden && git diff --exit-code dev/golden/gated   # the regression net; see below
 pnpm scan     # both hygiene gates; see **Nothing in here names one organisation**
-pnpm hooks    # ONCE per clone of this repo: installs the two git hooks. See Commit messages
-pnpm release -n   # what the next release would be. See Releasing
+pnpm hooks    # ONCE per clone of this repo: installs the pre-commit hook. See Commit messages
 ```
 
 **`pnpm scan` is two gates and they are not interchangeable**: `scan:secrets` is gitleaks over
 the history, `scan:literals` is `dev/scrub-check.sh` over the tree, and gitleaks measurably misses
-a low-entropy pasted password that the second one catches (`hangar-internals/reference/release.md`
-has the canary). Both also run in `app/.husky/pre-commit` and inside `hangar dev release`.
+a low-entropy pasted password that the second one catches
+(`hangar-internals/reference/hooks-and-history.md` has the canary). Both also run in
+`app/.husky/pre-commit`.
 
 **A dependency sweep is targeted, never a bare `pnpm update` of the manifest.** The
 `hangar-updates` skill runs one end to end — `pnpm add` per package, peer ceilings, the
@@ -134,9 +134,6 @@ asserts per file mid-run leaves the tree half-edited, and that half is live flee
 
 **Check the width of a rewrap by hand**: `git diff -U0 | grep '^+' | awk 'length > 101'`,
 since no gate measures comment or skill-prose line length.
-
-**`npx commitlint --from <sha>` runs from `app/`**, where `.commitlintrc.json` is; at the root
-it fails on the missing config with output that reads like a lint failure.
 
 **A tmux probe of a `#()` job or the bar needs an attached client**: run it under `script(1)`;
 a detached server never runs the job, so the probe proves nothing.
@@ -298,7 +295,7 @@ Four consequences worth knowing before editing the files they touch:
 **Commits go straight to `main`** — no feature branch unless the user asks for one.
 `.claude/modes/dev.md` says why.
 
-**Every commit in this repo is a Conventional Commit, and a `commit-msg` hook enforces it.**
+**Every commit in this repo is a Conventional Commit** — a convention, and nothing checks it.
 `type(scope): subject`, then a blank line, then the body. The subject keeps the house style — a
 sentence saying what changed, in Sentence case — and the body keeps doing the work it already
 does: for the two thirds of this CLI that no test covers, the commit body IS the regression
@@ -310,7 +307,8 @@ feat(sync):  Stream the headless conflict resolver, and refuse to sync onto a ha
 docs(test):  Say the suite exists, and say exactly what it does not cover
 ```
 
-**Types** are `@commitlint/config-conventional`'s. What they mean here — `feat` adds a command, a
+**Types** are the Conventional Commits set (`feat` `fix` `docs` `refactor` `test` `chore` …).
+What they mean here — `feat` adds a command, a
 flag, a seam, a driver or a generated artifact; `fix` corrects behaviour that was wrong; `docs` is `CLAUDE.md`,
 the README or the skills and nothing else. A `personal-skills/*/SKILL.md`, new or changed, is
 `docs(skills)` too. `feat`/`fix(skills)` is for code: a skill's script, or `hangar skills` itself.
@@ -322,35 +320,18 @@ turns, so the session's opening git snapshot says nothing about what is still un
 `browse` `tmp` `plans` `pr` `jira` `jira-plan` `colours` `config` `editor` `terminal` `platform`
 `setup` `add-clone` `remove-clone` `install` `resume` `ide` `status` `list` `golden` `cli` `fleet`
 `ports` `bookmarks` `catch-up` `modes` `exec` `servers` `allow` `waypoint` `commit-gate` `rewrite` `skills`
-`scrub` `teach-rg` `test` `mcp` `release` `deps` — `modes` covering `hangar up`/`down` and the
-shim, `release` being `hangar dev release`, and also the scope semantic-release gives its own
-`chore(release)` commits. That list is documented and deliberately
-**not** enforced — a `scope-enum` rule goes red the first time somebody adds a subsystem, and this
-repo already knows what a check that is red in normal operation is worth.
+`scrub` `teach-rg` `test` `mcp` `deps` — `modes` covering `hangar up`/`down` and the shim. Keep
+the header within 120 characters and body lines within 100.
 
-**commitlint (`app/.commitlintrc.json`) differs from `config-conventional` twice**:
-`header-max-length` is 120 and `subject-case` is off, because the defaults reject this repo's own Sentence-case history.
-`body-max-line-length` stays at the default 100 and `footer-leading-blank` is left warning.
-A body line that starts with `word:` is parsed as a footer and trips that warning — rewrap so no
-line begins with a lone word and a colon.
-`hangar-internals/reference/release.md` has why each is set the way it is.
+**There are no releases and no CI.** The GitHub remote is a private backup of `main`, and
+`app/package.json`'s `version` stays where it is, for `hangar --version`. The gates above are run
+by hand before a commit.
 
-**No `!` and no `BREAKING CHANGE:` footer while the CLI is 0.x.** Several changes here are
-breaking by content, and marking them would cut a 1.0.0 nobody decided on. `hangar dev release`
-refuses such a commit rather than escalating, and names it.
-
-**The hooks are `pnpm hooks`, once per clone of this repo, by hand** — `pnpm-workspace.yaml` sets
-`ignoreScripts: true`, so husky's `prepare` never runs. `commit-msg` is commitlint; `pre-commit`
-is `pnpm scan` on what is STAGED, and skips gitleaks with a message when it is not installed. They
-are fast feedback only: **`hangar dev release` is the enforcement** — every gate, `commitlint`
-over the range since the last tag, and a missing gitleaks is an error there. Its
-`--skip-checks` skips the gates (for a run straight after doing them by hand) and nothing else:
-the preflight, the breaking-marker refusal and the confirmation still run. There is no CI.
-
-**`pnpm release` cuts one, from a terminal and never from CI.** `-n` changes nothing and is the
-first thing to run. **Read `hangar-internals/reference/release.md` before editing
-`.releaserc.json`, `app/changelog.preset.ts`, `dev/changelog.sh` or the release command**, and
-before rewriting history: a root rebase cannot run in a live hangar.
+**The hook is `pnpm hooks`, once per clone of this repo, by hand** — `pnpm-workspace.yaml` sets
+`ignoreScripts: true`, so husky's `prepare` never runs. `pre-commit` is `pnpm scan` on what is
+STAGED, and skips gitleaks with a message when it is not installed.
+**Read `hangar-internals/reference/hooks-and-history.md` before rewriting history**: a root rebase
+cannot run in a live hangar.
 
 ## The code, by role
 
@@ -365,13 +346,11 @@ The layout under `src/` is what `ls` shows; only what a listing cannot say is ke
   gate and the `configureHelp` that prints all of a command's aliases.
   A name that must stay out of `--help` is a second `program.command(name, { hidden: true })`
   registration, never an `.alias()`.
-- **`commands/dev.ts` and `commands/release.ts`** — `hangar dev golden`, the capture behind
-  `pnpm golden`, and `hangar dev release`, the gates and preflight in front of semantic-release
-  (`release/commits.ts` reads the range). **Both are hidden in `cli.ts`, and that is their interface
-  contract**: nothing about either is promised to an operator, so neither gets a row in
-  `hangar-ops/reference/commands.md`. `dev` is deliberately NOT in `NEEDS_NO_CONFIG` — a capture, or
-  a release, derived from a hangar with no config would be derived from the schema defaults, the one
-  output neither may be mistaken for.
+- **`commands/dev.ts`** — `hangar dev golden`, the capture behind `pnpm golden`. **It is hidden
+  in `cli.ts`, and that is its interface contract**: nothing about it is promised to an operator,
+  so it gets no row in `hangar-ops/reference/commands.md`. `dev` is deliberately NOT in
+  `NEEDS_NO_CONFIG` — a capture derived from a hangar with no config would be derived from the
+  schema defaults, the one output it may never be mistaken for.
 - **`config/`** — `schema.ts` is the zod authority; `load.ts` is discovery and precedence;
   `drift.ts` is the example-vs-live comparison `config validate` runs; `presets.ts` is what `setup`
   SUGGESTS for the two questions no checkout can answer.
@@ -384,7 +363,7 @@ The layout under `src/` is what `ls` shows; only what a listing cannot say is ke
   set no editor AND `GIT_REFLOG_ACTION=hangar`, which is how `jira-plan` tells hangar's own branch
   moves from a person's; a raw `run('git', …)` skips both without anything noticing. The raw calls
   left (`git grep "run('git'" src`) either only read or touch no existing clone — `add-clone`'s
-  `git clone`, and `release`'s fetch of the hangar repo itself. `gitOut` trims, so porcelain
+  `git clone`. `gitOut` trims, so porcelain
   output, whose first column can be a space, is read through `git()`.
 - **`commands/vscode.ts`** — despite the name, the generic `editorSync` behind every
   `ide <kind> sync`, not only VS Code's.
@@ -401,8 +380,8 @@ The layout under `src/` is what `ls` shows; only what a listing cannot say is ke
   (`generate/tmux-status-sh.ts` and its shell pipeline) and `bin/hangar-commit-gate`'s `namesTicket`.
 - **`procs.ts`** — live Claude Code processes and dev-server listeners; `sessions.ts` — which
   plan files a live agent holds; `claude-sessions.ts` — the transcripts `resume` picks from.
-- **`bookmarks/`** — the browser bookmark drivers behind `bookmarks sync`; **`release/`** — commit
-  parsing for `hangar dev release`; **`platform/`** — the platform seam below.
+- **`bookmarks/`** — the browser bookmark drivers behind `bookmarks sync`; **`platform/`** — the
+  platform seam below.
 - **`mcp/`** — `tools.ts` (which commands are exposed, and the schema read off the commander
   registry) and `server.ts` (the stdio JSON-RPC loop). **Nothing here may import `ui.ts`**: stdout
   is the protocol.
@@ -559,8 +538,8 @@ Not tracked, and what writes each:
 
 Tracked: this file, the root `CLAUDE.md`, `README.md`, `bin/**`, `.local/bin/**`, `app/**`,
 `.envrc`, `.envrc.hangar`, `.nvmrc`, `.editorconfig`, `.gitleaks.toml`,
-`hangar.config.example.yaml`, `hangar.schema.json`, `.gitignore`, `CHANGELOG.md`,
-`package.json` (scripts and nothing else — see the top of this file), `.releaserc.json`,
+`hangar.config.example.yaml`, `hangar.schema.json`, `.gitignore`,
+`package.json` (scripts and nothing else — see the top of this file),
 `app/.claude/plans/` (live developer-mode plans only, each `git rm`'d by the last commit of its
 work — `.claude/modes/dev.md`),
 `personal-skills/**` (the overrides `hangar skills sync` links into `~/.claude/skills`, tracked so
@@ -568,7 +547,7 @@ a shadow that goes stale is a diff rather than a silence), `.claude/**` except t
 generated `settings.json`, and the two `.gitkeep` files under `plans/` and `tmp/`. Never the
 application.
 
-Five of those look like exceptions and are not:
+Four of those look like exceptions and are not:
 
 - **`.hangar/claude-tmux.conf`** gets no `doctor` row: `hangar up` rewrites it immediately before
   starting the server that reads it, so stale is not a state it can reach
@@ -580,8 +559,6 @@ Five of those look like exceptions and are not:
 - **`.claude/modes/{ops,dev}.settings.json`** stay tracked despite naming an absolute path: a
   generated copy would let operator mode rewrite its own permission list through `doctor --fix`.
   `hangar-internals/reference/modes.md` has the three alternatives that were rejected.
-- **`CHANGELOG.md`** is generated AND tracked because its content is the same in every hangar
-  (`hangar-internals/reference/release.md`).
 - **`dev/golden/gated/`** is tracked and portable; the capture of THIS hangar lands in the
   gitignored `advisory/`, never in a gitignored path inside `gated/` (`dev/golden/README.md`).
 

@@ -124,7 +124,7 @@ function publishes(command) {
     }
     if (/(^|\/)gh$/.test(token) && ghPublishes(tokens.slice(i + 1).map(bare))) return true;
   }
-  return writesPullRequest(command) || releases(command);
+  return writesPullRequest(command);
 }
 
 const PUSH_VERBS = /^(push|send-pack|http-push)$/;
@@ -195,78 +195,6 @@ function dryRunAfter(segment, verb, flags = ['-n', '--dry-run']) {
     .filter(Boolean);
   const at = plain.indexOf(verb);
   return at >= 0 && plain.slice(at + 1).some((t) => flags.includes(t));
-}
-
-/**
- * Does this command line cut a release? A release commits, tags, pushes and creates a GitHub
- * release, so it is publishing by any reading -- and `-y` (or `--yes`) is the spelling that skips
- * its `/dev/tty` question. `hangar dev release`, the `release` script that runs it, and
- * semantic-release itself are each refused unless they are the dry run.
- */
-/** Package-manager options that take the NEXT token as their value. */
-const PM_VALUE_OPTIONS = new Set(['-C', '--dir', '--prefix', '--filter', '-F', '--workspace', '--cwd']);
-
-/**
- * Where a program name is RUN rather than mentioned: the first word of the segment once `VAR=x`
- * and `env` are stepped over, or the first non-flag word after a runner (`npx`, `bunx`, `yarn`,
- * `pnpm exec|dlx`, `npm exec`). `npm view semantic-release time` and a `grep` for it name the
- * program without running it, and must pass.
- */
-function commandPositions(tokens) {
-  const at = new Set();
-  let s = 0;
-  while (s < tokens.length && (tokens[s] === 'env' || /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[s]))) {
-    s += 1;
-  }
-  at.add(s);
-  for (let i = 0; i < tokens.length; i += 1) {
-    const runner =
-      /(^|\/)(npx|bunx|yarn)$/.test(tokens[i]) ||
-      (/(^|\/)(pnpm|npm)$/.test(tokens[i]) && /^(exec|dlx)$/.test(tokens[i + 1] ?? ''));
-    if (!runner) continue;
-    let j = /^(exec|dlx)$/.test(tokens[i + 1] ?? '') ? i + 2 : i + 1;
-    while (j < tokens.length && tokens[j].startsWith('-')) j += 1;
-    at.add(j);
-  }
-  return at;
-}
-
-function releases(command) {
-  const bare = (t) => t.replace(/^["']|["']$/g, '');
-  for (const segment of command.split(/[;&|()`\n]+/)) {
-    const tokens = segment.split(/\s+/).filter(Boolean).map(bare);
-    const runs = commandPositions(tokens);
-    for (let i = 0; i < tokens.length; i += 1) {
-      const t = tokens[i];
-      if (/(^|\/)semantic-release$/.test(t)) {
-        if (runs.has(i) && !dryRunAfter(segment, tokens[i], ['--dry-run', '-d'])) return true;
-        continue;
-      }
-      if (/(^|\/)(pnpm|npm|yarn)$/.test(t)) {
-        // Step over the manager's own options first, or `pnpm -C app release -y` would be judged
-        // by its `-C` while the release runs.
-        let k = i + 1;
-        while (k < tokens.length && tokens[k].startsWith('-')) {
-          k += PM_VALUE_OPTIONS.has(tokens[k]) ? 2 : 1;
-        }
-        if (tokens[k] === 'run' || tokens[k] === 'run-script') k += 1;
-        // `-w` takes a value in npm and none in pnpm, so an explicit `run release` anywhere after
-        // the manager counts as well.
-        const named =
-          tokens[k] === 'release' ||
-          tokens.slice(i + 1).some((x, n, rest) => /^run(-script)?$/.test(x) && rest[n + 1] === 'release');
-        if (named && !dryRunAfter(segment, 'release')) return true;
-        continue;
-      }
-      if (!/(^|\/)hangar$/.test(t) && !/(^|\/)cli\.ts$/.test(t)) continue;
-      let j = i + 1;
-      while (j < tokens.length && tokens[j].startsWith('-')) j += tokens[j] === '--hangar' ? 2 : 1;
-      if (tokens[j] === 'dev' && tokens[j + 1] === 'release' && !dryRunAfter(segment, 'release')) {
-        return true;
-      }
-    }
-  }
-  return false;
 }
 
 /**

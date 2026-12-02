@@ -17,9 +17,8 @@ import { parse as parseYaml } from 'yaml';
  *   major patched after the current one), and `pnpm outdated` compares only against `latest`.
  * - `@types/node` follows the runtime major in `.nvmrc`, not the registry's `latest`.
  * - TypeScript is capped by typescript-eslint's `typescript` peer, and pnpm installs across a
- *   violated peer with a warning only. The changelog preset is capped by the writer major
- *   release-notes-generator depends on, and the wrong one renders a malformed changelog rather
- *   than an error. `.claude/skills/hangar-updates/reference/holds.md` has why each hold exists.
+ *   violated peer with a warning only. `.claude/skills/hangar-updates/reference/holds.md` has
+ *   why each hold exists.
  *
  * Everything below `gather` is pure and given its facts, so `test/deps-survey.test.ts` can
  * assert each of those without a network.
@@ -313,11 +312,6 @@ const npmView = async (spec: string, field: string, cwd: string): Promise<unknow
 
 /** typescript-eslint's `typescript` peer caps TypeScript; see reference/holds.md. */
 const TS_PEER_HOST = 'typescript-eslint';
-/** release-notes-generator's writer major caps the changelog preset. */
-const WRITER_HOST = '@semantic-release/release-notes-generator';
-const WRITER = 'conventional-changelog-writer';
-/** Preset 10 is built on writer 9; the preset may move once the generator admits it. */
-const WRITER_THE_PRESET_NEEDS: Version = [9, 0, 0];
 
 const gather = async (app: string, now: Date): Promise<Survey> => {
   const workspace = record(parseYaml(readFileSync(join(app, 'pnpm-workspace.yaml'), 'utf8')));
@@ -355,9 +349,11 @@ const gather = async (app: string, now: Date): Promise<Survey> => {
 
   const releases = new Map<string, Release[]>();
   await Promise.all(
-    [...entries.map((e) => e.name), WRITER_HOST].map(async (name) => {
-      releases.set(name, releasesFrom(strings(await npmView(name, 'time', app))));
-    }),
+    entries
+      .map((e) => e.name)
+      .map(async (name) => {
+        releases.set(name, releasesFrom(strings(await npmView(name, 'time', app))));
+      }),
   );
   const rel = (name: string): Release[] => releases.get(name) ?? [];
 
@@ -393,30 +389,6 @@ const gather = async (app: string, now: Date): Promise<Survey> => {
       unblockedWhen: `a ${TS_PEER_HOST} past the floor peers a typescript range admitting the next major`,
       unblocked: next !== null && admitted(parseVersion(next.version) ?? [0, 0, 0]),
       evidence: `${TS_PEER_HOST} ${on} peers ${peer}; newest typescript major past the floor is ${next?.version ?? 'none'}`,
-    };
-  }
-
-  // The changelog preset: capped by the writer major the release-notes generator depends on.
-  const preset = rows.find((r) => r.name === 'conventional-changelog-conventionalcommits');
-  if (preset) {
-    const generator = rel(WRITER_HOST)
-      .filter((r) => r.published <= cutoff)
-      .at(-1)?.version;
-    const writer = generator
-      ? (strings(await npmView(`${WRITER_HOST}@${generator}`, 'dependencies', app))[WRITER] ?? '?')
-      : '?';
-    preset.hold = {
-      unblockedWhen: `${WRITER_HOST} depends on ${WRITER} 9 (and .releaserc.json moves to the effect schema)`,
-      unblocked: satisfies(WRITER_THE_PRESET_NEEDS, writer),
-      evidence: `${WRITER_HOST} ${generator ?? '?'} depends on ${WRITER} ${writer}`,
-    };
-  }
-  const cli = rows.find((r) => r.name === 'conventional-changelog-cli');
-  if (cli) {
-    cli.hold = {
-      unblockedWhen: 'the changelog preset hold lifts; the deprecated CLI goes with that migration',
-      unblocked: preset?.hold?.unblocked ?? false,
-      evidence: 'deprecated upstream; kept only because the preset hold keeps writer 8',
     };
   }
 

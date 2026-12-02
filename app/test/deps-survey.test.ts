@@ -105,7 +105,7 @@ test('a peer range that admits the next major reads as admitting it', () => {
   assert.ok(satisfies(v('7.0.2'), '>= 5 < 8'));
 });
 
-test('a writer caret pins its major', () => {
+test('a caret pins its major', () => {
   assert.ok(satisfies(v('8.4.0'), '^8.0.0'));
   assert.ok(!satisfies(v('9.0.0'), '^8.0.0'));
   assert.ok(satisfies(v('9.0.0'), '^8.0.0 || ^9.0.0'));

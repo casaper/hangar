@@ -94,8 +94,7 @@ session, so from operator mode, which is in no clone, it could only refuse — a
 denied to you. `up` refuses whenever
 `$CLAUDECODE` is set, so the tool could only ever fail — and it is the escalation boundary.
 `down` refuses there too, and would end your own session with every other one.
-`dev release` pushes and cuts a version, and its confirmation fails closed, so the only form that
-would work as a tool call is the one with `-y`. `dev golden` writes a partial capture that would
+`dev golden` writes a partial capture that would
 read as the gate without being it. `jira hook` reads a `PreToolUse` payload from stdin and has
 nothing to do without one. For those, the shell is the only path and its own rules apply.
 

@@ -1,8 +1,8 @@
 # Standing holds
 
-Each one is a package `pnpm outdated` offers and a sweep must not take. Both fail **silently** if
-taken anyway, and that is why they are written down. `pnpm deps:survey` measures each unblock
-fact on every run (`dev/deps-survey.ts`, `TS_PEER_HOST` and `WRITER_HOST`).
+Each one is a package `pnpm outdated` offers and a sweep must not take. It fails **silently** if
+taken anyway, and that is why it is written down. `pnpm deps:survey` measures the unblock fact on
+every run (`dev/deps-survey.ts`, `TS_PEER_HOST`).
 
 ## TypeScript stays inside typescript-eslint's `typescript` peer
 
@@ -19,29 +19,6 @@ writing), and no major of it exists that admits TypeScript 7.
   next TypeScript major. That is a migration: read TypeScript's breaking changes, check
   `tsconfig.json`'s flags (`erasableSyntaxOnly`, `verbatimModuleSyntax`) and move both packages in
   one commit.
-
-## The changelog preset stays at 8, and its deprecated CLI with it
-
-`conventional-changelog-conventionalcommits` stays at 8.0.0, and `conventional-changelog-cli`
-5.0.0 stays despite being deprecated upstream. They are one hold, and each of its two blockers
-fails as a **malformed CHANGELOG rather than an error**:
-
-1. **Preset 10 reads only `effect`, never `hidden`.** `.releaserc.json`'s `presetConfig.types`
-   table hides types with `hidden: true`, and under preset 10 every `chore(release): <version>`
-   commit reappears in the changelog it just wrote. `changelog.preset.ts`'s assertion still passes,
-   because it checks the entry's order, not that it took effect.
-2. **Writer generations split.** Preset 10 is built on `conventional-changelog-writer` 9.
-   `@semantic-release/release-notes-generator` depends on writer 8, so both get installed, and
-   `pnpm changelog` renders differently from a real release.
-
-- **Unblocks when**: release-notes-generator depends on writer 9. Then the migration is
-  `.releaserc.json` to the `effect` schema, the preset, and replacing the deprecated CLI, in one
-  plan (`hangar-internals/reference/release.md` first).
-- **The discriminator**, before and after any attempt:
-  `pnpm changelog && git diff --exit-code ../CHANGELOG.md`. It is clean at 8.0.0. Establish that
-  baseline first, or the diff proves nothing.
-- **The standing unmet peer** (`conventional-commits-parser` under
-  `@conventional-changelog/git-client`) lives in this same tree and clears with the migration.
 
 ## Not a hold: `@types/node`
 

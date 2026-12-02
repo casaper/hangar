@@ -50,9 +50,8 @@ command is the user's own shell.
 
 **The same `PreToolUse` guard refuses publishing, in this mode too**: `git push`, `send-pack` and
 `http-push` (an alias defined with `-c` included), `gh pr create|new|merge`, `gh release create`,
-a `gh api` write to a pulls or releases endpoint, `hangar push` / `pr create` / `pr update`, and a
-release -- `hangar dev release`, `pnpm release`, `semantic-release` -- unless the invocation
-carries an UNQUOTED `-n` or `--dry-run`. Testing a change to `push`, `pr`, `release` or
+a `gh api` write to a pulls or releases endpoint, and `hangar push` / `pr create` / `pr update`
+unless the invocation carries an UNQUOTED `-n` or `--dry-run`. Testing a change to `push`, `pr` or
 `hangar-rewrite` means the dry run, or asking the user.
 
 ## The gates
@@ -110,8 +109,8 @@ first": the repo has one developer and one working copy of itself, so a branch b
 isolation — only a merge and a delete. **Pushing is still the user's alone.** This is the hangar
 repo only; a clone follows its own repo's rules.
 
-The message format is `app/CLAUDE.md`'s **Commit messages**: a commit on `main` is what
-semantic-release reads, so a wrong type is a wrong release, not just an untidy log.
+The message format is `app/CLAUDE.md`'s **Commit messages**. Nothing checks it, so it is yours to
+get right.
 
 ## You are the mode that maintains operator mode
 

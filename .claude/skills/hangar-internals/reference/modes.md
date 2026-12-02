@@ -340,9 +340,7 @@ tool name. Two names, two rules, nothing to widen.
 **Nearly every command is a tool, and the exceptions are `NOT_EXPOSED` in `src/mcp/tools.ts`.**
 `up` and `down` could only ever fail, for the `$CLAUDECODE` reason above, and are the commands
 that must not be reachable. `exec` is never exposed and never run by an agent at all. `mcp` is the
-server itself. `dev release`
-pushes and cuts a version behind a confirmation that fails closed, so the only form that completes
-as a tool call is the one carrying `-y`. `dev golden` writes a partial capture that would read as
+server itself. `dev golden` writes a partial capture that would read as
 the gate without being it, and aimed at `dev/golden/gated` would half-overwrite the baseline.
 `jira hook` reads its payload from stdin. Everything else is exposed, `setup` included — see the
 section on why the mode settings stay tracked for the gap that closes. The only flag no tool
