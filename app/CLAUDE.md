@@ -52,7 +52,7 @@ live the moment it is saved and there is nothing to rebuild before trying it.
 against the real environment — a read-only helper only.
 
 **The package manager is pnpm**, pinned by `packageManager: "pnpm@12.21.0"` in `app/package.json`,
-which is the single source of truth for both the shell and CI. Run the CLI's own checks **from
+which is the single source of truth for every invocation. Run the CLI's own checks **from
 `app/`** — they cover the CLI, not the app:
 
 ```bash
@@ -567,8 +567,8 @@ Four of those look like exceptions and are not:
 ## The hangar root files this package owns
 
 The code is in `app/`, but files one level up are generated out of it — so changing their source
-and not regenerating them leaves a hangar that contradicts itself. Nothing catches that: neither
-husky hook regenerates or checks them — `pre-commit` runs only the two scans.
+and not regenerating them leaves a hangar that contradicts itself. Nothing catches that: the
+`pre-commit` hook runs only the two scans.
 
 Each entry is the source in `app/src/**`, the command that regenerates, and what it rewrites:
 
