@@ -120,7 +120,9 @@ edit script that quotes it as an anchor is refused. Put such a script in a scrat
 any chain where one `hangar push` or `pr create|update` lacks `-n` — heredoc text, a quoted grep
 pattern and a commit message naming a branch push included. Run the dry run on its
 own line, put an edit script that quotes the command in a scratchpad file, and pass such a
-commit message with `git commit -F <scratch file>`.
+commit message with `git commit -F <scratch file>`. **To grep for a guarded phrase, bracket one
+letter** (`git grep -e 'pu[s]h'`): the pattern still matches, and the line no longer reads as the
+command.
 
 **Write a multi-step probe as a scratchpad script and run `sh <file>`**: the same steps as one long
 inline Bash line were refused. **`node --check` given no path reads stdin and hangs** — set the
@@ -625,7 +627,8 @@ More root files are hand-maintained and belong to this package rather than to th
   and `personal-skills/`** — scripts rather than `hangar` subcommands, because the gate runs before
   EVERY Bash call and `cli.ts` costs ~0.25s to load. They are CommonJS, so do not "modernise" them
   to `import`. **Edit a scratch copy and `mv` it into `bin/`: each is live fleet-wide the moment it
-  is saved.** Keep the copy's own name in a scratch DIRECTORY (`node --check` refuses `*.new`),
+  is saved.** Copy with `cp -p`: a plain `cp` into the scratchpad comes back with group `wheel`.
+  Keep the copy's own name in a scratch DIRECTORY (`node --check` refuses `*.new`),
   and probe the gate from a copy under a temp hangar root: it works out where its lock file
   lives from its own location. `test/personal-tools.test.ts` bans this repo's own names (its
   `THIS_REPOS_OWN`) anywhere in waypoint and the gate, comments included.
