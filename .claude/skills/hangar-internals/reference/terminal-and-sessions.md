@@ -59,7 +59,7 @@ under **Which emulator opens the window** below, before the tmux layer it hands 
 `app/src/commands/close.ts` and `reload.ts`. Both end processes somebody is working in, so both
 are a pure planner over read facts plus a switch over its output -- `-n` renders exactly the list
 the real run performs, and every branch, the two refusals included, is asserted in
-`test/close-reload.test.ts` without a tmux server or a live session.
+`test/close.test.ts` and `test/reload.test.ts` without a tmux server or a live session.
 
 **There is one tmux server per HANGAR, not one per clone**, which is the first thing to get right
 about `close`. A clone is a SESSION on the one socket, so closing it is `kill-session`; a

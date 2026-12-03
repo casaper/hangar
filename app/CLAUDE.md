@@ -164,6 +164,14 @@ that opens fzf sets `vscode: 'none'`, because an extension's output channel has 
 that starts `bin/hangar` itself passes `--hangar <root>`, as `boundHangar` does: a popup runs in
 the pane's directory. `hangar colours sync -n | grep -v unchanged` shows only what a sync would rewrite.
 
+**`process.env` is read with brackets, `process.env['NAME']`**: the tsconfig's index-signature
+rule makes `process.env.NAME` a TS4111 error.
+
+**A command that finishes in the background spawns `bin/hangar` itself, `detached`, output to a
+log** (`key.ts`'s palette rows, `close.ts`'s `startBackgroundClose`). Nobody watches that child's
+terminal, so it reports its outcome from a `finally`; a throw that skips the report leaves a stack
+trace in a log nobody opens.
+
 **A command that answers with an exit code sets `process.exitCode` in its `cli.ts` action**
 (`catch-up`'s 3/4/5); `report()` knows only 1, and `bin/hangar` `exec`s node, so the code arrives.
 
