@@ -139,7 +139,7 @@ export const down = (hangar: Hangar, opts: DownOptions): void => {
     }
   }
 
-  syncVscodeBookmarks(hangar, { write: executeCloses(hangar, plans) });
+  syncVscodeBookmarks(hangar, { write: executeCloses(hangar, plans).windowsGone });
 
   if (!running) return;
   ok('stopping the hangar-root window — `hangar up` brings it back');

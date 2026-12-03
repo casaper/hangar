@@ -18,6 +18,7 @@ const unsupportedPlatform = (id: string): PlatformDriver => ({
     openApplicationByName: false,
     vscodeWindowState: false,
     controlAppWindows: false,
+    notify: false,
   },
   // Not a guess at where this platform keeps configuration -- the XDG default is simply the
   // least-wrong place to point a message at, and both capabilities that would USE it are false.
@@ -26,6 +27,7 @@ const unsupportedPlatform = (id: string): PlatformDriver => ({
   openExternally: () => false,
   applicationExists: () => false,
   closeAppWindow: () => ({ kind: 'unsupported' }),
+  notify: () => false,
   installHint: (pkg) => `install ${pkg} however this platform installs software`,
 });
 

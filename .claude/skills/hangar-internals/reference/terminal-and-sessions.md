@@ -91,6 +91,21 @@ It also makes `close` do something for a clone with no session at all, which is 
 proves the point -- a clone whose tab was shut days ago has nothing to kill and can still be
 serving.
 
+**`close` returns once the confirmation is answered, and a detached child does the work.** Only
+the question needs the terminal; the work after it is ordered and slow, with an `osascript` per
+editor window, up to five seconds per dev server for its SIGTERM to land, and a `tmp merge` that
+can queue behind other clones' `SessionEnd` hooks. So the parent starts `hangar close <names>
+--yes --wait --background-child` with `detached: true` and its output in `.hangar/logs/` (the
+same spawn `key.ts` uses for a background palette row), and the child reports its outcome three
+ways: the log, a desktop notification through the platform seam's `notify`, and a
+`display-message` on every client of both hangar tmux servers. The child PLANS AGAIN rather than
+being handed the parent's plan, so every guard runs a second time against the state seconds
+later, which is the safe direction. Being in its own process group is also what lets
+`close --force` from inside the clone finish its collect: the `kill-session` that ends the
+terminal it was typed in does not end the child. `--wait` is the foreground run, and the MCP
+`close` tool fixes it, because a tool's answer is its output; `down` calls `executeCloses`
+directly and stays in the foreground, since it kills the root window last anyway.
+
 **One refusal in `close`, and everything else is a warning inside one confirmation.** The refusal
 is closing the clone whose own session the command is running inside, which kills the terminal
 mid-command; `--force` is the way past it. A dev server dying with the session is named rather
@@ -397,6 +412,7 @@ there.
 | `openApplicationByName`| yes    | **no**    | a JetBrains install with no launcher on PATH has no fallback    |
 | `vscodeWindowState`    | yes    | yes       | `open` cannot tell a clone's workspace is already open          |
 | `controlAppWindows`    | yes*   | **no**    | `close` leaves the editor window open and names the gesture     |
+| `notify`               | yes    | `notify-send` | a background `close` reports in its log and on tmux only |
 
 `*` and the asterisk is the point: on macOS it also needs Accessibility granted by hand, so this
 is the one capability that can be true and still answer `denied`.

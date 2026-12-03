@@ -30,6 +30,7 @@ export const linuxPlatform = (): PlatformDriver => {
       openApplicationByName: false,
       vscodeWindowState: true,
       controlAppWindows: false,
+      notify: true,
     },
     machineConfigDir,
     vscodeWindowState: (stateDir) =>
@@ -48,6 +49,8 @@ export const linuxPlatform = (): PlatformDriver => {
      * `unsupported`, which reads as the fact it is rather than as a failure to try.
      */
     closeAppWindow: () => ({ kind: 'unsupported' }),
+    // `notify-send` is libnotify's, on most desktops and not all of them: a missing one is false.
+    notify: (title, body) => run('notify-send', [title, body]).ok,
     installHint: (pkg) =>
       `your package manager, e.g. \`apt install ${pkg}\`, \`dnf install ${pkg}\` or \`pacman -S ${pkg}\``,
   };

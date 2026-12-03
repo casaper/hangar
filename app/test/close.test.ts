@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  closeChildArgs,
+  closeOutcome,
   closePlan,
   closeWarnings,
   describeCloseAction,
@@ -196,4 +198,34 @@ test('a platform that cannot reach another app returns unsupported, and never th
   // The refusal is a value rather than an exception, like `openExternally`'s false, so a caller
   // that forgot to check the capability gets something it can print.
   assert.deepEqual(linux.closeAppWindow('Code', 'clone_01'), { kind: 'unsupported' });
+});
+
+test('a background close hands its child the answered question and never a dry run', () => {
+  const args = closeChildArgs('/h/wt-001', ['clone_02', 'clone_05'], {
+    all: true,
+    dryRun: true,
+    editor: false,
+    force: true,
+  });
+  assert.deepEqual(args.slice(0, 5), ['--hangar', '/h/wt-001', 'close', 'clone_02', 'clone_05']);
+  // The child asks nothing, does the work itself, and reports when it ends.
+  for (const flag of ['--yes', '--wait', '--background-child', '--no-editor', '--force'])
+    assert.ok(args.includes(flag), flag);
+  // `--all` arrives resolved into names, and a dry run never detaches.
+  assert.ok(!args.includes('--all'));
+  assert.ok(!args.includes('--dry-run') && !args.includes('-n'));
+  const plain = closeChildArgs('/h/wt-001', ['clone_02'], {});
+  assert.ok(!plain.includes('--no-editor') && !plain.includes('--force'));
+});
+
+test('a background close names what went wrong, and points at its log only then', () => {
+  const clean = closeOutcome(['clone_02'], [], '/h/wt-001/.hangar/logs/close.log');
+  assert.match(clean.body, /clone_02 closed/);
+  assert.ok(!clean.body.includes('.log'));
+  const one = closeOutcome(['clone_02'], ['clone_02: ng_serve is still running'], '/x/close.log');
+  assert.match(one.body, /1 problem: clone_02: ng_serve is still running/);
+  assert.match(one.body, /\/x\/close\.log/);
+  const two = closeOutcome(['clone_02'], ['a', 'b'], undefined);
+  assert.match(two.body, /2 problems: a \(\+1 more\)$/);
+  assert.match(two.title, /clone_02/);
 });

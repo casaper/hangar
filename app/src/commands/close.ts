@@ -1,11 +1,24 @@
+import { spawn } from 'node:child_process';
+import { closeSync, mkdirSync, openSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
 import { editors, type EditorDriver } from '../editor/index.ts';
-import { CliError } from '../exec.ts';
+import { CliError, run } from '../exec.ts';
 import { discoverClones, knownClonesHint, requireClone, type Clone } from '../fleet.ts';
 import type { Hangar } from '../hangar.ts';
 import { plansCollect } from './plans.ts';
+import { platform } from '../platform/index.ts';
 import { allClaudeSessions, claudeSessionsIn } from '../procs.ts';
 import { killPlan, scanFleet, stopServer, type ServerRecord } from './servers.ts';
-import { tmuxServer, tmuxSessionName, type TmuxServer } from '../tmux.ts';
+import {
+  claudeSocketName,
+  scrubbedEnv,
+  tmuxBinary,
+  tmuxServer,
+  tmuxSessionName,
+  tmuxSocketName,
+  type TmuxServer,
+} from '../tmux.ts';
 import { tmpMerge } from './tmp.ts';
 import { confirm, note, ok, step, warn } from '../ui.ts';
 import { syncVscodeBookmarks } from '../editor/vscode-bookmarks-sync.ts';
@@ -60,6 +73,21 @@ import { syncVscodeBookmarks } from '../editor/vscode-bookmarks-sync.ts';
  * exits, and killing the pane out from under it takes that chance away -- leaving a file naming a
  * dead process, which is the `stale` record `servers prune` then has to clear up. Asking it to
  * stop while its pane is still there is what lets it clean up after itself.
+ *
+ * ## It returns once the confirmation is answered, and a detached child does the rest
+ *
+ * Only the question needs the terminal. What follows it is ordered and slow -- an `osascript` per
+ * editor window, up to five seconds per dev server for SIGTERM to land, a `tmp merge` that can
+ * queue behind other clones' `SessionEnd` hooks -- and none of it needs anybody watching. So the
+ * run hands the clones it would act on to `hangar close <names> --yes --wait --background-child`,
+ * detached with its output in `.hangar/logs/`, and the child says how it went three ways: the
+ * log, a desktop notification and a line on every attached client of both hangar tmux servers.
+ *
+ * The child PLANS AGAIN rather than being handed the parent's plan, so every guard runs a second
+ * time against what is there by then -- the safe direction, seconds apart. Being detached also
+ * puts it in its own process group, which is what lets `--force` from inside the clone finish:
+ * the `kill-session` that ends the terminal it was typed in no longer ends the collect after it.
+ * `--wait` is the old foreground run, and what the MCP tool fixes, since its answer is the output.
  */
 export type CloseOptions = {
   all?: boolean | undefined;
@@ -68,6 +96,10 @@ export type CloseOptions = {
   yes?: boolean | undefined;
   force?: boolean | undefined;
   dryRun?: boolean | undefined;
+  /** Do the work in this process instead of handing it to a detached child. */
+  wait?: boolean | undefined;
+  /** Hidden: this process IS that child, so it reports its outcome when it ends. */
+  backgroundChild?: boolean | undefined;
 };
 
 /** Everything `close` reads before it decides anything. */
@@ -254,6 +286,46 @@ const closeEditorWindow = (driver: EditorDriver, clone: Clone): boolean => {
   }
 };
 
+/**
+ * The argv after `bin/hangar` that a background close runs with. PURE.
+ *
+ * `--all` is already resolved into `names` -- the clones the parent found work in -- and `-n`
+ * never gets here, since a dry run does not detach. `--yes` because the question was asked in
+ * the foreground; `--wait` so the child does the work itself instead of detaching again.
+ */
+export const closeChildArgs = (
+  root: string,
+  names: readonly string[],
+  opts: CloseOptions,
+): string[] => [
+  '--hangar',
+  root,
+  'close',
+  ...names,
+  '--yes',
+  '--wait',
+  '--background-child',
+  ...(opts.editor === false ? ['--no-editor'] : []),
+  ...(opts.force === true ? ['--force'] : []),
+];
+
+/** What a background close says when it ends, as a notification and a tmux line. PURE. */
+export const closeOutcome = (
+  names: readonly string[],
+  problems: readonly string[],
+  log: string | undefined,
+): { readonly title: string; readonly body: string } => {
+  const title = `hangar close ${names.join(', ')}`;
+  if (problems.length === 0) return { title, body: `${names.join(', ')} closed` };
+  const counted = `${String(problems.length)} problem${problems.length === 1 ? '' : 's'}`;
+  const first = problems[0] ?? '';
+  const more = problems.length > 1 ? ` (+${String(problems.length - 1)} more)` : '';
+  return {
+    title,
+    body: `closed with ${counted}: ${first}${more}${log === undefined ? '' : ` — ${log}`}`,
+  };
+};
+
 /** Every clone's facts and actions, decided before anything is printed or killed. */
 export type ClonePlans = readonly { readonly facts: CloseFacts; readonly actions: CloseAction[] }[];
 
@@ -313,15 +385,100 @@ export const closeClones = (hangar: Hangar, refs: readonly string[], opts: Close
     }
   }
 
+  const working = plans.filter(({ actions }) => actions.some(isWork));
+  if (opts.wait !== true && working.length > 0) {
+    const names = working.map(({ facts }) => facts.clone.name);
+    const log = startBackgroundClose(hangar, names, opts);
+    // The plans with nothing to do only print their one line; that needs no child.
+    executeCloses(
+      hangar,
+      plans.filter((plan) => !working.includes(plan)),
+    );
+    ok(`closing ${names.join(', ')} in the background — ${relative(process.cwd(), log) || log}`);
+    return;
+  }
+
   // After the windows are gone: only a clone whose editor window this run saw close is written.
-  syncVscodeBookmarks(hangar, { write: executeCloses(hangar, plans) });
+  const result = executeCloses(hangar, plans);
+  syncVscodeBookmarks(hangar, { write: result.windowsGone });
+  if (opts.backgroundChild === true)
+    tellOutcome(
+      hangar,
+      closeOutcome(
+        plans.map(({ facts }) => facts.clone.name),
+        result.problems,
+        process.env['HANGAR_CLOSE_LOG'],
+      ),
+    );
+};
+
+/** An action that does something, as opposed to one that only says why nothing happens. */
+const isWork = (action: CloseAction): boolean =>
+  action.kind !== 'nothing-open' && action.kind !== 'refuse-from-inside';
+
+/** Start the detached child and return its log's path. */
+const startBackgroundClose = (
+  hangar: Hangar,
+  names: readonly string[],
+  opts: CloseOptions,
+): string => {
+  const dir = join(hangar.root, '.hangar', 'logs');
+  mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replaceAll(':', '').slice(0, 15);
+  const log = join(dir, `close-${stamp}-${names.join('-')}.log`);
+  const fd = openSync(log, 'a');
+  try {
+    // TMUX_PANE dropped as `key.ts`'s `childEnv` drops it: the child belongs to no pane.
+    const { TMUX_PANE: _pane, ...env } = process.env;
+    const child = spawn(hangar.paths.bin, closeChildArgs(hangar.root, names, opts), {
+      cwd: hangar.root,
+      env: { ...env, HANGAR_CLOSE_LOG: log },
+      detached: true,
+      stdio: ['ignore', fd, fd],
+    });
+    child.unref();
+  } finally {
+    closeSync(fd);
+  }
+  return log;
+};
+
+/**
+ * The end of a background close, said where the developer is looking: a desktop notification,
+ * and a status-line message on every client attached to either hangar tmux server -- the clones'
+ * and `hangar up`'s. Each is best effort; the log already holds every line.
+ */
+const tellOutcome = (
+  hangar: Hangar,
+  outcome: { readonly title: string; readonly body: string },
+): void => {
+  console.log(outcome.body);
+  platform().notify(outcome.title, outcome.body);
+  const env = scrubbedEnv(process.env);
+  for (const socket of [tmuxSocketName(hangar.id), claudeSocketName(hangar.id)]) {
+    const listed = run(tmuxBinary(), ['-L', socket, 'list-clients', '-F', '#{client_name}'], {
+      env,
+    });
+    if (!listed.ok) continue;
+    for (const client of listed.stdout.split('\n').filter((line) => line.trim() !== ''))
+      run(tmuxBinary(), ['-L', socket, 'display-message', '-c', client.trim(), outcome.body], {
+        env,
+      });
+  }
+};
+
+/** What `executeCloses` did: the clones whose editor window went, and what did not go to plan. */
+export type CloseResult = {
+  readonly windowsGone: ReadonlySet<string>;
+  readonly problems: readonly string[];
 };
 
 /** Carry out decided plans. Asks nothing: the caller has already confirmed, or had no need to. */
-export const executeCloses = (hangar: Hangar, plans: ClonePlans): ReadonlySet<string> => {
+export const executeCloses = (hangar: Hangar, plans: ClonePlans): CloseResult => {
   const server = tmuxServer(hangar);
   let killed = 0;
   const windowsGone = new Set<string>();
+  const problems: string[] = [];
   for (const { facts, actions } of plans) {
     let gone = actions.some((a) => a.kind === 'close-editor');
     for (const action of actions) {
@@ -330,13 +487,16 @@ export const executeCloses = (hangar: Hangar, plans: ClonePlans): ReadonlySet<st
           warn(
             `${facts.clone.name} is the clone this session is running in — closing it would kill this terminal. \`--force\` if that is what you want.`,
           );
+          problems.push(`${facts.clone.name}: refused, it is this session's own clone`);
           break;
         case 'nothing-open':
           note(`${facts.clone.name} was not open`);
           break;
         case 'close-editor': {
           const driver = facts.closers.find((d) => d.kind === action.editor);
-          gone = driver !== undefined && closeEditorWindow(driver, facts.clone) && gone;
+          const closed = driver !== undefined && closeEditorWindow(driver, facts.clone);
+          if (!closed) problems.push(`${facts.clone.name}: its ${action.editor} window is open`);
+          gone = closed && gone;
           break;
         }
         case 'stop-servers':
@@ -348,17 +508,22 @@ export const executeCloses = (hangar: Hangar, plans: ClonePlans): ReadonlySet<st
           for (const record of action.servers) {
             if (stopServer(record, 'SIGTERM'))
               ok(`${facts.clone.name}: stopped ${record.name} (pid ${String(record.pid)})`);
-            else
+            else {
               warn(
                 `${facts.clone.name}: ${record.name} (pid ${String(record.pid)}) is still running — \`hangar servers kill ${facts.clone.name} --force\``,
               );
+              problems.push(`${facts.clone.name}: ${record.name} is still running`);
+            }
           }
           break;
         case 'kill-session':
           if (server.killSession(facts.clone)) {
             ok(`killed ${facts.clone.name}'s tmux session`);
             killed += 1;
-          } else warn(`could not kill ${facts.clone.name}'s tmux session`);
+          } else {
+            warn(`could not kill ${facts.clone.name}'s tmux session`);
+            problems.push(`${facts.clone.name}: its tmux session is still there`);
+          }
           break;
         case 'collect':
           break;
@@ -380,7 +545,7 @@ export const executeCloses = (hangar: Hangar, plans: ClonePlans): ReadonlySet<st
     note(
       'the tmux server exited with its last session — the next `hangar open` reads a fresh conf',
     );
-  return windowsGone;
+  return { windowsGone, problems };
 };
 
 /**

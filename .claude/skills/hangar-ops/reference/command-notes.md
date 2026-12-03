@@ -328,6 +328,11 @@ tool is the separate `<thing>_preview`.
   It **refuses** to close the clone whose own session you typed the command in — that kills the
   terminal mid-command — and `--force` is the way past. Everything else worth knowing (a live
   session, a dev server that dies with it) is named in one confirmation, which `-y` skips.
+  **It returns once that confirmation is answered**, and a detached `hangar close --wait` does
+  the work: its log is `.hangar/logs/close-*.log`, and it ends with a desktop notification and a
+  message on every client attached to either hangar tmux server, naming anything that did not go
+  to plan. `--wait` runs it in the foreground, and the `close` MCP tool always does, so its answer
+  is the real outcome. `down` runs the same work in the foreground too.
 - **`hangar down` takes the whole hangar down, and is the user's to type in the shell tab.**
   Every clone is closed exactly as `close --all` closes it, then the hangar-root tmux server is
   killed — operator, developer and shell tab, so the session you are reading this in ends with

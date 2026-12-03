@@ -353,7 +353,7 @@ export const EXPOSURES: readonly Exposure[] = [
   { name: 'open', path: ['open'], hides: [PREVIEW], acts: true, preapproved: true },
   { name: 'jira_plan', path: ['jira-plan'], hides: [PREVIEW], acts: true },
   { name: 'edit', path: ['edit'], hides: [PREVIEW], acts: true },
-  { name: 'close', path: ['close'], hides: [PREVIEW], acts: true },
+  { name: 'close', path: ['close'], fixed: ['--wait'], hides: [PREVIEW], acts: true },
   {
     name: 'servers_start_preview',
     path: ['servers', 'start'],

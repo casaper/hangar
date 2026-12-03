@@ -27,6 +27,7 @@ export const darwinPlatform = (): PlatformDriver => {
       openApplicationByName: true,
       vscodeWindowState: true,
       controlAppWindows: true,
+      notify: true,
     },
     machineConfigDir,
     vscodeWindowState: (stateDir) =>
@@ -40,6 +41,8 @@ export const darwinPlatform = (): PlatformDriver => {
      */
     applicationExists: (app) => run('osascript', ['-e', `id of app "${app}"`]).ok,
     closeAppWindow: (app, titleContains) => closeWindowByTitle(app, titleContains),
+    notify: (title, body) =>
+      osascript(`display notification ${asString(body)} with title ${asString(title)}`).ok,
     installHint: (pkg) => `brew install ${pkg}`,
   };
 };

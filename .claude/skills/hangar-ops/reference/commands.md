@@ -120,7 +120,7 @@ rule that cannot tell it from the report.
 | `checkout-default` (alias `checkout`) | `[clone]` | `-a, --all` · `-n, --dry-run` · `--include-busy` | **act [user]** |
 | `open` | `[clones...]` | `--all` · `--no-claude` · `-r, --resume-last` (not with `--no-claude`) · `-e, --editor` · `--tab` (default) \| `--window` · `-c, --checkout` · `-b, --branch <name>` · `--include-busy` (only with `-c` or `-b`) · `-n, --dry-run` | **act [user]** |
 | `edit` | `[clones...]` | `--all` · `-n, --dry-run` | **act [user]** |
-| `close` | `[clones...]` | `--all` · `--no-editor` · `-y, --yes` · `--force` · `-n, --dry-run` | **act [user]** |
+| `close` | `[clones...]` | `--all` · `--no-editor` · `-y, --yes` · `--force` · `-n, --dry-run` · `--wait` | **act [user]** |
 | `reload` | `[clones...]` | `--all` · `--no-shells` · `--no-claude` · `--close-claude` · `--no-editor` · `-y, --yes` · `-n, --dry-run` | **act [user]** |
 | `jira-plan` | `<key>` | `-y, --yes` · `-n, --dry-run` | **act [user]** — ends what runs in the chosen clone's Claude Code window |
 | `browse` | `<ticket\|pr\|tmp> <clone>` | `-n, --dry-run` (print the URL or folder, open nothing) | act (opens a browser, or Finder on the ticket's `tmp/<KEY>` folder; `-n` is report). Nothing to open exits 1 |

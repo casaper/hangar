@@ -55,6 +55,12 @@ export type PlatformCapabilities = {
    * nor available under the compositor most desktops now run.
    */
   readonly controlAppWindows: boolean;
+  /**
+   * Put a desktop notification on screen -- how a command that finishes in the background says
+   * that it has. `osascript`'s `display notification` on macOS, `notify-send` on Linux, where it
+   * is common but not guaranteed, so the call reports whether it was shown.
+   */
+  readonly notify: boolean;
 };
 
 /**
@@ -135,6 +141,11 @@ export type PlatformDriver = {
    * when the capability is false, so a caller that forgot to check gets a refusal it can print.
    */
   readonly closeAppWindow: (app: string, titleContains: string) => AppWindowOutcome;
+  /**
+   * Show a desktop notification. False when it could not be shown, including when the
+   * capability is false -- a notification is a courtesy, so a caller never fails on one.
+   */
+  readonly notify: (title: string, body: string) => boolean;
   /**
    * How to tell someone to install `pkg`, as one line.
    *

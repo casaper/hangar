@@ -604,6 +604,7 @@ program
       'There is **one tmux server per hangar, not one per clone**, so this kills the clone SESSION and never the server: `kill-server` would end every other clone in the fleet. The server goes away on its own once its last session closes, which is also what makes the next `hangar open` read a freshly generated conf.',
       'It refuses to close the clone whose own session you typed this in — that would kill the terminal mid-command — and `--force` is the way past that. Anything else worth knowing (a live Claude session, a dev server that dies with it) is named in one confirmation, which `-y` skips.',
       'Closing an editor window needs macOS and Accessibility permission for the terminal `hangar` runs from. Without either, the window stays open and the command says so, in one line, and does everything else.',
+      'Once the confirmation is answered the command returns, and a detached `hangar close` does the work: its log is in `.hangar/logs/`, and it says when it is done with a desktop notification and a tmux message. `--wait` does the work in the foreground instead.',
     ].join('\n\n'),
   )
   .argument('[clones...]', 'clone names, e.g. clone_02 (or just 2) — closed in ascending order')
@@ -612,6 +613,8 @@ program
   .option('-y, --yes', 'do not ask, even when a live session or a dev server dies with it')
   .option('--force', "close it even when this command is running inside that clone's session")
   .option('-n, --dry-run', 'print every decision and close nothing')
+  .option('--wait', 'do the work in the foreground instead of in a detached child')
+  .addOption(new Option('--background-child', 'this run is that detached child').hideHelp())
   .action((clones: string[], options: CloseOptions) => {
     closeClones(requireHangar(), clones, options);
   });
