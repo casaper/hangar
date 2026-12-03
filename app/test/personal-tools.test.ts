@@ -31,12 +31,24 @@ type GateState = {
 } | null;
 type Decision = { op: string; why?: string; replaces?: string };
 
+/** What the gate's initial-plan-commit check asks of the repository, each as a call. */
+type PlanFacts = {
+  cwd: string;
+  plansDir: string;
+  ticket: string | null;
+  staged: () => { status: string; path: string }[];
+  inHead: (path: string) => boolean;
+  messageFile: (path: string) => string;
+};
+
 /** The gate's pure half -- it exports it when required rather than run. */
 const gate = createRequire(import.meta.url)(join(binDir, 'hangar-commit-gate')) as {
   GATE_STATE: RegExp;
   commits: (command: string) => boolean;
   releasesGate: (command: string) => boolean;
   renamesBranch: (command: string) => boolean;
+  initialPlanCommit: (command: string, facts: PlanFacts) => { ok: boolean; why?: string };
+  planItems: (text: string) => { open: string[]; partial: string[]; done: number };
   toggleDecision: (facts: {
     branch: string;
     isDefault: boolean;
@@ -440,4 +452,110 @@ test('both hooks are wired into a clone, and the gate on both events', () => {
     1,
     'exactly one gate hook per event',
   );
+});
+
+/**
+ * The one commit a lock lets through: the branch's initial plan commit. The hook is probed end to
+ * end from a scratch copy (root-tools.md); this holds the pure verdict to the same cases, and adds
+ * what a probe cannot stage -- a fact that throws must deny, because the rest of the gate fails
+ * open and this exception must not.
+ */
+const PLAN = '.claude/plans/p.md';
+const planFacts = (over: Partial<PlanFacts> = {}): PlanFacts => ({
+  cwd: '',
+  plansDir: '.claude/plans',
+  ticket: 'ABC-1323',
+  staged: () => [],
+  inHead: () => false,
+  messageFile: () => 'chore(plan): ABC-1323 add the implementation plan\n',
+  ...over,
+});
+const SUBJECT = "'chore(plan): ABC-1323 add the implementation plan'";
+
+test('the initial plan commit passes in its three spellings, and only those', () => {
+  const allowed: [string, PlanFacts][] = [
+    [`git add -f ${PLAN} && git commit -m ${SUBJECT} -m 'body'`, planFacts()],
+    [`git commit -q -m ${SUBJECT}`, planFacts({ staged: () => [{ status: 'A', path: PLAN }] })],
+    ['git commit -F /x/msg', planFacts({ staged: () => [{ status: 'A', path: PLAN }] })],
+    [`git add --force plans/p.md && git commit -m ${SUBJECT}`, planFacts({ cwd: '.claude' })],
+  ];
+  for (const [line, facts] of allowed)
+    assert.ok(gate.initialPlanCommit(line, facts).ok, `refused: ${line}`);
+});
+
+test('every other commit stays denied, plan commits included', () => {
+  const add = `git add -f ${PLAN}`;
+  const one = planFacts({ staged: () => [{ status: 'A', path: PLAN }] });
+  const denied: [string, PlanFacts][] = [
+    [`${add} && git commit -m 'chore(plan): ABC-9 add the plan'`, planFacts()],
+    [`${add} && git commit -m "$(cat <<'X'\nx\nX\n)"`, planFacts()],
+    [`${add} && git commit -m "\`id\`"`, planFacts()],
+    [`${add} && git commit -a -m ${SUBJECT}`, planFacts()],
+    [`git commit --amend -m ${SUBJECT}`, one],
+    [`git commit --allow-empty -m ${SUBJECT}`, one],
+    [`git commit -m ${SUBJECT} -- src`, one],
+    [`${add}; git commit -m ${SUBJECT}`, planFacts()],
+    [`git add src/a.ts && ${add} && git commit -m ${SUBJECT}`, planFacts()],
+    [`git add -f .claude/plans/*.md && git commit -m ${SUBJECT}`, planFacts()],
+    [`git add -f :/x.md && git commit -m ${SUBJECT}`, planFacts()],
+    [`git add -f ../x/.claude/plans/p.md && git commit -m ${SUBJECT}`, planFacts()],
+    [`GIT_INDEX_FILE=x git commit -m ${SUBJECT}`, one],
+    [`git -C .. commit -m ${SUBJECT}`, one],
+    [`git commit -m ${SUBJECT}`, planFacts()],
+    [`git commit -F -`, one],
+    [
+      `${add} && git commit -m ${SUBJECT}`,
+      planFacts({ staged: () => [{ status: 'A', path: 'src/a.ts' }] }),
+    ],
+    [`git commit -m ${SUBJECT}`, planFacts({ staged: () => [{ status: 'M', path: PLAN }] })],
+    [`git commit -m ${SUBJECT}`, planFacts({ staged: () => [{ status: 'A', path: 'docs/p.md' }] })],
+    [
+      `git commit -m ${SUBJECT}`,
+      planFacts({ staged: () => [{ status: 'A', path: '.claude/plans/a/p.md' }] }),
+    ],
+    [`${add} && git commit -m ${SUBJECT}`, planFacts({ inHead: () => true })],
+    [`git rm ${PLAN} && git commit -m ${SUBJECT}`, planFacts()],
+  ];
+  for (const [line, facts] of denied)
+    assert.ok(!gate.initialPlanCommit(line, facts).ok, `let through: ${line}`);
+});
+
+test('a fact that cannot be read denies, rather than opening the gate', () => {
+  const boom = () => {
+    throw new Error('odd repository state');
+  };
+  const verdict = gate.initialPlanCommit(
+    `git add -f ${PLAN} && git commit -m ${SUBJECT}`,
+    planFacts({ staged: boom }),
+  );
+  assert.equal(verdict.ok, false);
+  assert.ok(
+    !gate.initialPlanCommit(
+      'git commit -F m',
+      planFacts({ messageFile: boom, staged: () => [{ status: 'A', path: PLAN }] }),
+    ).ok,
+  );
+});
+
+test('a lock with no ticket checks the staged set alone', () => {
+  const facts = planFacts({ ticket: null, staged: () => [{ status: 'A', path: PLAN }] });
+  assert.ok(gate.initialPlanCommit("git commit -m 'add the plan'", facts).ok);
+});
+
+test('status reads a plan checklist up to the next heading', () => {
+  const items = gate.planItems(
+    [
+      '# Plan items',
+      '',
+      '- [x] [A](#a) - one',
+      '  - [~] [B](#b) - two',
+      '- [ ] [C](#c) - three',
+      '- [X] plain item - four',
+      '',
+      '## A',
+      '- [ ] [Not an item](#n)',
+    ].join('\n'),
+  );
+  assert.deepEqual(items, { open: ['C'], partial: ['B'], done: 2 });
+  assert.deepEqual(gate.planItems('# Other\n- [ ] x'), { open: [], partial: [], done: 0 });
 });

@@ -55,7 +55,7 @@
 
 const { execFileSync } = require('node:child_process');
 const { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } = require('node:fs');
-const { join, basename, dirname } = require('node:path');
+const { join, basename, dirname, relative, resolve } = require('node:path');
 
 /**
  * Git's global options that take their value as the NEXT token -- the same set
@@ -113,6 +113,171 @@ const renamesBranch = (command) =>
       g.verb === 'branch' &&
       g.args.some((a) => a === '--move' || /^-[A-Za-z]*[mM][A-Za-z]*$/.test(a)),
   );
+
+/**
+ * The branch's INITIAL PLAN COMMIT, the one commit a lock lets through. PURE, given its facts.
+ *
+ * Some repos commit a plan at `.claude/plans/<name>.md` as their branch's first commit -- that
+ * file alone, so every later commit can tick the item it finishes and the last one can `git rm`
+ * it. A lock is usually taken before that commit exists, so without this exception the plan
+ * could only enter history after the gate had opened, behind the work it was meant to frame.
+ *
+ * What makes it safe is the STAGED SET, not the message: exactly one file, newly added, directly
+ * under the plans directory, and nothing else. The message is checked only for the lock's ticket,
+ * because its exact wording is the repo's own convention and this script names none.
+ *
+ * The line is read STRICTLY, because the check runs before the commit and anything the shell runs
+ * first could stage more: every `&&` part is a bare `git add -f <plan>` or `git commit` with only
+ * `-m <msg>`, `-F <file>` and `-q`, and nothing outside single quotes may be expanded -- no `$`,
+ * no backtick, no glob, no other operator. A `-m "$(cat <<'EOF' …)"` message is refused, since
+ * the substitution runs before git does; the denial says to use `-m '…'` or `-F <file>`.
+ *
+ * Fails CLOSED, unlike the rest of this script: every fact is a function called inside the `try`,
+ * so an odd repository state answers "not the plan commit" and the ordinary deny stands.
+ */
+const shellWords = (command) => {
+  const parts = [[]];
+  let word = null;
+  const push = () => {
+    if (word !== null) parts[parts.length - 1].push(word);
+    word = null;
+  };
+  for (let i = 0; i < command.length; i += 1) {
+    const c = command[i];
+    if (c === "'") {
+      const end = command.indexOf("'", i + 1);
+      if (end < 0) return null;
+      word = (word ?? '') + command.slice(i + 1, end);
+      i = end;
+    } else if (c === '"') {
+      let j = i + 1;
+      let text = '';
+      while (j < command.length && command[j] !== '"') {
+        if (command[j] === '$' || command[j] === '`') return null;
+        if (command[j] === '\\' && (command[j + 1] === '"' || command[j + 1] === '\\')) j += 1;
+        text += command[j];
+        j += 1;
+      }
+      if (j >= command.length) return null;
+      word = (word ?? '') + text;
+      i = j;
+    } else if (c === ' ' || c === '\t') {
+      push();
+    } else if (c === '&' && command[i + 1] === '&') {
+      push();
+      parts.push([]);
+      i += 1;
+    } else if (/[;|&()<>$`\\\n#*?[\]{}~!]/.test(c)) {
+      return null;
+    } else {
+      word = (word ?? '') + c;
+    }
+  }
+  push();
+  return parts;
+};
+
+/** `<dir>/<base>`, with `.` and `..` resolved, or null when it climbs out of the repo. PURE. */
+const repoPath = (dir, path) => {
+  const out = [];
+  for (const piece of `${dir}/${path}`.split('/')) {
+    if (piece === '' || piece === '.') continue;
+    if (piece === '..') {
+      if (out.length === 0) return null;
+      out.pop();
+    } else out.push(piece);
+  }
+  return out.join('/');
+};
+
+const initialPlanCommit = (command, facts) => {
+  try {
+    const parts = shellWords(command);
+    if (parts === null) return { ok: false, why: 'the line expands or chains something' };
+    let added = null;
+    let message = null;
+    for (const [index, words] of parts.entries()) {
+      const last = index === parts.length - 1;
+      if (words[0] !== 'git') return { ok: false, why: 'a part is not a bare `git`' };
+      if (words[1] === 'add' && !last && added === null) {
+        const rest = words.slice(2);
+        const forced = rest.filter((w) => w === '-f' || w === '--force');
+        const paths = rest.filter((w) => w !== '-f' && w !== '--force');
+        if (forced.length !== 1 || paths.length !== 1) return { ok: false, why: 'not `git add -f <plan>`' };
+        if (/^[-:]/.test(paths[0])) return { ok: false, why: 'the add takes an option or pathspec magic' };
+        added = repoPath(facts.cwd, paths[0]);
+        if (added === null) return { ok: false, why: 'the added path leaves the repository' };
+      } else if (words[1] === 'commit' && last) {
+        const lines = [];
+        for (let i = 2; i < words.length; i += 1) {
+          const w = words[i];
+          if (w === '-q' || w === '--quiet') continue;
+          if ((w === '-m' || w === '-F') && i + 1 < words.length) {
+            const value = words[i + 1];
+            if (w === '-F' && value === '-') return { ok: false, why: '`-F -` reads stdin' };
+            lines.push(w === '-m' ? value : facts.messageFile(value));
+            i += 1;
+            continue;
+          }
+          return { ok: false, why: `\`git commit\` takes ${w} here` };
+        }
+        if (lines.length === 0) return { ok: false, why: 'the commit names no message' };
+        message = lines.join('\n\n');
+      } else {
+        return { ok: false, why: 'only `git add -f <plan> && git commit -m …` is let through' };
+      }
+    }
+    if (message === null) return { ok: false, why: 'the line does not commit' };
+
+    const inPlans = (path) =>
+      path.startsWith(`${facts.plansDir}/`) &&
+      !path.slice(facts.plansDir.length + 1).includes('/') &&
+      path.endsWith('.md');
+    const staged = facts.staged();
+    let plan;
+    if (added !== null) {
+      if (staged.some((entry) => entry.path !== added || entry.status !== 'A'))
+        return { ok: false, why: 'something besides the plan is staged' };
+      plan = added;
+    } else {
+      if (staged.length !== 1 || staged[0].status !== 'A')
+        return { ok: false, why: 'the index is not exactly one newly added file' };
+      plan = staged[0].path;
+    }
+    if (!inPlans(plan)) return { ok: false, why: `${plan} is not a plan under ${facts.plansDir}/` };
+    if (facts.inHead(plan)) return { ok: false, why: `${plan} is already committed` };
+    const subject = message.split('\n')[0] ?? '';
+    if (facts.ticket && !namesTicket(subject, facts.ticket))
+      return { ok: false, why: `the subject does not name ${facts.ticket}` };
+    return { ok: true, plan };
+  } catch (error) {
+    return { ok: false, why: `could not be checked: ${error.message}` };
+  }
+};
+
+/**
+ * A plan's checklist: the items under `# Plan items`, as `[ ]`, `[~]` (partly done) or `[x]`.
+ * PURE. The list ends at the next heading.
+ */
+const planItems = (text) => {
+  const items = { open: [], partial: [], done: 0 };
+  let inList = false;
+  for (const line of text.split('\n')) {
+    if (/^#\s+Plan items\s*$/i.test(line)) {
+      inList = true;
+      continue;
+    }
+    if (!inList) continue;
+    if (/^#/.test(line)) break;
+    const item = line.match(/^\s*- \[([ x~])\]\s+(?:\[([^\]]+)\]|(\S.*?))(?:\(|\s+-|$)/i);
+    if (!item) continue;
+    const title = item[2] ?? item[3] ?? '';
+    if (item[1] === ' ') items.open.push(title);
+    else if (item[1] === '~') items.partial.push(title);
+    else items.done += 1;
+  }
+  return items;
+};
 
 /**
  * Releasing the gate, in any spelling -- and this is a hook rather than a permission rule for the
@@ -267,6 +432,7 @@ const banner = (lock) =>
     '',
     '  Save progress:  hangar-waypoint save "<what>"   (never touches the tree)',
     '  Ready to ship:  stop, and tell the user the work is ready for the gate',
+    '  The one commit: a new `.claude/plans/<name>.md` alone, as the initial plan commit',
     '',
     'Everything else about commits is unchanged: never push, never rewrite history.',
   ].join('\n');
@@ -308,6 +474,10 @@ const denial = (lock) =>
     '1. Save a waypoint -- `hangar-waypoint save "<what>"`. It snapshots the whole tree, untracked',
     '   files included, into a ref without touching the tree or the index, so nothing is at risk.',
     '2. Stop, and tell the user the work is ready. Releasing the gate is theirs, not yours.',
+    '',
+    "One commit is let through: the branch's initial plan commit, a NEW `.claude/plans/<name>.md`",
+    'staged alone, its subject naming the ticket -- `git add -f <plan> && git commit -m \'…\'`',
+    '(or `-F <file>`). No `$(…)` in the message, and nothing else staged.',
     '',
     'Gate state: `hangar-commit-gate status`',
   ].join('\n');
@@ -494,6 +664,22 @@ const status = () => {
 
   console.log(`Commit gate: ACTIVE on ${describe(state)}.`);
   console.log(`  State: ${statePath(root)}`);
+  printPlans(root);
+};
+
+/** Each plan tracked under the plans directory, and what its checklist still has open. */
+const printPlans = (root) => {
+  const dir = plansDir(root);
+  const tracked = git(['ls-files', '--', dir], { cwd: root }).split('\n').filter(Boolean);
+  for (const path of tracked) {
+    if (!existsSync(join(root, path))) continue;
+    const items = planItems(readFileSync(join(root, path), 'utf8'));
+    const open = [...items.partial.map((t) => `[~] ${t}`), ...items.open.map((t) => `[ ] ${t}`)];
+    console.log(
+      `  Plan: ${path} -- ${items.done} done, ${items.partial.length} partly, ${items.open.length} open`,
+    );
+    for (const line of open) console.log(`    ${line}`);
+  }
 };
 
 /**
@@ -525,6 +711,47 @@ const guardArmed = (root, payload) => {
       systemMessage: `Commit gate armed ${armedFor(state)} -- disarming it is the user's.`,
     }),
   );
+};
+
+/**
+ * Where this repo keeps its plans: its own `plansDirectory`, else Claude Code's `.claude/plans`.
+ */
+const plansDir = (root) => {
+  try {
+    const settings = JSON.parse(readFileSync(join(root, '.claude', 'settings.json'), 'utf8'));
+    const dir = typeof settings.plansDirectory === 'string' ? settings.plansDirectory : '';
+    return repoPath('.', dir) || '.claude/plans';
+  } catch {
+    return '.claude/plans';
+  }
+};
+
+/** The facts `initialPlanCommit` asks for, each read only when it asks -- so a throw is its. */
+const planFacts = (root, payload, lock) => {
+  const cwd = repoPath('.', relative(root, payload.cwd ?? root)) ?? '';
+  return {
+    cwd,
+    plansDir: plansDir(root),
+    ticket: lock?.ticket ?? null,
+    staged: () => {
+      const out = git(['diff', '--cached', '--name-status', '--no-renames', '-z'], { cwd: root });
+      const fields = out.split('\0').filter((field) => field !== '');
+      const entries = [];
+      for (let i = 0; i + 1 < fields.length; i += 2)
+        entries.push({ status: fields[i], path: fields[i + 1] });
+      return entries;
+    },
+    inHead: (path) => {
+      try {
+        execFileSync('git', ['cat-file', '-e', `HEAD:${path}`], { cwd: root, stdio: 'ignore' });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    // Relative to where the command runs, as git reads it; an absolute path stays absolute.
+    messageFile: (path) => readFileSync(resolve(payload.cwd ?? root, path), 'utf8'),
+  };
 };
 
 /** Hook mode: a JSON payload on stdin, and never a non-zero exit. */
@@ -570,6 +797,7 @@ const hook = () => {
 
   const escaping = releasesGate(command) || GATE_STATE.test(command) || renamesBranch(command);
   if (!escaping && !commits(command)) return;
+  if (!escaping && initialPlanCommit(command, planFacts(root, payload, lockHere)).ok) return;
 
   process.stdout.write(
     JSON.stringify({
@@ -678,6 +906,8 @@ if (require.main === module) {
     GATE_STATE,
     commits,
     followsRename,
+    initialPlanCommit,
+    planItems,
     releasesGate,
     renamesBranch,
     toggleDecision,

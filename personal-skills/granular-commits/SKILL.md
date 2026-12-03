@@ -112,6 +112,37 @@ and commitlint-style tools validate message shape only. A differing key is repor
 Then report: the SHAs and subjects in order, the verification stance from Step 3, and **what is
 still uncommitted**. A leftover that goes unmentioned reads as "everything is committed".
 
+## A plan committed with the work
+
+Applies only when the repo's own instructions commit a plan with the work and a plan under its
+plans directory (`.claude/plans/` unless `plansDirectory` says otherwise) is **tracked in HEAD**.
+It shapes every commit of this run, so check it in Step 1: `git ls-files .claude/plans`.
+
+- **Every commit carries its item's tick.** The plan's checklist (`# Plan items`) marks an item
+  `[~]` or `[x]` as its code lands, and that line goes into the same commit as the code. Lines
+  that only add or adapt items never get a commit of their own; they ride with the next tick, and
+  the last work commit carries whatever is left.
+- **Stage the plan line by line, never by hunk.** Ticks sit on adjacent lines, so one hunk holds
+  several items. Build the index copy from HEAD's text plus only this commit's lines:
+
+  ```sh
+  git show :.claude/plans/<name>.md > tmp/plan.index.md   # what the index holds now
+  # edit tmp/plan.index.md: apply ONLY this item's tick and the item lines it brings
+  git update-index --cacheinfo 100644,"$(git hash-object -w tmp/plan.index.md)",.claude/plans/<name>.md
+  git diff --cached -- .claude/plans/<name>.md            # exactly the intended lines
+  ```
+
+  The working tree keeps every tick; the index gets them one commit at a time.
+- **A plain `git add` refuses the plan** even though it is tracked, because its directory is
+  ignored: whole-file staging is `git add -f`.
+- **The finalise commit comes last**, once every item is `[x]` and the plan in the working tree
+  equals HEAD (`git diff --quiet HEAD -- <plan>`); a difference is a tick that was never
+  committed. It is `git rm <plan>` and nothing else, with the subject the repo prescribes.
+- **Under a commit gate** the branch's initial plan commit is the one commit the gate lets
+  through: the new plan staged alone, its subject naming the ticket, committed with `-m '…'` or
+  `-F <file>` (a `$(…)` message is refused). Every later plan commit waits for the gate to open,
+  like any other.
+
 ## Notes
 
 - **Never push**, and never rewrite history. A commit that turns out wrong is corrected by a new

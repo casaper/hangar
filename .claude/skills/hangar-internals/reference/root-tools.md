@@ -67,7 +67,25 @@ rather than `hangar` subcommands, what each refuses, and how `personal-skills/` 
   that is here, and otherwise locks here, which MOVES a lock from another branch or replaces an
   arm and says which. It promotes first, so an armed gate already on its branch is released by
   one press rather than locked twice. `hangar jira-plan` arming for a ticket over a ticketless
-  arm re-points it, as `arm` over any arm does. **Edit it as a scratch copy and `mv` it in**: the gate runs before
+  arm re-points it, as `arm` over any arm does.
+  **A lock lets exactly one commit through: the branch's initial plan commit**, for repos that
+  commit a plan (`.claude/plans/<name>.md`, or the repo's own `plansDirectory`) first, tick an item
+  in each later commit, and `git rm` it last. A lock usually precedes that first commit, and
+  without the exception the plan could only enter history once the gate opened, behind the work
+  it frames. **What makes it safe is the staged set, not the message**: exactly one file, newly
+  added and not in HEAD, directly under the plans directory, and nothing else. The subject is
+  checked only for the lock's ticket, because its exact wording is one repo's convention and the
+  gate names none. The check runs BEFORE the commit, so the line is read strictly: each `&&` part
+  is a bare `git add -f <plan>` or a `git commit` with only `-m`, `-F` (never `-F -`) and `-q`,
+  and nothing outside single quotes may expand -- no `$`, backtick, glob, `~` or other operator,
+  since a `-m "$(…)"` runs before git does and could stage anything. **It fails CLOSED**, unlike
+  the rest of the script: every fact (`git diff --cached --no-renames -z`, `cat-file -e HEAD:`,
+  the `-F` file) is read inside its `try`, so an odd state leaves the ordinary deny standing.
+  `initialPlanCommit` and `planItems` are exported and held in `test/personal-tools.test.ts`,
+  the throwing fact included; `status` lists each tracked plan's open and partly done items. An
+  armed gate needs nothing new, because it already allows commits. Every later plan commit waits
+  for the gate to open, and `granular-commits` stages the plan's ticks line by line then.
+  **Edit it as a scratch copy and `mv` it in**: the gate runs before
   every Bash call in every clone, and the probe that tests it copies it into a temp hangar root,
   because `statePath` is resolved from the script's own location.
 - **`bin/hangar-rewrite`** — amend, fixup, autosquash, rebase and reset, for history that has
