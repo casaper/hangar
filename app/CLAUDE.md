@@ -536,6 +536,7 @@ Not tracked, and what writes each:
 - `.hangar/pnpm-bin/` — corepack's pnpm shims — direnv, through `hangar_use_pnpm`
 - `.hangar/node-version` — the Node the managed repo's default branch pins, which `.envrc`
   prefers over `.nvmrc` — `doctor --fix`, `sync`, `checkout-default`, `catch-up`, `tmp merge`
+- `.hangar/logs/` — a background `close`'s log, one file per run — `hangar close`
 - `.remember/` — developer-mode session state, not a `hangar` command's
 
 Tracked: this file, the root `CLAUDE.md`, `README.md`, `bin/**`, `.local/bin/**`, `app/**`,

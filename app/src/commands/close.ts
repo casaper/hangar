@@ -86,8 +86,8 @@ import { syncVscodeBookmarks } from '../editor/vscode-bookmarks-sync.ts';
  * The child PLANS AGAIN rather than being handed the parent's plan, so every guard runs a second
  * time against what is there by then -- the safe direction, seconds apart. Being detached also
  * puts it in its own process group, which is what lets `--force` from inside the clone finish:
- * the `kill-session` that ends the terminal it was typed in no longer ends the collect after it.
- * `--wait` is the old foreground run, and what the MCP tool fixes, since its answer is the output.
+ * the `kill-session` that ends the terminal it was typed in does not end the child. `--wait` runs
+ * it in the foreground, and the MCP tool fixes `--wait`, since a tool's answer is its output.
  */
 export type CloseOptions = {
   all?: boolean | undefined;
@@ -398,18 +398,35 @@ export const closeClones = (hangar: Hangar, refs: readonly string[], opts: Close
     return;
   }
 
-  // After the windows are gone: only a clone whose editor window this run saw close is written.
-  const result = executeCloses(hangar, plans);
-  syncVscodeBookmarks(hangar, { write: result.windowsGone });
-  if (opts.backgroundChild === true)
+  if (opts.backgroundChild !== true) {
+    // After the windows are gone: only a clone whose editor window this run saw close is written.
+    syncVscodeBookmarks(hangar, { write: executeCloses(hangar, plans).windowsGone });
+    return;
+  }
+  /*
+   * The child reports whatever happens, a throw included: nobody is watching its terminal, so an
+   * exception that skipped the report would leave only a stack trace in a log nobody opens.
+   */
+  const problems: string[] = [];
+  try {
+    const result = executeCloses(hangar, plans);
+    problems.push(...result.problems);
+    syncVscodeBookmarks(hangar, { write: result.windowsGone });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    problems.push(message.split('\n')[0] ?? message);
+    console.error(error);
+    process.exitCode = 1;
+  } finally {
     tellOutcome(
       hangar,
       closeOutcome(
         plans.map(({ facts }) => facts.clone.name),
-        result.problems,
+        problems,
         process.env['HANGAR_CLOSE_LOG'],
       ),
     );
+  }
 };
 
 /** An action that does something, as opposed to one that only says why nothing happens. */
