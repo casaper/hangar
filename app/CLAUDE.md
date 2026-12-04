@@ -124,6 +124,10 @@ commit message with `git commit -F <scratch file>`. **To grep for a guarded phra
 letter** (`git grep -e 'pu[s]h'`): the pattern still matches, and the line no longer reads as the
 command.
 
+**Auto mode refuses a probe that feeds commit lines to the commit gate**, even a scratch copy in
+a temp hangar. Write the probe with the Write tool, as its own call, and have the user run it
+with `! sh <file>`: a refused Bash call also loses any heredoc that would have written the file.
+
 **Write a multi-step probe as a scratchpad script and run `sh <file>`**: the same steps as one long
 inline Bash line were refused. **`node --check` given no path reads stdin and hangs** — set the
 path variable in the same shell line that uses it.
