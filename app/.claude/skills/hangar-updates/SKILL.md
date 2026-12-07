@@ -68,8 +68,9 @@ pnpm add <pkg>@<version>        # -D for a (dev) row
 in `package.json` by hand and run `pnpm install`, so the change stays a bump.
 
 **The pnpm row is different**: corepack reads `packageManager`, not the lockfile. Edit
-`"packageManager": "pnpm@<version>"` by hand, then grep for the old version and move the ones that
-name the pin (`app/CLAUDE.md` does): `grep -rn '<old>' CLAUDE.md ../.envrc.hangar`.
+`"packageManager": "pnpm@<version>"` by hand. No doc repeats the version, so
+`grep -rn '<old>' CLAUDE.md ../CLAUDE.md ../.envrc.hangar .claude ../.claude` finds nothing; a hit
+is a doc that has started naming it, so point it back at `package.json` rather than bumping it.
 
 Then the transitive sweep, which is also what lands audit fixes:
 

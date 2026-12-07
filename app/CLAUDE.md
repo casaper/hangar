@@ -51,9 +51,9 @@ live the moment it is saved and there is nothing to rebuild before trying it.
 `node -e "import('./src/<file>.ts').then(m => console.log(m.<fn>()))"` runs one exported helper
 against the real environment — a read-only helper only.
 
-**The package manager is pnpm**, pinned by `packageManager: "pnpm@12.23.0"` in `app/package.json`,
-which is the single source of truth for every invocation. Run the CLI's own checks **from
-`app/`** — they cover the CLI, not the app:
+**The package manager is pnpm**, pinned by `packageManager` in `app/package.json`, the single
+source of truth for every invocation and the only file that names the version. Run the CLI's own
+checks **from `app/`** — they cover the CLI, not the app:
 
 ```bash
 cd app && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
