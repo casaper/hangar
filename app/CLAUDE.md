@@ -84,8 +84,8 @@ in `.envrc.hangar`), which has corepack write its shims into the gitignored `.ha
 and puts that directory on PATH — alongside `hangar_use_node` (the generated
 `.hangar/node-version`, else `.nvmrc`), `hangar_use_gnu`, `PATH_add bin`,
 `PATH_add .local/bin` (the `claude` shim that picks a mode) and `PATH_add app/node_modules/.bin`
-— which is how `tsc`, `eslint` and `prettier` are reached. If any of those commands is not found, the answer is
-almost always that direnv has not loaded: run `direnv allow` at the hangar root.
+— which is how `tsc`, `eslint` and `prettier` are reached. If any of those commands is not found,
+the answer is almost always that direnv has not loaded: run `direnv allow` at the hangar root.
 
 **Prefer bullet lists to wide tables in any CLAUDE.md under `app/`.** `format:check` pads every row
 to the widest cell, so one long cell inflates the whole table, and a wide
@@ -166,7 +166,8 @@ binding on the live server; a change to a row's `vscode` command or to
 reinstalls it. A new row shows in the `C-b P` palette with no further edit; a palette entry
 that opens fzf sets `vscode: 'none'`, because an extension's output channel has no tty. A key
 that starts `bin/hangar` itself passes `--hangar <root>`, as `boundHangar` does: a popup runs in
-the pane's directory. `hangar colours sync -n | grep -v unchanged` shows only what a sync would rewrite.
+the pane's directory. `hangar colours sync -n | grep -v unchanged` shows only what a sync would
+rewrite.
 
 **`process.env` is read with brackets, `process.env['NAME']`**: the tsconfig's index-signature
 rule makes `process.env.NAME` a TS4111 error.
@@ -230,10 +231,10 @@ The two nets:
   `node --test` with no flags — Node 26 strips the types, and `test/**/*.ts` is in the tsconfig
   include so the suite is checked under the same strict flags as `src/`. Four things live there
   and the boundary matters:
-  - **Two hangars in ONE process.** `dev/golden.sh` runs the binary once per hangar, so a module-level
-    singleton or a cache keyed on nothing passes it every time and still hands the second hangar
-    the first one's answers. `two-hangars.test.ts` reads them interleaved and asserts no path and
-    no port of one appears in the other's.
+  - **Two hangars in ONE process.** `dev/golden.sh` runs the binary once per hangar, so a
+    module-level singleton or a cache keyed on nothing passes it every time and still hands the
+    second hangar the first one's answers. `two-hangars.test.ts` reads them interleaved and asserts
+    no path and no port of one appears in the other's.
   - **Input that is WRONG.** A capture shows what one config rendered to; it cannot show the
     refusal. An unknown `{token}`, a known token with no value in context, two port roles
     fewer than `PORT_CAPACITY` whole steps apart.
@@ -246,7 +247,8 @@ The two nets:
     asserts six literals from this repo appear nowhere in the result. A capture says what the
     bytes are; only this says what they may never contain — and three of the six (`clone_NN`
     and `clone_0`, from the default `clone_` prefix, and `.env.local`) follow from schema
-    defaults, so a fixture agreeing with a default could not have shown them. `hangar-internals/reference/doctor.md` has the table.
+    defaults, so a fixture agreeing with a default could not have shown them.
+    `hangar-internals/reference/doctor.md` has the table.
 
   Everything runs against a synthetic root and a synthetic `~/.claude`, and that is a requirement:
   `makeClone` reads `.hangar/colour-assignments.json` under the hangar root and caches it per
@@ -323,9 +325,10 @@ docs(test):  Say the suite exists, and say exactly what it does not cover
 
 **Types** are the Conventional Commits set (`feat` `fix` `docs` `refactor` `test` `chore` …).
 What they mean here — `feat` adds a command, a
-flag, a seam, a driver or a generated artifact; `fix` corrects behaviour that was wrong; `docs` is `CLAUDE.md`,
-the README or the skills and nothing else. A `personal-skills/*/SKILL.md`, new or changed, is
-`docs(skills)` too. `feat`/`fix(skills)` is for code: a skill's script, or `hangar skills` itself.
+flag, a seam, a driver or a generated artifact; `fix` corrects behaviour that was wrong; `docs` is
+`CLAUDE.md`, the README or the skills and nothing else. A `personal-skills/*/SKILL.md`, new or
+changed, is `docs(skills)` too. `feat`/`fix(skills)` is for code: a skill's script, or
+`hangar skills` itself.
 
 **Run `hangar-rewrite status` before proposing to amend or reword.** The user pushes between
 turns, so the session's opening git snapshot says nothing about what is still unpublished.
@@ -333,9 +336,9 @@ turns, so the session's opening git snapshot says nothing about what is still un
 **Scopes** are the subsystem: `sync` `checkout-default` `doctor` `open` `close` `reload` `edit`
 `browse` `tmp` `plans` `pr` `jira` `jira-plan` `colours` `config` `editor` `terminal` `platform`
 `setup` `add-clone` `remove-clone` `install` `resume` `ide` `status` `list` `golden` `cli` `fleet`
-`ports` `bookmarks` `catch-up` `modes` `exec` `servers` `allow` `waypoint` `commit-gate` `rewrite` `skills`
-`scrub` `teach-rg` `test` `mcp` `deps` — `modes` covering `hangar up`/`down` and the shim. Keep
-the header within 120 characters and body lines within 100.
+`ports` `bookmarks` `catch-up` `modes` `exec` `servers` `allow` `waypoint` `commit-gate` `rewrite`
+`skills` `scrub` `teach-rg` `test` `mcp` `deps` `ci` — `modes` covering `hangar up`/`down` and the
+shim. Keep the header within 120 characters and body lines within 100.
 
 **There are no releases and no CI.** The GitHub remote is a private backup of `main`, and
 `app/package.json`'s `version` stays where it is, for `hangar --version`. The gates above are run
@@ -391,7 +394,8 @@ The layout under `src/` is what `ls` shows; only what a listing cannot say is ke
 - **`jira.ts`** — issue keys, URLs and inferring a branch's ticket; `jira-records.ts` — the
   shared record store and its names. The hook itself is `commands/jira.ts`.
   Three readers of a branch's ticket move together: `trackedKeyIn`, the bar
-  (`generate/tmux-status-sh.ts` and its shell pipeline) and `bin/hangar-commit-gate`'s `namesTicket`.
+  (`generate/tmux-status-sh.ts` and its shell pipeline) and `bin/hangar-commit-gate`'s
+  `namesTicket`.
 - **`procs.ts`** — live Claude Code processes and dev-server listeners; `sessions.ts` — which
   plan files a live agent holds; `claude-sessions.ts` — the transcripts `resume` picks from.
 - **`bookmarks/`** — the browser bookmark drivers behind `bookmarks sync`; **`platform/`** — the
@@ -632,7 +636,8 @@ More root files are hand-maintained and belong to this package rather than to th
     `test/mcp-tools.test.ts` rather than by a writer, so operator mode cannot rewrite its own
     permission list.
   - **Operator mode is denied writes to `app/**`, `.claude/skills/**` and `.claude/modes/**`, and
-    `hangar up`/`down` themselves**, so developer mode is the only one that can improve its instructions.
+    `hangar up`/`down` themselves**, so developer mode is the only one that can improve its
+    instructions.
   - **The rest is in `hangar-internals/reference/modes.md`** — the shim's PATH rules, the badge,
     the socket and singleton rules, and the probes that answered wrongly; `doctor.md` has the
     `plansDirectory` measurement.

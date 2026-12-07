@@ -33,7 +33,8 @@ its own test runs. That is the whole reason the hangar exists.
 There is **no fixed number of clones and no list of them anywhere.** They are whatever clone
 directories exist; everything per-clone is a pure function of the index, so adding or removing one
 needs no bookkeeping. The one exception is a pin, which moves a clone's ports off its formula —
-`hangar ports take` swapping it into a slot, or a layout change — and `hangar ports` shows it. `CLAUDE.local.md` gives the directory pattern and the port formula.
+`hangar ports take` swapping it into a slot, or a layout change — and `hangar ports` shows it.
+`CLAUDE.local.md` gives the directory pattern and the port formula.
 
 The colour is the one derived value a human can override — `hangar colours change <clone>
 <colour>` — and the only thing in the fleet that needs a file to remember it.
@@ -99,13 +100,13 @@ skills load only as far as the repository root, and each clone is its own repo.
 
 **Read freely; do not integrate.** `list`, `ports`, `status`, `ci`, `servers list`, `colours list`,
 `skills list`, `scrub`, `config show`, `config validate`, `config schema --check`,
-`colours sync --check`, a bare `pr target` and a bare `doctor` only report, and every `-n` is a dry run — except
-`hangar resume`'s, which is `--limit`, the one place in this CLI where `-n` does not mean "change
-nothing". A clone session is welcome to all of them, and `plans collect` and `tmp merge --quiet`
-already run there from `SessionEnd` hooks. **Every other command acts, and is the user's, from
-the hangar root** — among them `sync` (under any of its three names), `checkout-default`, `open`,
-`jira-plan`, `edit`, `close`, `reload`, `down`, `add-clone`, `install`, `remove-clone`, `exec`,
-`push`, `pr target --set`/`--clear`, `catch-up`, `pr rebranch`,
+`colours sync --check`, a bare `pr target` and a bare `doctor` only report, and every `-n` is a dry
+run — except `hangar resume`'s, which is `--limit`, the one place in this CLI where `-n` does not
+mean "change nothing". A clone session is welcome to all of them, and `plans collect` and
+`tmp merge --quiet` already run there from `SessionEnd` hooks. **Every other command acts, and is
+the user's, from the hangar root** — among them `sync` (under any of its three names),
+`checkout-default`, `open`, `jira-plan`, `edit`, `close`, `reload`, `down`, `add-clone`, `install`,
+`remove-clone`, `exec`, `push`, `pr target --set`/`--clear`, `catch-up`, `pr rebranch`,
 `servers start`, `servers kill`, `bookmarks sync`, `colours change`, `ports pin`, `ports unpin`,
 `ports take` and `doctor --fix`.
 
@@ -128,11 +129,11 @@ when the branch has no open pull request; `hangar pr target` shows it.
 
 **`hangar push`, `hangar pr create` and `hangar pr update` publish** — and with `pr rebranch`
 they are the only commands that write anywhere outside this machine. `push` puts your branch on
-origin, and the two `pr` commands push it the same way before they write to the forge. All three default to the clone you
-are in, which is what makes them tempting, and `-y` skips their confirmation. Pushing, and opening
-or rewriting a pull request, are the user's: name the command and let them run it. The same
-`PreToolUse` hook that refuses `hangar exec` refuses `push`, `pr create` and `pr update`, and
-lets their `-n` through.
+origin, and the two `pr` commands push it the same way before they write to the forge. All three
+default to the clone you are in, which is what makes them tempting, and `-y` skips their
+confirmation. Pushing, and opening or rewriting a pull request, are the user's: name the command and
+let them run it. The same `PreToolUse` hook that refuses `hangar exec` refuses `push`, `pr create`
+and `pr update`, and lets their `-n` through.
 
 **`hangar catch-up` and `hangar pr rebranch` are run from INSIDE a clone, but only through the
 personal skill the user invoked** — `catch-up-default` and `rebranch-pr` — never on your own
@@ -159,8 +160,9 @@ them to run it; `-n` prints the plan without running anything.
 
 **`hangar install <clone>` runs the repo's declared install steps, and a step can delete work** —
 `npm ci` removes the installed dependencies before refetching them and `pnpm install` rewrites them
-in place, so a clone with a dev server running loses them mid-request. That makes it the user's command even though it touches no git state.
-`doctor` reports a missing install and names it; it never runs one itself.
+in place, so a clone with a dev server running loses them mid-request. That makes it the user's
+command even though it touches no git state. `doctor` reports a missing install and names it; it
+never runs one itself.
 
 **`hangar sync <clone>` starts with a `git stash push --include-untracked`**, and the
 busy-clone skip applies only to `--all` — so naming a clone explicitly does not protect it, and a
@@ -268,10 +270,10 @@ A clone missing it asks before every write under its own `tmp/`; `doctor` report
 store the whole fleet shares, so an in-place edit writes every clone's copy of it, nothing inside
 the clone shows you that, and no permission prompt stops it. Read them, regenerate them with the
 skill, and leave the links alone. **A ticket fetched within the cache TTL is not fetched again**:
-`hangar jira hook` is a `PreToolUse` hook that links the cached records into place and **denies** the fetch, telling you
-what it gave you instead. The config's `tracker.cache.bypassEnvKey`, set in front of the command,
-bypasses it — an env var and not a flag, because the repo's own sync script dies on an unknown
-flag.
+`hangar jira hook` is a `PreToolUse` hook that links the cached records into place and **denies**
+the fetch, telling you what it gave you instead. The config's `tracker.cache.bypassEnvKey`, set in
+front of the command, bypasses it — an env var and not a flag, because the repo's own sync script
+dies on an unknown flag.
 
 **A cached filename names the ticket the FILE holds, never the one you asked about.**
 `<KEY-A>/ticket.md` is KEY-A's own record, and `<KEY-A>/ticket_<kind>_<KEY-B>.md` **is KEY-B**,
