@@ -32,8 +32,8 @@ const containedPath = (what: string) =>
   z
     .string()
     .min(1)
-    .refine((p) => !p.startsWith('/'), { message: `${what} must be relative, not absolute` })
-    .refine((p) => !p.split('/').includes('..'), { message: `${what} must not contain ".."` });
+    .refine((p) => !p.startsWith('/'), { error: `${what} must be relative, not absolute` })
+    .refine((p) => !p.split('/').includes('..'), { error: `${what} must not contain ".."` });
 
 /**
  * The hangar id. Tighter than it looks, and every constraint is load-bearing.
@@ -201,7 +201,7 @@ const trackerSchema = z.strictObject({
     .string()
     .min(1)
     .refine((value) => value.includes('{key}'), {
-      message: 'must contain {key}, where the ticket key goes',
+      error: 'must contain {key}, where the ticket key goes',
     })
     .optional(),
 });
@@ -264,7 +264,7 @@ const installStepSchema = z
       .string()
       .min(1)
       .refine((p) => !p.startsWith('/'), {
-        message: 'repo.install[].nodeVersionFile must be relative, not absolute',
+        error: 'repo.install[].nodeVersionFile must be relative, not absolute',
       })
       .optional(),
     /** A failure is reported and the run continues. */
@@ -281,10 +281,10 @@ const installStepSchema = z
     why: z.string().min(1),
   })
   .refine((s) => (s.manager === undefined) !== (s.command === undefined), {
-    message: 'give exactly one of `manager` or `command`',
+    error: 'give exactly one of `manager` or `command`',
   })
   .refine((s) => !nodeVersionFileEscapes(s.dir, s.nodeVersionFile), {
-    message: 'repo.install[].nodeVersionFile must not climb out of the clone (resolved from `dir`)',
+    error: 'repo.install[].nodeVersionFile must not climb out of the clone (resolved from `dir`)',
     path: ['nodeVersionFile'],
   });
 
@@ -690,10 +690,10 @@ const paletteSchema = z.strictObject({
     )
     .min(1)
     .refine((hues) => new Set(hues.map((hue) => hue.name)).size === hues.length, {
-      message: 'two hues share a name',
+      error: 'two hues share a name',
     })
     .refine((hues) => new Set(hues.map((hue) => hue.hex.toLowerCase())).size === hues.length, {
-      message: 'two hues share a hex',
+      error: 'two hues share a hex',
     })
     .optional(),
   /**
