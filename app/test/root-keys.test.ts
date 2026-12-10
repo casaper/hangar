@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { WORKSPACE_ROW } from '../src/commands/key.ts';
 import {
-  parseCloneWords,
+  splitArgs,
   ROOT_PALETTE,
   rootEditRows,
   rootPaletteRows,
@@ -16,10 +16,12 @@ import { syntheticHangar } from './fixture.ts';
  * need one, and nothing in the palette may act.
  */
 
-test('the hangar palette offers reports, and close, which asks for its clones', () => {
+test('the hangar palette offers reports, and acting commands only through an args prompt', () => {
   for (const command of ROOT_PALETTE) {
-    // The one acting row is the one that takes clones, so its line is read before it runs.
-    assert.equal(command.acts, command.takes !== undefined, `${command.name} acts unasked`);
+    // An acting row takes its arguments at a prompt, so its line is read before it runs.
+    if (command.acts) assert.ok(command.takes !== undefined, `${command.name} acts unasked`);
+    // Never `-y`: a skipped question is the one thing the prompt must not do.
+    assert.ok(!command.argv.includes('-y'), `${command.name} skips its confirmation`);
     assert.equal(command.clone, false, `${command.name} wants a clone`);
   }
   const rows = rootPaletteRows();
@@ -55,11 +57,16 @@ test('C-b P and C-b C-e are bound in the hangar session, by absolute path and --
   }
 });
 
-test('clone words: numbers, names and all; anything else runs nothing', () => {
-  assert.deepEqual(parseCloneWords('3 5'), ['3', '5']);
-  assert.deepEqual(parseCloneWords('2, clone_04'), ['2', 'clone_04']);
-  assert.deepEqual(parseCloneWords('1 all'), ['--all']);
-  assert.equal(parseCloneWords(''), undefined);
-  assert.equal(parseCloneWords('3 ; rm'), undefined);
-  assert.equal(parseCloneWords('--force'), undefined);
+test('the typed line becomes argv; a snippet after -- stays one raw token', () => {
+  assert.deepEqual(splitArgs('3 5'), ['3', '5']);
+  assert.deepEqual(splitArgs('  2  -c --onto "release 9" '), ['2', '-c', '--onto', 'release 9']);
+  assert.deepEqual(splitArgs('1 3 -n -- git commit -m "a b"'), [
+    '1',
+    '3',
+    '-n',
+    '--',
+    'git commit -m "a b"',
+  ]);
+  assert.deepEqual(splitArgs(''), []);
+  assert.equal(splitArgs('3 "oops'), undefined);
 });

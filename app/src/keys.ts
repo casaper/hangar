@@ -168,10 +168,23 @@ export type PaletteCommand = {
    */
   readonly vscode: 'output' | 'line' | 'none';
   /**
-   * The row asks for clone numbers after it is chosen, and appends them to `argv`. Only the
-   * hangar session's palette does this; the command's own confirmation still follows.
+   * The row asks for arguments after it is chosen -- clones, a ticket, flags -- and appends them
+   * to `argv`. Only the hangar session's palette does this.
    */
-  readonly takes?: 'clones' | undefined;
+  readonly takes?: PaletteArgs | undefined;
+};
+
+export type PaletteArgs = {
+  /** What the prompt's header says to type, e.g. `clones, e.g. 3 5 · --all`. */
+  readonly hint: string;
+  /** An empty answer cancels; without it, an empty answer runs the command as it is. */
+  readonly required: boolean;
+  /**
+   * The palette adds no question of its own: the command asks before it acts and names what it
+   * would end, or it only reads. A command that does neither (`sync`, `catch-up`, `exec`) is
+   * confirmed by the palette instead, once the line is shown.
+   */
+  readonly asks: boolean;
 };
 
 const report = (
@@ -317,7 +330,7 @@ export type PaletteRow =
       readonly argv: readonly string[];
       readonly clone: boolean;
       readonly waits: boolean;
-      readonly takes?: 'clones' | undefined;
+      readonly takes?: PaletteArgs | undefined;
       /** A `report` key's own bar lines, which the palette prints from the exit status. */
       readonly ok?: string | undefined;
       readonly fail?: string | undefined;

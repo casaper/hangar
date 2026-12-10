@@ -203,18 +203,23 @@ It replaces tmux's default `C-b C` (`customize-mode`) on this socket only, delib
 
 The clone keys act on the clone their session belongs to, and this session belongs to none, so it
 gets two of its own (`src/commands/root-keys.ts`): `key root-palette`, a palette of fleet-wide
-reports that need no clone, plus `close`, which asks for the clones after it is chosen, and `key root-edit`, a VS Code picker over the
-hangar repo, changed files first. The picker opens the root folder, which raises the window
+reports that need no clone plus the commands that take their arguments at a prompt, and `key root-edit`,
+a VS Code picker over the hangar repo, changed files first. The picker opens the root folder, which raises the window
 already on it, then `code -r -g <file>` into that window; it offers files only, because revealing
 a folder needs the keys extension's mailbox, which lives in a clone's `tmp/`. Both bindings take
 the clone popups' `run-shell -C 'display-popup …'` shape, so `boundHangar`'s doubled `#` is
 expanded back as it is there.
 
-**`close` is the palette's one acting row at the root, because its line is read first.** A row with
-`takes: 'clones'` prompts in fzf's own input box (`askLine`, so Esc cancels like it does in a picker; a
-plain `read` cannot) for numbers, `clone_NN` names or `all` (`parseCloneWords`; anything else runs
-nothing), prints `hangar close 3 5`, and runs it WITHOUT `-y`, so `close`'s own confirmation, which
-names every live Claude session and dev server it ends, still stands.
+**A palette row acts only through an args prompt, because its line is read first.** `open`, `close`,
+`jira-plan`, `sync`, `catch-up`, `checkout` and `exec` carry `takes: { hint, required, asks }`;
+`doctor` and `resume` carry it with nothing to confirm. Choosing one opens fzf's own input box
+(`askLine`, so Esc cancels like it does in a picker; a plain `read` cannot), and `splitArgs` turns
+the typed line into argv: words, quotes grouping one, and everything after a bare `--` kept as ONE
+raw token so `exec`'s snippet arrives as typed. The palette prints `hangar close 3 5` and runs it
+WITHOUT `-y`. `asks` says who stands in front of it: a command that asks itself (`open`, `close`,
+`jira-plan`, `checkout`, naming the live sessions it would end) is left to, and one that never asks
+(`sync`, `catch-up`, `exec`, whose own tool paths have no terminal) gets the palette's `Run it?`.
+`required` false (`doctor`) lets an empty line run the command as it is; otherwise empty cancels.
 
 ## The shell window, and why running the command from inside it is normal
 

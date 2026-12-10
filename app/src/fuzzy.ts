@@ -79,7 +79,7 @@ export const pickMany = (rows: readonly string[], opts: PickOptions): string[] =
  *
  * The list is empty and the query is the answer: `--print-query` writes it on Enter even though
  * nothing matched, which fzf reports as exit 1, while Esc is 130 and prints nothing. Returns
- * undefined for Esc or an empty line.
+ * undefined for Esc and the line, possibly empty, for Enter.
  */
 export const askLine = (prompt: string, header: string): string | undefined => {
   const fzf = fzfBinary();
@@ -95,6 +95,5 @@ export const askLine = (prompt: string, header: string): string | undefined => {
     { input: '' },
   );
   if (res.code === 130 || res.code > 1) return undefined;
-  const line = res.stdout.split('\n')[0]?.trim() ?? '';
-  return line === '' ? undefined : line;
+  return res.stdout.split('\n')[0]?.trim() ?? '';
 };
