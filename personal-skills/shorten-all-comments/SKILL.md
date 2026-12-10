@@ -163,7 +163,7 @@ your edits, and restoring the tree is their call.
 
 **Commit the sweep on its own** — it rewrites blame on comments that predate the branch, which is
 unreviewable folded into feature work and cannot be reverted separately. A `docs` commit naming the
-files; message style is `commitix`'s business.
+files; message style is the `commit` skill's business.
 
 ## Notes
 

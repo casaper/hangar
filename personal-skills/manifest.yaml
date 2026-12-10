@@ -44,7 +44,7 @@ skills:
   - name: shorten-comment
     divergence: intentional
     mirrors: .claude/skills/shorten-comment/SKILL.md
-    basedOn: ca26ecf0586fe0ca49a4beeca60ccff6199882fb
+    basedOn: 3765ed766c99a5edac851aa798755d03a238a804
     reason: >-
       Adds the "Reporting -- the edit is the verdict" contract (one line per changed block, no
       narrated justification) and judges every block in a file from a single read instead of one
@@ -54,7 +54,7 @@ skills:
   - name: shorten-changed-comments
     divergence: intentional
     mirrors: .claude/skills/shorten-changed-comments/SKILL.md
-    basedOn: 903ef4a101f7711703670f7cc6d74644a200273b
+    basedOn: 9bdc6f2a6c56224c59c0773e8cb0b11ad6b3ea3c
     reason: >-
       Honours shorten-comment's reporting contract; keeps the Step 1b selection question. Its
       description also points side-task and background requests at bg-shorten-changed-comments.
@@ -62,7 +62,7 @@ skills:
   - name: shorten-all-comments
     divergence: intentional
     mirrors: .claude/skills/shorten-all-comments/SKILL.md
-    basedOn: 600f8294c82f60cf6c609c68dbc9873c0b3d8479
+    basedOn: 9d02751c0f9512386ed3c418aa6a45c5df0fdf67
     reason: >-
       Honours shorten-comment's reporting contract; keeps the Step 2 snapshot/covers checks. Its
       description also points side-task and background requests at bg-shorten-all-comments.
