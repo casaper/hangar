@@ -5,6 +5,7 @@
  *
  *   hangar-waypoint save ["<what>"]          # record a waypoint; no text gets a default one
  *   hangar-waypoint suggest                  # print that default text
+ *   hangar-waypoint scratch                  # print a throwaway snapshot of the tree, on no ref
  *   hangar-waypoint list                     # the waypoints for this branch
  *   hangar-waypoint show <n>                 # the snapshot commit
  *   hangar-waypoint diff <n>                 # snapshot -> working tree
@@ -350,6 +351,7 @@ const usage = () => {
       'Usage:',
       '  hangar-waypoint save ["<what>"]     (no text: a default with ticket, branch, commit, time)',
       '  hangar-waypoint suggest',
+      '  hangar-waypoint scratch',
       '  hangar-waypoint list',
       '  hangar-waypoint show <n> [git show args...]',
       '  hangar-waypoint diff <n> [git diff args...]',
@@ -364,6 +366,12 @@ const main = () => {
 
   if (command === 'save') {
     return save(rest.join(' ').trim());
+  }
+
+  if (command === 'scratch') {
+    // For a diff of a waypoint against the tree as it is now, from outside this script: the
+    // commit is built exactly as `diff` builds its own, and is held by no ref.
+    return console.log(buildSnapshot('waypoint diff scratch'));
   }
 
   if (command === 'suggest') {

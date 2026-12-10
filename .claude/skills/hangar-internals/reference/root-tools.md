@@ -161,3 +161,27 @@ rather than `hangar` subcommands, what each refuses, and how `personal-skills/` 
   and the link silently became a copy with a different inode. Rewriting the tracked `.nvmrc`
   instead would be a merge conflict on every pull, with a value that is per hangar. The tracked
   pair stays the CLI's floor, and a repo pin below it is reported, never followed.
+
+## `hangar-waypoint` without text, and its palette rows
+
+`save` with no text, and `suggest`, build the default from the branch's facts in one pure function
+(`defaultMessage`): the ticket, the branch, the short commit, how many files changed and a short
+time, `ABC-123 · feature/grid-tags · a1b2c3d · 3 changed · 10 Dec 13:21`, with a part left out
+when it has nothing to say. The ticket is the binding hangar keeps in the branch's git config
+(any `branch.<b>.<tracker>Ticket`, read by a regex so the script names no tracker), else a key
+spelled in the branch name; `none` means none. The script exports `defaultMessage`, `stamp` and
+`ticketKey` behind `require.main === module`, which is how `test/waypoint-default.test.ts` reads it.
+`scratch` prints a throwaway snapshot of the tree on no ref, so a caller outside the script can
+diff a waypoint against the tree as `diff` does.
+
+The clone palette offers `hangar-waypoint-save`, `-list`, `-suggest`, `-show` and `-diff`. `save`
+asks for its text with the suggestion pre-filled (`askWithSuggestion`, `applyKeys` in
+`src/palette-args.ts`): Enter takes it, any other key clears all of it and is taken as text, Esc
+cancels. `show` and `diff` are `hangar key waypoint <mode>`: pick a waypoint, then the keys
+extension opens a multi-file diff (`vscode.changes`) with a `git:` URI for each side, which the
+built-in git extension answers for any commit, so a waypoint on no branch needs no ref. `show` is
+the waypoint against the commit it was taken on, `diff` against the `scratch` snapshot. **That
+viewer path is unverified in a live window**: the request reaches the extension and the URIs are
+the ones the git extension builds, but nothing here has opened one. Without the extension the
+script's own text output is shown instead. `restore`, the one verb that writes the tree, is not
+in the palette.

@@ -18,7 +18,7 @@ import { claudeBinary, runHeadlessClaude } from '../claude-headless.ts';
 import { discoverClones, requireClone, type Clone } from '../fleet.ts';
 import { CliError, run, sleepSync } from '../exec.ts';
 import { pick, pickMany } from '../fuzzy.ts';
-import { changedFiles, currentBranch, fetchArgs, git, remotes } from '../git.ts';
+import { changedFiles, currentBranch, fetchArgs, git, gitTry, remotes } from '../git.ts';
 import type { Hangar } from '../hangar.ts';
 import { inferTicket, ticketKeyOf } from '../jira.ts';
 import {
@@ -683,6 +683,112 @@ const startIdeConnect = (hangar: Hangar, clone: Clone): void => {
   } finally {
     closeSync(fd);
   }
+};
+
+/**
+ * One waypoint's changes, as rows: `n`, short sha, age and text, newest first -- what
+ * `hangar-waypoint list` prints, but one string per row for a picker. PURE.
+ */
+export const waypointRows = (reflog: string): string[] =>
+  reflog
+    .split('\n')
+    .filter((row) => row !== '')
+    .map((row, n) => {
+      const [sha, age, text] = row.split('\t');
+      return `${String(n).padEnd(3)} ${sha ?? ''}  ${(age ?? '').padEnd(14)} ${text ?? ''}`;
+    });
+
+/** `M\tpath` lines of `git diff --name-status` as the request's file list. PURE. */
+export const changedPaths = (
+  nameStatus: string,
+): { readonly status: string; readonly path: string }[] =>
+  nameStatus
+    .split('\n')
+    .filter((line) => line.includes('\t'))
+    .map((line) => {
+      const [status, ...path] = line.split('\t');
+      return { status: (status ?? 'M').charAt(0), path: path.join('\t') };
+    });
+
+/**
+ * `C-b P`, hangar-waypoint-show and -diff: pick a waypoint, then open what it changed in the
+ * clone's VS Code multi-file diff viewer.
+ *
+ * `show` is the waypoint against the commit it was taken on, `diff` against the tree as it is now
+ * -- `hangar-waypoint scratch` snapshots that tree the way the script's own `diff` does, so
+ * untracked files are in it. **Both sides are commits**, so the extension reads them through the
+ * built-in git extension's `git:` URIs and the working tree is never touched. Without the keys
+ * extension there is no viewer to open, so the script's own text output is shown instead.
+ */
+export const keyWaypoint = (hangar: Hangar, ref: string, mode: string): void => {
+  const clone = requireClone(hangar, ref);
+  if (mode !== 'show' && mode !== 'diff') throw new CliError(`waypoint mode: show or diff`);
+  const tool = join(dirname(hangar.paths.bin), 'hangar-waypoint');
+  const branch = gitTry(clone.path, ['branch', '--show-current']);
+  const wpRef = `refs/hangar-waypoints/${
+    branch === undefined || branch === ''
+      ? `detached-${gitTry(clone.path, ['rev-parse', '--short', 'HEAD']) ?? ''}`
+      : branch
+  }`;
+  const reflog = gitTry(clone.path, ['reflog', 'show', '--format=%h%x09%cr%x09%gs', wpRef]);
+  if (reflog === undefined || reflog === '') {
+    throw new CliError(`${clone.name}: no waypoints on ${branch ?? 'this branch'} yet`);
+  }
+  const chosen = pick(waypointRows(reflog), {
+    prompt: `${clone.name} waypoint ${mode} > `,
+    header: 'Enter opens it · the newest is first · Esc cancels',
+  });
+  const n = chosen?.trim().split(/\s+/)[0];
+  if (n === undefined) return;
+  const withExtension = keysExtensionState(hangar, defaultExtensionsDir(home)).installed.length > 0;
+  if (!withExtension) {
+    run(tool, [mode, n], { inherit: true, cwd: clone.path, env: childEnv() });
+    waitForKey();
+    return;
+  }
+  const driver = editorsToOpen(hangar).find((d) => d.openFile !== undefined);
+  if (driver === undefined) throw new CliError(`no configured editor can open ${clone.name}`);
+  const snapshot = gitTry(clone.path, ['rev-parse', `${wpRef}@{${n}}`]);
+  if (snapshot === undefined) throw new CliError(`${clone.name}: no waypoint ${n}`);
+  let from = snapshot;
+  let to: string | undefined;
+  if (mode === 'show') {
+    to = snapshot;
+    from = gitTry(clone.path, ['rev-parse', `${snapshot}^`]) ?? snapshot;
+  } else {
+    const scratch = run(tool, ['scratch'], { cwd: clone.path, env: childEnv() });
+    if (!scratch.ok) throw new CliError(`${clone.name}: ${scratch.stderr.trim()}`);
+    to = scratch.stdout.trim();
+  }
+  const files = changedPaths(
+    gitTry(clone.path, ['diff', '--no-renames', '--name-status', from, to]) ?? '',
+  );
+  if (files.length === 0) {
+    say(
+      hangar,
+      clone,
+      `${clone.name}: waypoint ${n} has no changes ${mode === 'show' ? 'of its own' : 'against the tree'}`,
+    );
+    return;
+  }
+  const open = ideWindowOpen(clone);
+  postIdeMessage(clone, {
+    kind: 'changes',
+    title: `waypoint ${n} ${mode === 'show' ? '(its own changes)' : 'against the tree'}`,
+    from,
+    to,
+    files,
+    at: Date.now(),
+  });
+  const raised = driver.launch(clone);
+  if (raised?.note !== undefined) throw new CliError(raised.note);
+  say(
+    hangar,
+    clone,
+    open
+      ? `${clone.name}: waypoint ${n} opened in ${driver.label}`
+      : `${clone.name}: starting ${driver.label} -- it opens waypoint ${n} once it is up`,
+  );
 };
 
 /** The rows a picker offers, or the sentence that says why there are none. */

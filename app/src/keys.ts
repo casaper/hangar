@@ -32,6 +32,8 @@ export type KeyRun = 'report' | 'popup';
 export type HangarKey = {
   /** The key after the prefix, as tmux spells it. */
   readonly key: string;
+  /** What the palette calls it: a searchable word for what it does, never the chord. */
+  readonly slug: string;
   /** What it does, for the help table. */
   readonly does: string;
   /** The `hangar` words before the clone, which is always the last argument. */
@@ -52,12 +54,14 @@ export type HangarKey = {
 export const KEY_TABLE: readonly HangarKey[] = [
   {
     key: 'C-e',
+    slug: 'edit-file',
     does: 'pick a file to open in VS Code, a directory to show in its Explorer, or the clone',
     argv: ['key', 'edit'],
     run: 'popup',
   },
   {
     key: 'C-f',
+    slug: 'open-ticket-folder',
     does: "open the ticket's folder under tmp/ in the file manager",
     argv: ['browse', 'tmp'],
     run: 'report',
@@ -67,6 +71,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-t',
+    slug: 'open-ticket-file',
     does: "pick a file of the ticket's tmp/<KEY>/ to open in VS Code, or show the folder",
     argv: ['key', 'ticket'],
     run: 'popup',
@@ -74,6 +79,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-p',
+    slug: 'open-plan',
     does: "open this clone's plan, or pick one when there are several",
     argv: ['key', 'plan'],
     run: 'popup',
@@ -81,6 +87,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-n',
+    slug: 'run-script',
     does: 'run a script in its own window, or toggle a dev server (`runner` in the config)',
     argv: ['key', 'run'],
     run: 'popup',
@@ -88,6 +95,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'a',
+    slug: 'fetch',
     does: 'git fetch origin',
     argv: ['key', 'fetch'],
     run: 'report',
@@ -95,6 +103,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-a',
+    slug: 'fetch-all',
     does: 'git fetch origin and every sibling clone, each by name',
     argv: ['key', 'fetch', '--all'],
     run: 'report',
@@ -102,6 +111,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-g',
+    slug: 'commit-gate',
     does: 'commit gate: arm or disarm on the default branch, lock or release on a branch',
     argv: ['key', 'gate'],
     run: 'report',
@@ -109,11 +119,12 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'P',
+    slug: 'palette',
     does: 'command palette: every hangar key and report, fuzzy-searched',
     argv: ['key', 'palette'],
     run: 'popup',
   },
-  { key: 'C-k', does: 'show this table', argv: ['key', 'help'], run: 'popup' },
+  { key: 'C-k', slug: 'keys-help', does: 'show this table', argv: ['key', 'help'], run: 'popup' },
 ];
 
 /**
@@ -207,6 +218,28 @@ const report = (
   vscode: 'output' | 'line' = 'output',
 ): PaletteCommand => ({ name, does, argv, clone, waits: vscode === 'output', acts: false, vscode });
 
+const waypointRead = (name: string, does: string, argv: readonly string[]): PaletteCommand => ({
+  name,
+  does,
+  argv,
+  tool: 'hangar-waypoint',
+  clone: false,
+  waits: true,
+  acts: false,
+  vscode: 'output',
+});
+
+/** Pick a waypoint and open its changes in the clone's VS Code diff viewer (`key waypoint`). */
+const waypointDiff = (name: string, does: string, mode: 'show' | 'diff'): PaletteCommand => ({
+  name,
+  does: `${does}, in VS Code's diff viewer`,
+  argv: ['key', 'waypoint', mode],
+  clone: true,
+  waits: false,
+  acts: false,
+  vscode: 'none',
+});
+
 export const PALETTE_ONLY: readonly PaletteCommand[] = [
   report('status', 'status of this clone', ['status'], true),
   report('ports', 'the port map of every clone', ['ports'], false),
@@ -238,7 +271,7 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
     vscode: 'none',
   },
   {
-    name: 'waypoint',
+    name: 'hangar-waypoint-save',
     does: 'snapshot this tree to a waypoint: Enter takes the suggested text, any other key types over it',
     argv: ['save'],
     tool: 'hangar-waypoint',
@@ -248,6 +281,10 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
     vscode: 'none',
     takes: { hint: 'waypoint text', required: true, asks: true, suggest: ['suggest'] },
   },
+  waypointRead('hangar-waypoint-list', "this branch's waypoints, newest first", ['list']),
+  waypointRead('hangar-waypoint-suggest', 'the text a waypoint saved now would get', ['suggest']),
+  waypointDiff('hangar-waypoint-show', 'a waypoint against the commit it was taken on', 'show'),
+  waypointDiff('hangar-waypoint-diff', 'a waypoint against the tree as it is now', 'diff'),
   {
     name: 'update-pr',
     does: "open this branch's pull request, or rewrite the one it has (no confirmation)",
@@ -366,10 +403,11 @@ export type PaletteRow =
  * The palette's rows: every key but the palette itself, every `PALETTE_ONLY` command, then the
  * config's entries. PURE.
  *
- * The chord, the command or the name comes FIRST, padded to one width, so a narrow popup cuts the
- * prose and never the part a person learns from -- and fzf matches both, so `C-g`, `gate` and
- * `ports` all find their row. A report shows the `hangar` line it runs; a row that acts shows its
- * name, because the line it runs is not one a person would type.
+ * A searchable slug comes FIRST, padded to one width, so a narrow popup cuts the prose and never
+ * the word a person types to find the row: `fetch`, `open-plan`, `status`, `push`. A key's chord
+ * is the tail of its description, `(C-b C-g)`, where it still matches a search for it. The slug is
+ * never the `hangar` line a row runs; a line worth showing goes at the end of the description,
+ * and only where the description cannot say it.
  */
 export const paletteRows = (
   table: readonly HangarKey[],
@@ -381,8 +419,8 @@ export const paletteRows = (
     ...table
       .filter((k) => k.argv.join(' ') !== 'key palette')
       .map((k) => ({
-        short: chordName(k.key),
-        does: k.does,
+        short: k.slug,
+        does: `${k.does} (${chordName(k.key)})`,
         row: (label: string): PaletteRow => ({
           kind: 'command',
           label,
@@ -394,7 +432,7 @@ export const paletteRows = (
         }),
       })),
     ...only.map((c) => ({
-      short: c.acts ? c.name : `${c.tool ?? 'hangar'} ${c.argv.join(' ')}`,
+      short: c.name,
       does: c.does,
       row: (label: string): PaletteRow => ({
         kind: 'command',

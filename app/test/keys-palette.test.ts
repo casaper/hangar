@@ -10,6 +10,7 @@ import {
   promptFor,
   RETIRED_KEYS,
 } from '../src/keys.ts';
+import { changedPaths, waypointRows } from '../src/commands/key.ts';
 import { EXPOSURES } from '../src/mcp/tools.ts';
 
 /**
@@ -42,23 +43,24 @@ test('the palette offers every key but itself, every command and every entry, on
   assert.equal(new Set(names).size, names.length, 'two built-in commands share a name');
 });
 
-test('a row shows its chord, its command or its name first, so a search for either finds it', () => {
+test('a row starts with its slug, so a search for the word finds it, and the chord ends it', () => {
   for (const entry of KEY_TABLE.filter((k) => k.argv.join(' ') !== 'key palette')) {
     assert.ok(
-      rows.some((r) => r.label.startsWith(`C-b ${entry.key} `)),
-      entry.key,
+      rows.some(
+        (r) => r.label.startsWith(`${entry.slug} `) && r.label.endsWith(`(C-b ${entry.key})`),
+      ),
+      entry.slug,
     );
   }
   for (const command of PALETTE_ONLY) {
-    const short = command.acts
-      ? command.name
-      : `${command.tool ?? 'hangar'} ${command.argv.join(' ')}`;
     assert.ok(
-      rows.some((r) => r.label.startsWith(`${short} `)),
-      short,
+      rows.some((r) => r.label.startsWith(`${command.name} `)),
+      command.name,
     );
   }
   for (const entry of ENTRIES) assert.ok(rows.some((r) => r.label.startsWith(`${entry.name} `)));
+  // A slug is words joined by hyphens: never a chord, never a `hangar` line.
+  for (const row of rows) assert.match(row.label, /^[a-z][a-z-]* {2,}\S/, row.label);
 });
 
 /**
@@ -76,7 +78,12 @@ test('a built-in palette command is a report, or one of the three that act on pu
     if (command.acts) continue;
     // A waypoint writes one ref under refs/hangar-waypoints and can never lose work: `restore`,
     // the verb that writes the tree, is not offered.
-    if (command.tool === 'hangar-waypoint' && command.argv.join(' ') === 'save') continue;
+    if (
+      command.tool === 'hangar-waypoint' &&
+      ['save', 'list', 'suggest'].includes(command.argv[0] ?? '')
+    ) {
+      continue;
+    }
     // A picker is a key's popup with another argument: it changes nothing until a choice opens
     // a file, which is what its key already does.
     if (command.vscode === 'none' && command.argv[0] === 'key') continue;
@@ -125,4 +132,31 @@ test('a palette entry is refused when its tokens and its kind disagree', () => {
   assert.ok(!parse({ name: 'ship', run: 'session', prompt: '/ship {ref}' }), 'token in a session');
   assert.ok(!parse({ name: 'ship', run: 'session', prompt: '/ship', timeoutMinutes: 3 }));
   assert.ok(!parse({ name: 'update-pr', run: 'session', prompt: '/x' }), 'a built-in name');
+});
+
+test('the waypoint rows are named as typed, and the viewer ones are key pickers', () => {
+  const names = ['list', 'suggest', 'save', 'show', 'diff'].map((v) => `hangar-waypoint-${v}`);
+  for (const name of names) {
+    assert.ok(
+      rows.some((r) => r.label.startsWith(`${name} `)),
+      name,
+    );
+  }
+  for (const name of ['hangar-waypoint-show', 'hangar-waypoint-diff']) {
+    const row = PALETTE_ONLY.find((c) => c.name === name);
+    assert.equal(row?.argv[0], 'key');
+    assert.equal(row.vscode, 'none');
+  }
+});
+
+test('waypoint rows and changed paths read back from git output', () => {
+  assert.deepEqual(
+    waypointRows('a1b2c3d\t3 minutes ago\tfix the grid\nffff000\t1 hour ago\tfirst'),
+    ['0   a1b2c3d  3 minutes ago  fix the grid', '1   ffff000  1 hour ago     first'],
+  );
+  assert.deepEqual(changedPaths('M\ta/b.ts\nA\tc.ts\nD\td e.ts\n'), [
+    { status: 'M', path: 'a/b.ts' },
+    { status: 'A', path: 'c.ts' },
+    { status: 'D', path: 'd e.ts' },
+  ]);
 });

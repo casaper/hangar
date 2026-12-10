@@ -24,8 +24,8 @@ test('the hangar palette offers reports, and acting commands only through an arg
   }
   const rows = rootPaletteRows();
   assert.equal(rows.length, ROOT_PALETTE.length, 'a clone key or a config entry slipped in');
-  // A report row shows the line it runs, so fzf finds it by the command a person would type.
-  assert.ok(rows.some((r) => r.label.startsWith('hangar list ')));
+  // Every row starts with its slug, so fzf finds it by the word a person would type.
+  assert.ok(rows.some((r) => r.label.startsWith('list ')));
 });
 
 test('the hangar picker offers the root, then the changed files, else every file', () => {

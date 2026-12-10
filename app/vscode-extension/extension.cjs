@@ -89,6 +89,29 @@ const openHere = async (where, row) => {
   await vscode.window.showTextDocument(uri, { preview: false });
 };
 
+/**
+ * A `git:` URI for a file as it was at a commit, which the built-in git extension answers with
+ * `git show <ref>:<path>`. A waypoint is a commit on no branch, and that works for any object.
+ */
+const atCommit = (abs, ref) =>
+  vscode.Uri.file(abs).with({ scheme: 'git', query: JSON.stringify({ path: abs, ref }) });
+
+/**
+ * Open what two commits differ in as one multi-file diff, for a waypoint chosen in the clone's
+ * tmux window. An added file has no left side and a deleted one no right side.
+ */
+const openChanges = async (where, request) => {
+  const resources = request.files.map(({ status, path: rel }) => {
+    const abs = path.join(where.clonePath, rel);
+    return [
+      vscode.Uri.file(abs),
+      status === 'A' ? undefined : atCommit(abs, request.from),
+      status === 'D' ? undefined : atCommit(abs, request.to),
+    ];
+  });
+  await vscode.commands.executeCommand('vscode.changes', request.title, resources);
+};
+
 /** A `hangar key … --list` call, parsed: the rows a picker offers. */
 const listRows = async (where, args) => {
   const result = await hangar(where, args);
@@ -145,6 +168,10 @@ const answerRequest = async (where, fresh = false) => {
   if (typeof request?.at !== 'number' || Date.now() - request.at > REQUEST_TTL_MS) return;
   if (request.kind === 'selection' && typeof request.id === 'string') {
     await answerSelection(where, request.id);
+    return;
+  }
+  if (request.kind === 'changes' && Array.isArray(request.files)) {
+    await openChanges(where, request);
     return;
   }
   if (typeof request.path === 'string') {

@@ -28,6 +28,7 @@ import {
   keyPr,
   keyPaste,
   keyPlan,
+  keyWaypoint,
   keyRun,
   keyTicket,
   type KeyRunOptions,
@@ -1391,6 +1392,19 @@ key
   .argument('<prompt>', 'the prompt, its tokens already filled in')
   .action(async (clone: string, entry: string, prompt: string) => {
     await keyBg(requireHangar(), clone, entry, prompt);
+  });
+
+key
+  .command('waypoint')
+  .description(
+    "Pick one of the clone's waypoints and open its changes in VS Code's diff viewer, from the palette",
+  )
+  .argument('<mode>', 'show (against its own commit) or diff (against the tree as it is now)')
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .action(async (mode: string, clone: string) => {
+    await holdOnFailure(() => {
+      keyWaypoint(requireHangar(), clone, mode);
+    });
   });
 
 key

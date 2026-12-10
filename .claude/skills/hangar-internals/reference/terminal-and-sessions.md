@@ -1138,8 +1138,10 @@ falling back to `tmp/` itself when the ticket has none yet -- the press asked fo
 #### `C-b P` is the palette, and Cmd+P reaches it only through the emulator
 
 `hangar key palette` puts every key but itself, every `PALETTE_ONLY` command (`src/keys.ts`) and
-every `keys.palette` entry from the config in one fzf list, chord or command first so a narrow popup cuts the prose and not the part a person
-learns from. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
+every `keys.palette` entry from the config in one fzf list, a searchable SLUG first (`fetch`,
+`open-plan`, `status`, `push`) so a narrow popup cuts the prose and not the word a person types. A
+key's chord is the tail of its description, `(C-b C-g)`, and a row never leads with the `hangar`
+line it runs: a chord as the first column read as noise and matched nothing a person would type. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
 
 - **Command never reaches a pty.** iTerm2, Terminal.app and every macOS emulator keep it for their
   own menus, and `extended-keys` encodes Shift, Ctrl and Meta only. No tmux binding can name it.
