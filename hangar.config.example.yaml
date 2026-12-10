@@ -754,6 +754,10 @@ keys:
     - name: pr-description
       run: session
       prompt: Invoke the pr-description skill in a subagent.
+    - name: pr-ready
+      does: trigger pr-readiness skill in a subagent to check the pull request is ready for review
+      run: session
+      prompt: Invoke the pr-readiness skill in a subagent.
     - name: pr-readiness
       does: Invoke the pr-readiness skill in a subagent for readyness checks.
       run: session
@@ -775,7 +779,7 @@ keys:
     - open-plan
     - implement-pr
     - fetch
-    - pr-readiness
+    - pr-ready
     - pr-description
     - commit-gate
     - granular-commits
@@ -809,6 +813,7 @@ keys:
     - pick-any-file
     - run-script
     - help-keys
+    - pr-readiness
 
 # --------------------------------------------------------------------------------------------
 # Commit gate -- which of the repo's skills turn it on
