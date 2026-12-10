@@ -740,6 +740,7 @@ export const NOT_EXPOSED: readonly string[] = [
   'key paste',
   'key waypoint',
   'key finder-dir',
+  'key response',
   'key plan',
   'key root-edit',
   'key root-palette',

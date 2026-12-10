@@ -339,6 +339,24 @@ const transcriptsFrom = (files: readonly string[]): ClaudeTranscript[] => {
 };
 
 /**
+ * The clone's transcript files, the `count` most recently written first: what the response
+ * history reads, bounded because a clone keeps dozens and each reaches 15 MB.
+ */
+export const newestTranscriptFiles = (clone: Clone, count: number): string[] =>
+  transcriptDirsForClone(clone)
+    .flatMap(transcriptFilesIn)
+    .flatMap((file) => {
+      try {
+        return [{ file, mtimeMs: statSync(file).mtimeMs }];
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .slice(0, count)
+    .map((entry) => entry.file);
+
+/**
  * The last plan file a transcript's text names, as a path relative to `cloneRoot`, or undefined.
  * PURE.
  *

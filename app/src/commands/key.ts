@@ -1,8 +1,10 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import {
   closeSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
@@ -14,7 +16,13 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { openPullRequests, repoRef } from '../bitbucket.ts';
-import { activePlanOf } from '../claude-sessions.ts';
+import {
+  agentResponsesOf,
+  responseLabel,
+  responseMarkdown,
+  type AgentResponse,
+} from '../agent-responses.ts';
+import { activePlanOf, newestTranscriptFiles } from '../claude-sessions.ts';
 import { claudeBinary, runHeadlessClaude } from '../claude-headless.ts';
 import { discoverClones, requireClone, type Clone } from '../fleet.ts';
 import { CliError, run, sleepSync } from '../exec.ts';
@@ -1317,4 +1325,115 @@ const isDir = (path: string): boolean => {
   } catch {
     return false;
   }
+};
+
+// ---- agent-response-term / agent-response-ide ------------------------------------------------
+
+/** How many of the newest transcripts, and how many replies, the history reads. */
+const RESPONSE_FILES = 25;
+const RESPONSE_LIMIT = 400;
+/** Replies opened in VS Code are files under the mailbox, which `tmp merge` never touches. */
+const RESPONSE_DIR = join(IDE_MAILBOX, 'responses');
+const RESPONSE_KEEP_MS = 7 * 24 * 3600_000;
+
+/** The markdown file a reply is written to for VS Code, relative to the clone. PURE. */
+export const responseFile = (r: AgentResponse): string =>
+  join(
+    'tmp',
+    RESPONSE_DIR,
+    `${new Date(r.atMs).toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${r.id.slice(0, 8)}.md`,
+  );
+
+/** Read `text` in a pager when there is a terminal, else print it (VS Code's output channel). */
+const readHere = (text: string): void => {
+  if (!process.stdout.isTTY) {
+    console.log(text);
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'hangar-response-'));
+  const file = join(dir, 'response.md');
+  try {
+    writeFileSync(file, text);
+    // `less` takes the popup's tty; -R keeps any colour, and q returns to the palette's end.
+    const paged = spawnSync('less', ['-R', file], { stdio: 'inherit' });
+    if (paged.error !== undefined) console.log(text);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const chooseResponse = (
+  clone: Clone,
+  rows: readonly AgentResponse[],
+): AgentResponse | undefined => {
+  // The previews are files in a scratch directory, so moving the cursor costs a `cat`, not a node
+  // start.
+  const dir = mkdtempSync(join(tmpdir(), 'hangar-responses-'));
+  try {
+    rows.forEach((r, i) => {
+      writeFileSync(join(dir, `${String(i)}.md`), responseMarkdown(r, clone.name));
+    });
+    const chosen = pick(
+      rows.map((r, i) => `${String(i)}\t${responseLabel(r)}`),
+      {
+        prompt: `${clone.name} reply > `,
+        header: 'Enter reads it in full · newest first · the right side previews · Esc cancels',
+        keyed: true,
+        preview: `cat ${dir}/{1}.md`,
+      },
+    );
+    const at = chosen === undefined ? undefined : Number(chosen.split('\t')[0]);
+    return at === undefined ? undefined : rows[at];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+/**
+ * `agent-response-term` and `agent-response-ide`: recall one of the clone's Claude Code replies.
+ *
+ * `term` previews while you search and then pages the whole reply; `ide` writes it as markdown
+ * under the mailbox and opens it in the clone's VS Code window like any picked file. `--list`
+ * and `--choose` are the VS Code extension's halves: its QuickPick shows the labels, and the
+ * choice comes back as an id.
+ */
+export const keyResponse = (
+  hangar: Hangar,
+  ref: string,
+  mode: string,
+  opts: { readonly list?: boolean | undefined; readonly choose?: string | undefined } = {},
+): void => {
+  if (mode !== 'term' && mode !== 'ide') {
+    throw new CliError(`unknown way to show a reply "${mode}"`, 'Try term or ide.');
+  }
+  const clone = requireClone(hangar, ref);
+  const rows = agentResponsesOf(newestTranscriptFiles(clone, RESPONSE_FILES), RESPONSE_LIMIT);
+  if (rows.length === 0) {
+    throw new CliError(`${clone.name}: no long Claude Code reply in its recent sessions`);
+  }
+  if (opts.list === true) {
+    console.log(JSON.stringify(rows.map((r) => ({ id: r.id, label: responseLabel(r) }))));
+    return;
+  }
+  const chosen =
+    opts.choose === undefined
+      ? chooseResponse(clone, rows)
+      : rows.find((r) => r.id === opts.choose);
+  if (opts.choose !== undefined && chosen === undefined) {
+    throw new CliError(`${clone.name}: no reply with id ${opts.choose}`);
+  }
+  if (chosen === undefined) return;
+  if (mode === 'term') {
+    readHere(responseMarkdown(chosen, clone.name));
+    return;
+  }
+  const file = responseFile(chosen);
+  const abs = join(clone.path, file);
+  mkdirSync(dirname(abs), { recursive: true });
+  writeFileSync(abs, responseMarkdown(chosen, clone.name));
+  for (const old of readdirSync(dirname(abs))) {
+    const at = join(dirname(abs), old);
+    if (Date.now() - statSync(at).mtimeMs > RESPONSE_KEEP_MS) rmSync(at, { force: true });
+  }
+  say(hangar, clone, openPicked(hangar, clone, file));
 };

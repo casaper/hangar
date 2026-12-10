@@ -316,7 +316,23 @@ const paletteCommand = (row, output) => async (clicked, selected) => {
   if (where === undefined) return outside();
   if (row.waypoint !== undefined) return pickWaypoint(where, row);
   if (row.finderDir) return pickDirectory(where, row);
-  const args = ['key', 'palette', where.clone, '--entry', row.name];
+  if (row.response !== undefined) {
+    // An earlier reply of this clone's Claude Code: a QuickPick of them, then the CLI answers with
+    // the text (the Hangar output channel) or opens it as markdown in this window.
+    const replies = await listRows(where, ['key', 'response', row.response, where.clone, '--list']);
+    if (replies === undefined) return undefined;
+    const reply = await vscode.window.showQuickPick(
+      replies.map((r) => ({ label: r.label, id: r.id })),
+      {
+        title: `Hangar: ${row.name}`,
+        placeHolder: 'a reply, newest first',
+        matchOnDescription: true,
+      },
+    );
+    if (reply === undefined) return undefined;
+    args = ['key', 'response', row.response, where.clone, '--choose', reply.id];
+  }
+  let args = ['key', 'palette', where.clone, '--entry', row.name];
   if (row.takes !== undefined) {
     // The input box is the prompt tmux's palette draws: a suggestion arrives pre-filled and
     // selected, so Enter takes it and any other key replaces it, which is the same rule.

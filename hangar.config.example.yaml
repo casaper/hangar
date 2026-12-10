@@ -793,6 +793,8 @@ keys:
     - ticket-dir-pick
     - finder-ticket-dir
     - finder-any-dir
+    - agent-response-term
+    - agent-response-ide
     - web-ticket
     - pr-web
     - servers

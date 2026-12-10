@@ -1156,7 +1156,17 @@ the `granular-commits` skill needs in order to commit at all; the press is the u
 gate's own guard still refuses an agent running `key palette --entry`. `finder-any-dir` is
 `key finder-dir`: one list of the clone's directories (git's) and the hangar `tmp/` ones
 (`@tmp/` rows), shown in the file manager; VS Code gets it as a QuickPick over `--list`/`--choose`.
-VS Code lacks only `pick-any-file` and `help-keys`, which its own Cmd+P and command palette are. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
+VS Code lacks only `pick-any-file` and `help-keys`, which its own Cmd+P and command palette are.
+**`agent-response-term` and `agent-response-ide` recall a reply that scrolled away.** A skill's
+report is in the transcript for good, and is lost from the screen the moment the session carries
+on; `agent-responses.ts` reads the 25 newest transcripts of the clone and keeps each main-chain
+assistant text of at least `MIN_RESPONSE_CHARS` (300: below that is narration between tool calls;
+sidechain entries are a subagent's own conversation, whose report reaches the main chain as the
+text that is kept). `term` is fzf with a preview pane over scratch files (a `cat` per cursor move,
+where `bin/hangar` per move would cost a node start each) and then `less -R` over the markdown;
+`ide` writes it under `tmp/.hangar-ide/responses/` (a dot-directory `tmp merge` never touches,
+pruned after a week) and opens it like any picked file. VS Code gets both as a QuickPick over
+`key response <mode> --list` and `--choose <id>`; `term` there prints to the `Hangar` channel. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
 
 - **Command never reaches a pty.** iTerm2, Terminal.app and every macOS emulator keep it for their
   own menus, and `extended-keys` encodes Shift, Ctrl and Meta only. No tmux binding can name it.

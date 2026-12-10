@@ -36,6 +36,10 @@ export type PickOptions = {
   readonly header: string;
   /** Tab marks rows; Enter returns the marked ones, or the highlighted one when none is marked. */
   readonly multi?: boolean;
+  /** Rows are `<key>\t<shown>`: fzf shows only the second field, and `{1}` is the key. */
+  readonly keyed?: boolean;
+  /** A shell command for fzf's preview pane; `{1}` is the key of a `keyed` row. */
+  readonly preview?: string;
 };
 
 /**
@@ -66,6 +70,10 @@ export const pickMany = (rows: readonly string[], opts: PickOptions): string[] =
       opts.multi === true ? '--multi' : '--no-multi',
       `--prompt=${opts.prompt}`,
       `--header=${opts.header}`,
+      ...(opts.keyed === true ? ['--delimiter=\t', '--with-nth=2..'] : []),
+      ...(opts.preview === undefined
+        ? []
+        : [`--preview=${opts.preview}`, '--preview-window=right,60%,wrap']),
     ],
     { input: `${rows.join('\n')}\n` },
   );

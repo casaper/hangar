@@ -29,6 +29,7 @@ import {
   keyPaste,
   keyPlan,
   keyFinderDir,
+  keyResponse,
   keyWaypoint,
   keyRun,
   keyTicket,
@@ -1301,6 +1302,21 @@ key
   .action(async (clone: string, options: { list?: boolean; choose?: string }) => {
     await holdOnFailure(() => {
       keyFinderDir(requireHangar(), clone, options);
+    });
+  });
+
+key
+  .command('response')
+  .description(
+    "Recall one of Claude Code's earlier long replies: `term` previews and reads it in a pager, `ide` opens it as markdown in VS Code (palette: agent-response-term, agent-response-ide)",
+  )
+  .argument('<mode>', 'term or ide')
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .option('--list', "print the replies as JSON, for VS Code's QuickPick")
+  .option('--choose <id>', 'take this reply (an id from --list) without asking')
+  .action(async (mode: string, clone: string, options: { list?: boolean; choose?: string }) => {
+    await holdOnFailure(() => {
+      keyResponse(requireHangar(), clone, mode, options);
     });
   });
 
