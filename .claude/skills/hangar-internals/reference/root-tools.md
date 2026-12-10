@@ -26,6 +26,10 @@ rather than `hangar` subcommands, what each refuses, and how `personal-skills/` 
   test for every releasing spelling, and the script exports it with `toggleDecision` when it is
   required rather than run, so `test/personal-tools.test.ts` holds the hook's own patterns rather
   than a copy. `lock` itself is refused only while armed, below.
+  **`commitGate.lockingSkills` names the repo's skills that put the gate on**, and the identity
+  file turns it into a rule: `status` first, leave a gate that is on alone, else `lock`, else
+  `arm`. It is a rule there because the repo's skill cannot carry it -- a plain checkout has no
+  gate -- and it never says `toggle`, which a second run would turn into a release.
   **`follow-rename` moves a lock onto the branch it was renamed to, and onto nothing else.** The
   lock is keyed on the branch NAME, so `hangar pr rebranch`'s `git branch -m` would otherwise
   turn the gate off silently. It moves only when the locked branch no longer exists AND the newest

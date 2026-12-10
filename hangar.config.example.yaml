@@ -763,3 +763,13 @@ keys:
     - name: granular-commits
       run: session
       prompt: /granular-commits
+
+# --------------------------------------------------------------------------------------------
+# Commit gate -- which of the repo's skills turn it on
+# --------------------------------------------------------------------------------------------
+# Bare skill names. Each clone's identity file tells its agent to lock the commit gate before
+# running one of them (`arm` on the default branch). The repo's skills cannot say it themselves,
+# because a plain checkout has no hangar. Empty by default: a skill's name is the repo's business.
+commitGate:
+  lockingSkills:
+    - combined-review

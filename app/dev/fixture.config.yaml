@@ -141,3 +141,9 @@ secrets:
 
 palette:
   rotate: 5
+
+# Non-empty, because the default is `[]`: two names, so the identity rule's list form renders.
+commitGate:
+  lockingSkills:
+    - fixture-review
+    - plugin:audit

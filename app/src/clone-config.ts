@@ -426,6 +426,40 @@ export const ciSection = (hangar: Hangar): string[] => {
   ];
 };
 
+/**
+ * What the identity file says about `commitGate.lockingSkills`: run one of them, and the gate
+ * goes on first. Nothing at all when the list is empty.
+ *
+ * `status` first, then `lock`, then `arm` where `lock` refuses -- never `toggle`, which would
+ * switch the gate off on a second run and is refused to an agent anyway (`GATE_RELEASE` in
+ * `bin/hangar-commit-gate`). `status` first because the hook refuses `lock` and `arm` while the
+ * gate is armed (`GATE_REPOINT`), so a gate that is already on is left alone rather than met
+ * with a refusal. Neither verb has an allow rule, so each still prompts.
+ */
+export const commitGateSection = (hangar: Hangar): string[] => {
+  const skills = hangar.config.commitGate.lockingSkills.map((name) => `\`/${name}\``);
+  if (skills.length === 0) return [];
+  const named =
+    skills.length === 1
+      ? skills[0]
+      : `${skills.slice(0, -1).join(', ')} or ${skills[skills.length - 1]}`;
+  const width = 96;
+  return [
+    '## Some skills put the commit gate on first',
+    '',
+    ...wrapProse(
+      `When you run ${named}, put the commit gate on before anything else. Run ` +
+        '`hangar-commit-gate status` first: if the gate is already locked or armed, leave it ' +
+        'as it is. Otherwise run `hangar-commit-gate lock`, and if it refuses — on the default ' +
+        'branch it does — run `hangar-commit-gate arm`, which locks the next branch checked out ' +
+        'here. Never run `toggle`, `release` or `unlock`: turning the gate off is the ' +
+        "user's, and a hook refuses all three.",
+      width,
+    ),
+    '',
+  ];
+};
+
 export const claudeLocalMdContent = (clone: Clone): string => {
   return [
     `# This clone: ${clone.name} (${clone.colour.name})`,
@@ -519,6 +553,7 @@ export const claudeLocalMdContent = (clone: Clone): string => {
     '`hangar doctor --fix` rewrites it whenever it differs from what the generator produces.',
     '',
     ...ciSection(clone.hangar),
+    ...commitGateSection(clone.hangar),
     '## Nothing about the fleet goes into anything you write',
     '',
     'Not into what you commit — messages, code comments, documentation, identifiers, business',

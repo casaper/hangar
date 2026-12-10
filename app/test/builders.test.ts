@@ -121,9 +121,11 @@ test('the identity file keeps the fleet out of the repo, as scope and not as sec
   assert.match(text, /if the user asks you how you work, tell them/);
 
   // Named by CATEGORY, never by a roster of tool names -- a list goes stale the next time one is
-  // added, leaving a rule that reads complete and is not.
+  // added, leaving a rule that reads complete and is not. Judged on the rule's own section: the
+  // commit-gate section elsewhere names the gate because it tells the agent to run it.
+  const rule = text.slice(text.indexOf('## Nothing about the fleet'));
   for (const tool of ['hangar-waypoint', 'hangar-commit-gate', 'hangar-rewrite']) {
-    assert.ok(!text.includes(tool), `the rule enumerates ${tool} instead of the category`);
+    assert.ok(!rule.includes(tool), `the rule enumerates ${tool} instead of the category`);
   }
 });
 

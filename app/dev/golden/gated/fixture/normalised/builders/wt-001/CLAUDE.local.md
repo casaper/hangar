@@ -104,6 +104,14 @@ ask the user to connect it rather than retrying. Keep any log you save in your s
 scratchpad, never under `tmp/`, which the whole fleet reads. `hangar ci` never rebuilds, replays
 or aborts anything; when a build needs re-running, say so and let the user do it.
 
+## Some skills put the commit gate on first
+
+When you run `/fixture-review` or `/plugin:audit`, put the commit gate on before anything else.
+Run `hangar-commit-gate status` first: if the gate is already locked or armed, leave it as it
+is. Otherwise run `hangar-commit-gate lock`, and if it refuses — on the default branch it does —
+run `hangar-commit-gate arm`, which locks the next branch checked out here. Never run `toggle`,
+`release` or `unlock`: turning the gate off is the user's, and a hook refuses all three.
+
 ## Nothing about the fleet goes into anything you write
 
 Not into what you commit — messages, code comments, documentation, identifiers, business

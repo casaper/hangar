@@ -799,6 +799,28 @@ const keysSchema = z.strictObject({
   palette: z.array(paletteEntrySchema).default([]),
 });
 
+/**
+ * The repo's own skills that put the commit gate on when a clone's agent runs them, as bare
+ * names (`combined-review`). The identity file turns the list into a rule; nothing else reads it.
+ *
+ * **A rule in the identity file, because the skill cannot carry it.** A repo's skills are
+ * tracked in that repo and must not name hangar or its gate, which a plain checkout has neither
+ * of. **Empty by default, for `forge.prDescriptionPrompt`'s reason**: a skill's name is one
+ * repo's business, and an empty list adds no text to any identity file.
+ */
+const commitGateSchema = z.strictObject({
+  lockingSkills: z
+    .array(
+      z
+        .string()
+        .regex(
+          /^[A-Za-z0-9][A-Za-z0-9:_-]*$/,
+          'must be a bare skill name, e.g. code-review or plugin:skill, with no leading /',
+        ),
+    )
+    .default([]),
+});
+
 export const hangarConfigSchema = z
   .strictObject({
     /** Editor completion only; never read at runtime. */
@@ -823,6 +845,7 @@ export const hangarConfigSchema = z
     /** What `C-b C-n` offers. Empty means the key says there is nothing configured. */
     runner: z.array(runnerEntrySchema).default([]),
     keys: keysSchema.prefault({}),
+    commitGate: commitGateSchema.prefault({}),
   })
   .superRefine((cfg, ctx) => {
     const { ports, tracker, editor } = cfg;
