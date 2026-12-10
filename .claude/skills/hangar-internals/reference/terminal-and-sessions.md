@@ -1178,6 +1178,11 @@ a window without GitLens says so instead of failing silently.
 default|pick`): the first stores the default branch, the second is fzf over the branches origin has,
 the default branch first so Enter takes it, the branch itself left out. VS Code gets the same list as
 a QuickPick over `--list` and `--choose`. Nothing is written to the forge.
+**The clone palette's `checkout` is `key checkout`**: the same branch list as `target-pr-to` (local
+and origin's, the default first, the current one left out), then `landOnBranch` as `open --branch`
+runs it -- fetched, refused over modified files, fast-forwarded or rebased. The pick counts as the
+person's say-so, so it passes `includeBusy`: the clone's own session is the one asking. The root
+palette's `checkout` is the other command, the default branch in several clones.
 **`update-pr-ready` is `update-pr`'s twin for a branch that already has a pull request**: `key pr
 --ready` runs the same rewrite with `--ready --add-reviewers --move-ticket`. The reviewers are
 `forge.readyReviewers` (Bitbucket UUIDs, merged into the ones the pull request has), and the ticket

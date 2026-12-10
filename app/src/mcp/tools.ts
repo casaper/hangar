@@ -741,6 +741,7 @@ export const NOT_EXPOSED: readonly string[] = [
   'key waypoint',
   'key finder-dir',
   'key target',
+  'key checkout',
   'key response',
   'key compare',
   'key plan',

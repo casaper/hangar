@@ -76,7 +76,13 @@ test('a row starts with its slug, so a search for the word finds it, and the cho
  * shared `tmp/` merge every clone's `SessionEnd` hook already runs unasked.
  */
 const HARMLESS_ACTING = new Set(['browse', 'tmp merge']);
-const ACTING_ON_PURPOSE = new Set(['update-pr', 'update-pr-ready', 'push', 'hangar-reload']);
+const ACTING_ON_PURPOSE = new Set([
+  'update-pr',
+  'update-pr-ready',
+  'checkout',
+  'push',
+  'hangar-reload',
+]);
 
 test('a built-in palette command is a report, or one of those that act on purpose', () => {
   for (const command of PALETTE_ONLY) {

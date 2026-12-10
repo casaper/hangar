@@ -23,6 +23,7 @@ import {
   type AgentResponse,
 } from '../agent-responses.ts';
 import { requireDefaultBranch } from '../config/default-branch.ts';
+import { landOnBranch } from './checkout-default.ts';
 import { prTarget } from './pr-target.ts';
 import { activePlanOf, newestTranscriptFiles } from '../claude-sessions.ts';
 import { claudeBinary, runHeadlessClaude } from '../claude-headless.ts';
@@ -1392,6 +1393,48 @@ export const keyTarget = (
   if (chosen === undefined) return;
   prTarget(hangar, clone.name, { set: chosen });
   say(hangar, clone, `${clone.name}: PR target is ${chosen}`);
+};
+
+/**
+ * `checkout`: pick the branch to check out in this clone, the default branch first and so
+ * preselected, and put the clone on it as `open --branch` would -- fetched, up to date, refused
+ * over uncommitted work. The pick is the person's say-so, so the clone's own live session is not
+ * asked about again. Local branches count as well as origin's.
+ */
+export const keyCheckout = (
+  hangar: Hangar,
+  ref: string,
+  opts: { readonly list?: boolean | undefined; readonly choose?: string | undefined } = {},
+): void => {
+  const clone = requireClone(hangar, ref);
+  const defaultBranch = requireDefaultBranch(hangar, { persist: true });
+  const listed = git(clone.path, [
+    'for-each-ref',
+    '--format=%(refname)',
+    'refs/heads',
+    'refs/remotes/origin',
+  ]);
+  const branches = listed.ok
+    ? listed.stdout
+        .split('\n')
+        .map((line) => line.replace(/^refs\/(heads|remotes\/origin)\//, ''))
+        .filter((line) => line !== '')
+    : [];
+  const rows = targetRows(branches, defaultBranch, currentBranch(clone.path));
+  if (opts.list === true) {
+    console.log(JSON.stringify(rows));
+    return;
+  }
+  const chosen =
+    opts.choose ??
+    pick(rows, {
+      prompt: `${clone.name} checkout > `,
+      header: `Enter checks it out (${defaultBranch} is preselected) · Esc cancels`,
+    });
+  if (chosen === undefined) return;
+  const outcome = landOnBranch(hangar, clone, { branch: chosen, includeBusy: true }, false);
+  if (outcome === 'done') say(hangar, clone, `${clone.name}: on ${chosen}`);
+  else process.exitCode = 1;
 };
 
 const isDir = (path: string): boolean => {

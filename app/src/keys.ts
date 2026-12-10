@@ -302,6 +302,15 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
     vscode: 'line',
   },
   {
+    name: 'checkout',
+    does: 'pick a branch (the default branch preselected) and check it out in this clone, fetched and up to date',
+    argv: ['key', 'checkout'],
+    clone: true,
+    waits: true,
+    acts: true,
+    vscode: 'line',
+  },
+  {
     name: 'finder-any-dir',
     does: "pick any directory of this clone or of the hangar's tmp/ and show it in the file manager",
     argv: ['key', 'finder-dir'],

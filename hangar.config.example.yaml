@@ -794,6 +794,7 @@ keys:
     - update-pr-ready
     - target-pr-master
     - target-pr-to
+    - checkout
     - sync-branch
     - catch-up-default
     - shorten-ide-selection

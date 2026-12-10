@@ -62,7 +62,8 @@ export type VscodePaletteCommand = {
   readonly waypoint?: 'show' | 'diff' | undefined;
   /** The row picks a directory in a QuickPick and shows it in the file manager. */
   readonly finderDir?: boolean | undefined;
-  readonly targetPick?: boolean | undefined;
+  /** The `key` words, without the clone, of an action that picks a branch. */
+  readonly branchPick?: readonly string[] | undefined;
   /** The row recalls an earlier Claude Code reply: a QuickPick, then `--choose`. */
   readonly response?: 'term' | 'ide' | undefined;
 };
@@ -105,7 +106,10 @@ export const vscodePaletteCommands = (
                 : { hint: c.takes.hint, suggest: c.takes.suggest !== undefined },
             waypoint: waypointModeOf(c),
             finderDir: c.argv[0] === 'key' && c.argv[1] === 'finder-dir',
-            targetPick: c.argv[0] === 'key' && c.argv[1] === 'target' && c.argv[2] === 'pick',
+            branchPick:
+              c.argv.join(' ') === 'key target pick' || c.argv.join(' ') === 'key checkout'
+                ? c.argv
+                : undefined,
             response: responseModeOf(c),
           },
         ],

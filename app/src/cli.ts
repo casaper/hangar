@@ -31,6 +31,7 @@ import {
   keyFinderDir,
   keyCompare,
   keyResponse,
+  keyCheckout,
   keyTarget,
   keyWaypoint,
   keyRun,
@@ -1324,6 +1325,20 @@ key
         throw new CliError('mode must be default or pick');
       }
       keyTarget(requireHangar(), clone, mode, options);
+    });
+  });
+
+key
+  .command('checkout')
+  .description(
+    'Pick a branch and check it out in this clone, fetched and up to date (palette: checkout)',
+  )
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .option('--list', "print the candidate branches as JSON, for VS Code's QuickPick")
+  .option('--choose <branch>', 'check this branch out without asking')
+  .action(async (clone: string, options: { list?: boolean; choose?: string }) => {
+    await holdOnFailure(() => {
+      keyCheckout(requireHangar(), clone, options);
     });
   });
 
