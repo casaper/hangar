@@ -119,10 +119,9 @@ is free. (Verified against Claude Code 2.1.267.)
 
 An archive lands beside the live plan, in whatever directory `plansDirectory` resolves to for that
 project, dated `YYYY-MM-DD_-_<title>.md` so a directory of them reads in order. Nothing in this
-skill collects them afterwards. In this hangar: a clone session's archives are swept into the
-shared `plans/` by `hangar plans collect` at `SessionEnd`, which reads that date prefix as already
-stamped and keeps the name; developer mode's stay in `app/.claude/plans/`, which git tracks — an
-archive there is unfinished work like any plan, committed with its work and `git rm`'d when done.
+skill collects them afterwards. In this hangar every session's plans — a clone's and a
+hangar-root session's alike — stay in that repo's own `.claude/plans/`, where the repo's rules say
+how a plan is committed with its work and removed when done.
 
 ## What this must never touch
 

@@ -263,7 +263,7 @@ export const golden = (hangar: Hangar, opts: GoldenOptions): void => {
      */
     `tmux-socket        ${tmuxSocketName(hangar.id)}`,
     `tmux-conf          ${hangar.paths.tmuxConf}`,
-    // The second server, for the two hangar-ROOT sessions. Captured beside the first because it
+    // The second server, for the hangar session. Captured beside the first because it
     // is the same kind of fact -- a destination derived from the id, with no content of its own.
     `claude-socket      ${claudeSocketName(hangar.id)}`,
     `claude-tmux-conf   ${hangar.paths.claudeTmuxConf}`,

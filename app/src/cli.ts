@@ -195,8 +195,8 @@ const TOLERATES_INVALID_CONFIG: readonly string[] = [
   'config validate',
   'config schema',
   // Not a reporting command, and the one entry here that is not. It needs the root and the id
-  // and nothing else, so a config too broken to parse should not also cost the window that
-  // holds both modes; developer mode itself is a bare `claude` in `app/` and reads no config.
+  // and nothing else, so a config too broken to parse should not also cost the hangar session
+  // that is where a person would go to fix it.
   'up',
 ];
 
@@ -776,7 +776,7 @@ program
       '',
       'An interactive shell costs several seconds to start, so clones run in parallel and each',
       "clone's output is printed as a block when it finishes. --serial streams instead.",
-      'Snippets that prompt for input are not supported: stdin is closed in both modes.',
+      'Snippets that prompt for input are not supported: stdin is closed, in parallel and serial alike.',
     ].join('\n'),
   )
   .action(async (_clones: string[], options) => {
@@ -891,8 +891,8 @@ jira
   });
 
 /*
- * A retired command, kept as a silent no-op. Clones wired before the plan archive was removed
- * run `plans collect --quiet` from a `SessionEnd` hook until `doctor --fix` takes it out, and a
+ * A retired command, kept as a silent no-op. A clone still wired with the retired plans hook
+ * runs `plans collect --quiet` at every session end until `doctor --fix` takes it out, and a
  * session started with the hook keeps it until it ends -- an unknown command would print an
  * error at every one of those exits. Hidden, so nothing promises it.
  */

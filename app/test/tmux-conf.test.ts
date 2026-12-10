@@ -527,7 +527,9 @@ test('a tmux server never inherits the session that started it', () => {
   assert.deepEqual(Object.keys(env).sort(), ['HOME', 'PATH']);
   // A server already standing: removals (`-NAME`) are not values, and unrelated names stay.
   assert.deepEqual(
-    leakedInEnvironment('NO_COLOR=1\nPATH=/usr/bin\n-CLAUDECODE\nHANGAR_MODE=ops\nCLAUDE_CODE_X=1'),
+    leakedInEnvironment(
+      'NO_COLOR=1\nPATH=/usr/bin\n-CLAUDECODE\nHANGAR_MODE=hangar\nCLAUDE_CODE_X=1',
+    ),
     ['NO_COLOR', 'HANGAR_MODE', 'CLAUDE_CODE_X'],
   );
 });

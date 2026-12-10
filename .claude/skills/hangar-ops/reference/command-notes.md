@@ -79,7 +79,8 @@ tool is the separate `<thing>_preview`.
   pinned Node — is loaded first. `--no-direnv` turns that off. An interactive shell costs several
   seconds to start, which is why clones run in parallel by default and each clone's output is
   printed as one block when it finishes; `--serial` streams live instead, and `-j` bounds the
-  fan-out. **A snippet that prompts for input will not work** — stdin is closed in both modes.
+  fan-out. **A snippet that prompts for input will not work** — stdin is closed, in parallel and
+  serial alike.
   Expect a couple of lines of noise per clone from the user's own rc files.
 - **`sync`, `merge-default` and `rebase-default` are one command.** All three resolve the same
   target — whatever the branch's open pull request points at, which is often *not* the default
@@ -138,7 +139,7 @@ tool is the separate `<thing>_preview`.
   rules a clone out. A clone whose Claude Code window is idle is taken before one where a session
   would end, and ending one asks first; `-y` skips that question. It needs `tracker.planPrompt`.
 - **`reload --close-claude` ends Claude Code rather than restarting it**, and leaves a fresh
-  shell in its window. It runs `plans collect` and `tmp merge` afterwards, as `close` does,
+  shell in its window. It runs `tmp merge` afterwards, as `close` does,
   because the ended session never runs its `SessionEnd` hook.
 - **`remove-clone --force` is the one genuinely unrecoverable flag in this CLI** — its own help says
   uncommitted work is NOT recoverable. Never pass it without the user asking for it in those terms.
@@ -333,13 +334,13 @@ tool is the separate `<thing>_preview`.
   message on every client attached to either hangar tmux server, naming anything that did not go
   to plan. `--wait` runs it in the foreground, and the `close` MCP tool always does, so its answer
   is the real outcome. `down` runs the same work in the foreground too.
-- **`hangar down` takes the whole hangar down, and is the user's to type in the shell tab.**
-  Every clone is closed exactly as `close --all` closes it, then the hangar-root tmux server is
-  killed — operator, developer and shell tab, so the session you are reading this in ends with
-  it. That kill is the LAST thing it does, so typed in the shell tab it finishes everything else
-  first. One confirmation names every live session and dev server; `-n` shows the plan,
-  `--keep-clones` stops only the root window. It refuses from inside any Claude Code session and
-  from inside a clone's own tmux session — `hangar close` is the command there.
+- **`hangar down` ends the hangar session, and is the user's to type.** The hangar's tmux server
+  is killed — every Claude window and the shell, so the session you are reading this in ends with
+  it — whether it is typed inside that session or in any other terminal. The clones keep running;
+  `-k` closes every one first, exactly as `close --all` does. The kill is the LAST thing it does,
+  so typed in the shell window it finishes everything else first. One confirmation names every
+  live session and dev server; `-n` shows the plan. It refuses from inside any Claude Code session,
+  and with `-k` from inside a clone's own tmux session.
 - **`hangar reload <clone>` puts an open clone back on current config without closing it**, and
   it is the answer for the settings `colours sync` cannot reach: `source-file` re-executes the
   whole conf on the live server, SERVER options included. `extended-keys` and `focus-events` are
@@ -432,9 +433,8 @@ tool is the separate `<thing>_preview`.
   they are plain text. Inside a clone tab they need the tmux server to carry `terminal-features`
   `xterm*:hyperlinks`, which `doctor` reports when it does not.
 - **`resume -n` is `--limit`.** Everywhere else `-n` is `--dry-run`.
-- **`-q, --quiet` on `plans collect` and `tmp merge` exists for the `SessionEnd` hooks.** They flush
-  on opposite criteria — `plans collect` prints when something MOVED, `tmp merge` when something
-  WARNED — so silence from either is the normal outcome, not a failure.
+- **`-q, --quiet` on `tmp merge` exists for the `SessionEnd` hook.** It prints only when something
+  WARNED, so silence is the normal outcome, not a failure.
 - **More `.from-<clone>` copies are expected once a repo's agents stamp their files.** A
   frontmatter block naming the branch, the commit and the date (`branch:`, `head:`,
   `generated:`) makes two clones' "same" generated guide or description differ by bytes, so it no
@@ -493,8 +493,8 @@ generates it.
 root's `.envrc` loads it in place of `.nvmrc`. `sync`, `checkout-default`, `catch-up` and
 `tmp merge` refresh it after their fetch and print one line only when it moved; `doctor` reports
 drift and `--fix` writes it. A move reaches root shells by itself (direnv watches the file). The
-tmux server needs `hangar colours sync`, and the two mode sessions need `hangar up --restart`,
-which is the user's.
+tmux server needs `hangar colours sync`, and the hangar session needs `hangar down` then
+`hangar up`, which are the user's.
 
 ## `ci` reads CI, and only reads it
 

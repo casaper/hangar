@@ -67,14 +67,12 @@ about `close`. A clone is a SESSION on the one socket, so closing it is `kill-se
 tmux's own doing -- `exit-empty` is on by default, so it exits when its last session closes, which
 is also what makes the next `hangar open` read a freshly generated conf with nothing arranging it.
 
-**`close` collects the plans itself, and only after the kill.** A killed Claude Code process does
-not run its `SessionEnd` hook, so `plans collect` and `tmp merge` would never run for that
-session and its plan would stay in the clone it was written in. The ordering is the correctness
-part: the root `CLAUDE.md` states that session end is *also the first moment a plan is safe to
-move, because nothing can rewrite it any more*, so collecting first races the session being
-closed. **`reload` deliberately does neither**, and that is the same rule rather than an
-inconsistency -- the session is not over there, it comes back under the same id and runs the hook
-when it genuinely ends.
+**`close` merges `tmp/` itself, and only after the kill.** A killed Claude Code process does not
+run its `SessionEnd` hook, so `tmp merge` would never run for that session and what it cached
+would stay in its own clone until the next merge. The ordering keeps the session being closed from
+still writing into what is merged. **`reload` deliberately does not**, and that is the same rule
+rather than an inconsistency -- the session is not over there, it comes back under the same id and
+runs the hook when it genuinely ends.
 
 **`close` stops the clone's dev servers, and stops them BEFORE the session.** It used to name them
 as dying with it, which is true only of a server started in one of the session's own panes --
@@ -156,7 +154,7 @@ a clone that is not open gets that command as its window's own, through `open`'s
 it under `sh -lc` and so closes the pane when Claude Code exits. With no command the pane gets a
 login shell, which keeps the property every `open` window has: `/exit` leaves a shell. A pane
 killed by `respawn-pane -k` never runs its `SessionEnd` hook, and here nothing comes back to run it
-later, so `plans collect` and `tmp merge` run afterwards -- `close`'s reason, not `reload`'s.
+later, so `tmp merge` runs afterwards -- `close`'s reason, not `reload`'s.
 
 **The order is close, then land, then type, and it reverses the obvious one** because
 `landOnBranch` refuses a clone with a live Claude Code. Every refusal that can be read without
@@ -498,7 +496,7 @@ below; nothing is typed at a raw tty, for the reason under the platform seam abo
   in a stray second window holding one idle shell while the command had been run from the window
   holding the hangar session and every other clone. `invokingTty` (`tmux.ts`) finds the origin:
   the client tty of the pane `$TMUX_PANE` names, asked of whichever server `$TMUX` names, which
-  covers operator mode's tty-less tool calls too; outside tmux, the tty `ps` reports for the
+  covers a mode session's tty-less tool calls too; outside tmux, the tty `ps` reports for the
   process. `iterm2OpenScript` looks that tty up as `raiseByTty` does and creates the tab with
   `tell <that window>`, falling back to `current window` when no window holds it.
 - **iTerm2's tab colour is sent by the tab itself, at creation.** The tab runs tmux as its own
@@ -655,8 +653,8 @@ options -- the first styles a window that is not current. With only the second, 
 actually looking at is the one window with no colour.
 
 **A tmux server inherits the environment of whatever starts it.** `hangar open` run as an MCP
-tool started clone 5's server with operator mode's `NO_COLOR=1` (set by `mcp/server.ts`),
-`CLAUDECODE=1`, `HANGAR_MODE=ops` and `CLAUDE_CODE_*`, and every window made later inherited
+tool started clone 5's server with the mode session's `NO_COLOR=1` (set by `mcp/server.ts`),
+`CLAUDECODE=1`, `HANGAR_MODE` and `CLAUDE_CODE_*`, and every window made later inherited
 them: Claude Code drew no colour at all, with every generated colour file correct. `tmux.ts`
 spawns tmux through `scrubbedEnv` and `createSession` unsets the same names from a standing
 server (`isSessionLeak` is the list, `CLAUDE_PROJECT_DIR` included). A running Claude Code process keeps what it started with,
@@ -1024,11 +1022,10 @@ closes without a message.
   `node_modules` and a multi-GB `tmp/`; git's list leaves both out, and runs to some 17,000 rows
   here, which fzf takes without pausing.
 - **`C-b C-p` lists `<clone>/.claude/plans/`, newest first, then `tmp/<KEY>/plan_<KEY>.md`.**
-  That directory holds only the plans of sessions still alive in the clone, because
-  `plans collect` moves a plan out at its session's end, so its newest file is the plan in work
-  however long ago it was written. `planFilesInUse` was the other candidate and is not used: it
-  reads transcripts fleet-wide on every press and looks back 30 minutes, so a quiet session's
-  plan would be missing. One row opens directly and no rows is a line on the bar.
+  That directory holds only unfinished plans, because a plan is `git rm`'d by the last commit of
+  its work, so its newest file is the plan in work however long ago it was written. A transcript
+  scan is not used: one that looks back 30 minutes would miss a quiet session's plan. One row
+  opens directly and no rows is a line on the bar.
 - **Everything a picker chose opens in VS Code, never in Finder** -- `C-b C-f` is the Finder key.
   A file opens as a tab and a directory is revealed in VS Code's Explorer, through the mailbox
   below, and a clone whose window is not open gets one started -- VS Code not running at all is

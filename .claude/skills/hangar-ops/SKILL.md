@@ -1,6 +1,6 @@
 ---
 name: hangar-ops
-description: Operator's manual for the hangar CLI — load before running a command whose flags you are not certain of, before sync/add-clone/close/reload (timeouts, live sessions, no-tty confirmations), or when a report such as doctor needs interpreting. Not needed for routine list/status/open requests, which the mode's own playbook covers. hangar-internals is the why behind the commands.
+description: The command manual for the hangar CLI — load before running a command whose flags you are not certain of, before sync/add-clone/close/reload (timeouts, live sessions, no-tty confirmations), or when a report such as doctor needs interpreting. Not needed for routine list/status/open requests, which the mode's own playbook covers. hangar-internals is the why behind the commands.
 ---
 
 # Driving `hangar`
@@ -12,31 +12,25 @@ output correctly, and know which commands are not yours to run.
 default, and whether it reports or acts; `reference/command-notes.md` has the traps per command. **Check a spelling there rather than recalling it**;
 several flags are unusual, and one is actively misleading (see `resume` below).
 
-**Two ways in, and they run the same code.** A mode session has one MCP tool per command
+**Two ways in, and they run the same code.** A hangar-mode session has one MCP tool per command
 (`mcp__hangar__list`, `mcp__hangar__sync_preview`, …); each spawns `bin/hangar` exactly as a person
 would type it, so a tool and a shell command can never disagree about what happens. **Prefer the
 tool**: its parameters are typed, so a flag cannot be misspelled and `resume`'s `-n` trap does not
 exist there. Reach for the shell for anything the tools do not cover — and note the two are
 permissioned separately, so an answer about one says nothing about the other.
 
-**If this session was launched in a mode, that mode's file is your remit and outranks a habit.**
-A bare `claude` at the hangar root starts operator mode and one in `app/` starts developer mode,
-with `.claude/modes/<mode>.md` appended to the system prompt and
-`.claude/modes/<mode>.settings.json` as its permission rules — read once, at startup, so neither
-you nor the user can switch without restarting. `hangar up`'s two tabs are that same launch.
-Operator mode is denied writes to `app/**`, `.claude/skills/**` and `.claude/modes/**`, is denied
-`hangar up` and `hangar down` themselves, and pre-approves the reporting commands below. A
-session started anywhere else has neither, and the defaults in this file apply — **including a
-`claude --resume` of a session that WAS in a mode, run from any other directory**, which comes
+**If this session was launched in the hangar mode, `.claude/modes/hangar.md` is your remit and
+outranks a habit.** A bare `claude` at exactly the hangar root starts it, with that file appended to
+the system prompt and `.claude/modes/hangar.settings.json` as its permission rules — read once, at
+startup. Every Claude window of `hangar up` is that same launch. A session started anywhere else
+— `app/` included — has neither, and the defaults in this file apply, **including a
+`claude --resume` of a session that WAS in the mode, run from any other directory**, which comes
 back with none of its rules. **The status line is the tell: it reads a red `NO MODE` instead of
-`OPS` or `DEV`.** Resume from the mode's own directory to keep them.
+`HANGAR`.** Resume from the hangar root to keep them.
 
-**Every "in a mode" rule below — the `allow`/`ask` split, the three tools that act without
-stopping, `Bash(hangar sync:*)` being an `ask` rule — is `ops.settings.json`'s.** Developer mode's
-`dev.settings.json` carries no `mcp__hangar__*` and no `hangar sync` rule at all, so in a DEV
-session none of those answers holds: whatever the user's own `~/.claude/settings.json` says
-decides, and anything it does not name goes to the session's permission mode. Its remit says to
-use the tools for looking around only.
+**Every "in the mode" rule below — the `allow`/`ask` split and which tools act without stopping —
+is `hangar.settings.json`'s.** A Bash command it names no rule for goes to the session's
+permission mode.
 
 ## Addressing a clone
 
@@ -51,19 +45,19 @@ from under a running server.
 ## What is yours to run, and what is not
 
 `reference/commands.md` marks every command `report` or `act`, and is the one list of them; the
-reporting ones are yours to run freely, and the first move. **In a mode session the split is
-mostly mechanical**: every report and every dry run is a tool in operator mode's `allow` list, and
-almost everything that acts is in `ask`. **Three tools act without stopping** — `open` and
-`checkout_default`, whose own `confirm()` still guards a dirty tree or a live session, and
-`pr_refresh`, which only rewrites the bar's cache. So a call that went through unprompted did not
-necessarily only report.
+reporting ones are yours to run freely, and the first move. **In the mode, most acting tools run
+without stopping too**: every report, every dry run and every reversible act is in the mode's
+`allow` list. **Ten tools still ask** — `close`, `reload`, `remove_clone`, `install`,
+`servers_kill`, `setup`, `push`, `pr_create`, `pr_update` and `pr_rebranch`: each ends a live
+session, deletes, reinstalls, rewrites the hangar's setup or reaches the forge. So a call that went
+through unprompted did not necessarily only report — preview first all the same.
 
 **The commands marked [user] in that file are the ones the hangar's own `CLAUDE.md` reserves for
 the user, from the hangar root.** They move git state, move files between live working trees, end
 a live session, put a window on the user's screen, or write outside this machine.
 
 **`hangar exec` is a step beyond every one of them, because those are things you may run after a
-preview and this is a thing you may never run.** It is denied in both modes and
+preview and this is a thing you may never run.** It is denied in the hangar mode and
 blocked by a `PreToolUse` hook that reads the whole command line, so no spelling of it gets
 through — `cd /elsewhere && hangar exec …` included. It takes an arbitrary shell snippet and runs
 it in every clone you name, which makes it both a way to spell any other denied command and a way
@@ -76,7 +70,8 @@ precisely so this costs you nothing. What comes next depends on whether you have
 mode, call the real tool** — its `ask` rule is the confirmation, and the prompt is where the user
 says yes. **With no mode, hand the real command over** — a copy-pasteable shell line, not a
 description of one. If the user has told you in this session to go ahead, do that instead; this is
-a default, not a refusal. Say which you are doing.
+a default, not a refusal. Say which you are doing. In the mode, a tool that does not ask is no
+reason to skip the preview: report it, then run the real one.
 
 **`doctor --fix` deserves its own sentence.** `doctor` bare is a report and safe. `--fix` writes
 into every clone's working directory, so it is the user's.
@@ -85,9 +80,9 @@ into every clone's working directory, so it is the user's.
 permission answer.** In the shell they differ by one flag, so a `Bash(hangar doctor:*)` pattern
 that pre-approves the report pre-approves the writer too — there is no way to separate them, which
 is why so few shell commands here are pre-approved at all. As tools they are `doctor` and
-`doctor_fix`, two names with two rules, and the report is pre-approved while the writer asks. Same
-for every `<thing>_preview`. So the tools give a better default door; they do not close the old
-one, and `hangar doctor --fix` typed at a shell is still reachable under the coarse rule.
+`doctor_fix`, two names with two rules — in the hangar mode both are pre-approved, by the user's
+choice, and the habit of running `doctor` first is what stands between them. Same for every
+`<thing>_preview`.
 
 ## Habits
 
@@ -135,10 +130,9 @@ Run it with `run_in_background: true`, or `timeout: 600000`. **Never bare.** The
 **These two are the exception to preferring the tool.** A tool call has no timeout you can set and
 no background mode; it runs under Claude Code's own MCP timeout, and a `sync` cut off there leaves
 exactly the half-applied rebase described above. So use `mcp__hangar__sync_preview` to report, then
-**run the real `sync` yourself through Bash** with `run_in_background: true` — `Bash(hangar
-sync:*)` is an `ask` rule, so the user's answer to that prompt is the consent. `add-clone` the
-same way: `hangar list` first, since it has no preview, then Bash in the background under its own
-`ask` rule. Do not call `mcp__hangar__sync` or `mcp__hangar__add_clone`, and do not hand the user a
+**run the real `sync` yourself through Bash** with `run_in_background: true`, once the user has
+said to. `add-clone` the same way: `hangar list` first, since it has no preview, then Bash in the
+background. Do not call `mcp__hangar__sync` or `mcp__hangar__add_clone`, and do not hand the user a
 shell line to run: the user came to you so they would not have to. `sync` asks its own question only when a live session could not be reached, and
 then it skips and says so; report that rather than retrying.
 
@@ -156,8 +150,9 @@ the call, and the command then asked its own question of a terminal that is not 
 
 **`remove-clone` asks nothing at all.** Its guards (uncommitted work, servers, sessions) are
 refusals, not questions, so `remove_clone` with `delete` really deletes the directory — the only
-prompt is the tool's `ask` rule. The tool does not offer `force`: a refusal stands, and overriding
-one is `hangar remove-clone --force` typed by the user, in those terms.
+prompt is the tool's `ask` rule, which it keeps in the hangar mode. The tool does not offer
+`force`: a refusal stands, and overriding one is `hangar remove-clone --force` typed by the
+user, in those terms.
 
 Where the skip is the whole protection, the user's yes is answered by a flag — ask first, and pass
 it only on that yes:

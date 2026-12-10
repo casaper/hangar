@@ -832,8 +832,8 @@ const invokesOurCli = (hangar: Hangar, command: string | undefined, subcommand: 
 
 /**
  * The retired `SessionEnd` hook that ran `hangar plans collect`, in any spelling this hangar ever
- * wrote. There is no plan archive any more: a clone's plans are committed with its work and
- * removed by a last commit, in the clone's own `.claude/plans`. `doctor` reports a hook still in
+ * wrote. Nothing collects plans: a clone's plans are committed with its work and removed by a
+ * last commit, in the clone's own `.claude/plans`. `doctor` reports a hook still in
  * place and `--fix` removes it; `plans collect` itself stays a hidden no-op meanwhile, for a
  * session that was started with the hook and runs it on exit.
  */

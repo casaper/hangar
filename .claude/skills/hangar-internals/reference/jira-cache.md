@@ -1,12 +1,12 @@
 # The shared `tmp/` store, the Jira record store and the cache hook
 
 `app/src/commands/tmp.ts`, `tmp.ts`, `jira-records.ts`, `dedupe.ts`, `adopt.ts` and
-`commands/jira.ts`. Also covers `plans collect`, which shares the never-overwrite rules.
+`commands/jira.ts`.
 
-- **`hangar plans collect` and `tmp merge` move files between the clones and the fleet root.**
-  Both are idempotent and neither ever overwrites: byte-identical copies collapse to one, anything
+- **`hangar tmp merge` moves files between the clones and the fleet root.**
+  It is idempotent and never overwrites: byte-identical copies collapse to one, anything
   that differs is kept beside the winner as `<name>.from-<clone>`, and anything a live session may
-  still be writing is left where it is and reported. Run them again rather than forcing them.
+  still be writing is left where it is and reported. Run it again rather than forcing it.
   It also keeps **one record per ticket** in `tmp/jira-tickets/`, with every cached name a
   relative symlink to it — see **Shared `tmp/`** below, and note that a record carries no
   `relation:`/`relatedTo:` frontmatter, because one record cannot name one trunk.
@@ -27,33 +27,26 @@
   Quiet mode holds the whole narration and prints it only if something needs a human (a
   conflict copy, a name it could not link, a record whose frontmatter disagrees with its
   filename, a stray PID file); the two-minute guard is explicitly not one of those, because the
-  next session end resolves it. The two `--quiet` commands are built differently and flush on
-  opposite criteria — `plans collect` buffers locally and prints when something MOVED, `tmp merge`
-  captures at the `ui.ts` level and prints only when something WARNED — so a third one copies
-  whichever matches its outcome rather than unifying them. Not having the hook costs one wasted
+  next session end resolves it. `tmp merge` captures at the `ui.ts` level and prints only when
+  something WARNED. Not having the hook costs one wasted
   re-fetch in a sibling and never a wrong answer — `jira hook` reads `fetched_at:` out of the file
   and refuses to hand back anything older than the copy the clone already holds.
 
 ## The SessionEnd hooks are on the exit path, and the exit is as slow as the slowest
 
-`tmp merge --quiet`, `plans collect --quiet` and `scrub --quiet --recent` are SessionEnd hooks in
-every clone, and Claude Code runs the hooks for one event in parallel and waits for all of them
-before the session terminates. So a developer's wait on `exit` is whichever of them is slowest,
-and none may be deferred or backgrounded to fix that: the whole point of collecting at SessionEnd
-is that it is the first moment nothing can rewrite a plan any more.
+`tmp merge --quiet` and `scrub --quiet --recent` are SessionEnd hooks in every clone, and Claude
+Code runs the hooks for one event in parallel and waits for all of them before the session
+terminates. So a developer's wait on `exit` is whichever of them is slowest, and neither may be
+deferred or backgrounded to fix that: SessionEnd is the first moment nothing in the session is
+mid-write.
 
 Three things here are shaped by that, and each guards against the same mistake — answering a
 bounded question by traversing something unbounded. Together they are the difference between a
 half-minute exit and a one-second one, at this fleet's sizes.
 
-- **`fleetAttribution` is asked about NAMED files.** Its one consumer classifies the handful of
-  plans that came from the shared user plans directory, and an unattributed one belongs to
-  another project on this machine. Answered in full it builds the set of every plan name any
-  fleet transcript has ever mentioned — 500 MB across 246 files here, 20.7s, growing with every
-  session. The names make the answer bounded, and an empty list needs no scan at all.
-- **The matcher is `rg` where the machine has it.** Over that same corpus, all agreeing on 4,888
-  matches: `rg -oNI` 0.18s, BSD `grep -ohE` 20.7s, `LC_ALL=C` GNU `grep -ohE` 5.2s, and GNU grep
-  in a UTF-8 locale 54s. `grep` stays as the fallback because `environment.ts` reports ripgrep as
+- **The matcher is `rg` where the machine has it.** Over a 500 MB transcript corpus, all agreeing
+  on 4,888 matches: `rg -oNI` 0.18s, BSD `grep -ohE` 20.7s, `LC_ALL=C` GNU `grep -ohE` 5.2s, and
+  GNU grep in a UTF-8 locale 54s. `grep` stays as the fallback because `environment.ts` reports ripgrep as
   optional, which puts a constraint on the PATTERN: **POSIX ERE has no `(?:`**, GNU grep rejects
   one outright and returns nothing, and nothing here distinguishes "matched nothing" from "could
   not run" — so on a machine without `rg` a non-capturing group would silently skip every file it
@@ -66,10 +59,11 @@ half-minute exit and a one-second one, at this fleet's sizes.
   immediately after this call. The test also stops at the first file that is not a PID file
   rather than collecting every path and checking them afterwards.
 
-`planDirsIn`'s `find` is the same mistake in shell: `-not -path '*/node_modules/*'` filters the
-output and descends the directory anyway, so it walked every clone's dependencies to print
-nothing. `-prune` is what stops the descent, and the two spellings return the same directories —
-including the nested `<clone>/<appDir>/.claude/plans` the search exists for.
+`planDirsIn`'s `find` (in `doctor.ts`) is the same mistake in shell: `-not -path
+'*/node_modules/*'` filters the output and descends the directory anyway, so it walked every
+clone's dependencies to print nothing. `-prune` is what stops the descent, and the two spellings
+return the same directories — including the nested `<clone>/<appDir>/.claude/plans` the search
+exists for.
 
 **What remains is proportional to the store, and that is a data question rather than a code one.**
 `tmp merge` traverses `tmp/` three times over — the record walk, the same-ticket grouping and

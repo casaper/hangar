@@ -87,10 +87,9 @@ slug=$(printf '%s' "$title" \
     | LC_ALL=C sed 's/-$//')
 [ -n "$slug" ] || slug=$(basename "$plan" .md)
 
-# The archive is DATED -- `2026-09-10_-_some-title.md`. The `_-_` is not decoration: it is the
-# prefix `hangar plans collect` reads as "already stamped", so an archive it sweeps into the
-# shared plan directory later keeps the name it was given here instead of being re-dated from a
-# filesystem timestamp that an atomic rewrite has already moved.
+# The archive is DATED -- `2026-09-10_-_some-title.md` -- so a directory of them reads in order,
+# and the date is the day it was archived rather than a filesystem timestamp that an atomic
+# rewrite has already moved.
 dir=$(dirname "$plan")
 stem="$(date +%Y-%m-%d)_-_$slug"
 target="$dir/$stem.md"

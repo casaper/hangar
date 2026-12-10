@@ -8,9 +8,9 @@ and is loaded everywhere; nothing here is repeated there.
 Two companions:
 
 - **`.claude/skills/hangar-internals`** — why each command is built the way it is. Load it before
-  editing anything under `app/src/**` or debugging a `sync`, `tmp merge`, `plans collect`,
+  editing anything under `app/src/**` or debugging a `sync`, `tmp merge`,
   `ide sync`, `colours` or `doctor` run. Its `reference/` files carry one subsystem each.
-- **`.claude/skills/hangar-ops`** — the command surface and how to drive it. That is the operator's
+- **`.claude/skills/hangar-ops`** — the command surface and how to drive it. That is the user's
   manual, not the developer's; reach for it when you need a flag spelling.
 
 ## The package
@@ -83,9 +83,10 @@ check pnpm's own publish dates with `npm view pnpm time`. The commit is `chore(d
 in `.envrc.hangar`), which has corepack write its shims into the gitignored `.hangar/pnpm-bin/`
 and puts that directory on PATH — alongside `hangar_use_node` (the generated
 `.hangar/node-version`, else `.nvmrc`), `hangar_use_gnu`, `PATH_add bin`,
-`PATH_add .local/bin` (the `claude` shim that picks a mode) and `PATH_add app/node_modules/.bin`
-— which is how `tsc`, `eslint` and `prettier` are reached. If any of those commands is not found,
-the answer is almost always that direnv has not loaded: run `direnv allow` at the hangar root.
+`PATH_add .local/bin` (the `claude` shim that gives the hangar mode) and
+`PATH_add app/node_modules/.bin` — which is how `tsc`, `eslint` and `prettier` are reached. If any
+of those commands is not found, the answer is almost always that direnv has not loaded: run
+`direnv allow` at the hangar root.
 
 **Prefer bullet lists to wide tables in any CLAUDE.md under `app/`.** `format:check` pads every row
 to the widest cell, so one long cell inflates the whole table, and a wide
@@ -99,7 +100,7 @@ BSD spelling fails partway through a multi-file edit, and a half-edited `src/**`
 `ls` and `stat` are GNU too: for flags, xattrs or `stat -f` formats, call `/bin/ls -l@O` and
 `/usr/bin/stat -f '%i %l %Sp %N'` by absolute path.
 
-**Dev-mode Bash runs zsh:** `$VAR` holding `cmd -flag` is not word-split, so call
+**A hangar session's Bash runs zsh:** `$VAR` holding `cmd -flag` is not word-split, so call
 `/opt/homebrew/bin/tmux -L hangar-<id> …` directly, `type -P` does not exist (use `command -v`),
 and an unquoted glob that matches nothing is an error (`--include=*.ts`, `echo ===`), so quote it.
 
@@ -144,7 +145,7 @@ since no gate measures comment or skill-prose line length.
 **A tmux probe of a `#()` job or the bar needs an attached client**: run it under `script(1)`;
 a detached server never runs the job, so the probe proves nothing.
 
-**The hook commands' dry runs (`tmp merge -n`, `plans collect -n`) are a read-only smoke test
+**The hook command's dry run (`tmp merge -n`) is a read-only smoke test
 against the real fleet** — run them after touching what a `SessionEnd` hook runs.
 
 **`hangar scrub` scans `tmp/` only; hangar text in a clone's tracked agent files is one grep away**:
@@ -309,7 +310,7 @@ Four consequences worth knowing before editing the files they touch:
 ## Commit messages
 
 **Commits go straight to `main`** — no feature branch unless the user asks for one.
-`.claude/modes/dev.md` says why.
+`.claude/modes/hangar.md` says why.
 
 **Every commit in this repo is a Conventional Commit** — a convention, and nothing checks it.
 `type(scope): subject`, then a blank line, then the body. The subject keeps the house style — a
@@ -364,7 +365,7 @@ The layout under `src/` is what `ls` shows; only what a listing cannot say is ke
   A name that must stay out of `--help` is a second `program.command(name, { hidden: true })`
   registration, never an `.alias()`.
 - **`commands/dev.ts`** — `hangar dev golden`, the capture behind `pnpm golden`. **It is hidden
-  in `cli.ts`, and that is its interface contract**: nothing about it is promised to an operator,
+  in `cli.ts`, and that is its interface contract**: nothing about it is promised to a user,
   so it gets no row in `hangar-ops/reference/commands.md`. `dev` is deliberately NOT in
   `NEEDS_NO_CONFIG` — a capture derived from a hangar with no config would be derived from the
   schema defaults, the one output it may never be mistaken for.
@@ -475,9 +476,9 @@ tmux session**. The emulator only opens a window and raises one; everything insi
 `hangar-internals/reference/terminal-and-sessions.md` has the rest: the emulator table, the tmux
 layer, the colour hook, the bar, the contrast proof and the pull-request cache.
 
-## What operator mode reaches instead of a shell
+## What the hangar mode reaches instead of a shell
 
-`hangar mcp` serves one MCP tool per command over stdio, and `hangar up` hands both modes
+`hangar mcp` serves one MCP tool per command over stdio, and the shim hands the hangar mode
 `.claude/modes/mcp.json` as `--mcp-config`. **It exists for a permission reason:** an MCP rule has
 no arguments to widen across, so `doctor` and `doctor_fix` are two names with two rules, and so is
 every `<thing>_preview` against the command it previews.
@@ -489,12 +490,12 @@ every `<thing>_preview` against the command it previews.
   `scrubbedEnv`).
 - **`src/mcp/tools.ts` is the table and the commander registry is the schema**, so a flag is
   declared once.
-- **Adding a command means adding an exposure AND a rule in `ops.settings.json`** — `ask` for
+- **Adding a command means adding an exposure AND a rule in `hangar.settings.json`** — `ask` for
   anything that acts unless it says `preapproved: true`. `test/mcp-tools.test.ts` holds the two
   together, and `hangar mcp` names any command it found no tool for on stderr.
-- **A command operator mode must not run needs a `Bash(hangar <name>)` + `Bash(hangar <name>:*)`
-  deny pair for EVERY name it answers to, hidden ones included** — a rule matches only the start
-  of the string, so renaming `up` without its pair reopens the escalation with every gate green.
+- **A Bash rule needs a `Bash(hangar <name>)` + `Bash(hangar <name>:*)` pair for EVERY name the
+  command answers to, hidden ones included** — a rule matches only the start of the string, so a
+  command renamed without its pair falls out of `ask` with every gate green.
 - **`exec` is never exposed, and no agent may run it at all.** `bin/hangar-exec-guard` refuses it
   from a `PreToolUse` hook however it is spelled; the `Bash(hangar exec)` deny entries are the
   weaker half, because a rule matches only the START of a command string.
@@ -548,36 +549,35 @@ Not tracked, and what writes each:
   `hangar colours sync`
 - `.hangar/colour-assignments.json` — **INPUT** — `hangar colours change`, nothing else
 - `.hangar/port-pins.json` — **INPUT** — `hangar ports pin` / `unpin` / `take`, nothing else
-- `.hangar/claude-tmux.conf` — `hangar up`, every run
+- `.hangar/claude-tmux.conf` — `hangar up`, each time it starts the server
 - `.hangar/pnpm-bin/` — corepack's pnpm shims — direnv, through `hangar_use_pnpm`
 - `.hangar/node-version` — the Node the managed repo's default branch pins, which `.envrc`
   prefers over `.nvmrc` — `doctor --fix`, `sync`, `checkout-default`, `catch-up`, `tmp merge`
 - `.hangar/logs/` — a background `close`'s log, one file per run — `hangar close`
-- `.remember/` — developer-mode session state, not a `hangar` command's
+- `.remember/` — a hangar session's plugin state, not a `hangar` command's
 
 Tracked: this file, the root `CLAUDE.md`, `README.md`, `bin/**`, `.local/bin/**`, `app/**`,
 `.envrc`, `.envrc.hangar`, `.nvmrc`, `.editorconfig`, `.gitleaks.toml`,
 `hangar.config.example.yaml`, `hangar.schema.json`, `.gitignore`,
 `package.json` (scripts and nothing else — see the top of this file),
-`app/.claude/plans/` (live developer-mode plans only, each `git rm`'d by the last commit of its
-work — `.claude/modes/dev.md`),
 `personal-skills/**` (the overrides `hangar skills sync` links into `~/.claude/skills`, tracked so
 a shadow that goes stale is a diff rather than a silence), `.claude/**` except the
-generated `settings.json`, and the two `.gitkeep` files under `plans/` and `tmp/`. Never the
-application.
+generated `settings.json` and the ignored `.claude/plans/` -- a plan there is force-added for the
+life of its work and `git rm`'d by its last commit (`.claude/modes/hangar.md`) -- and the
+`.gitkeep` under `tmp/`. Never the application.
 
 Four of those look like exceptions and are not:
 
-- **`.hangar/claude-tmux.conf`** gets no `doctor` row: `hangar up` rewrites it immediately before
+- **`.hangar/claude-tmux.conf`** gets no `doctor` row: `hangar up` writes it immediately before
   starting the server that reads it, so stale is not a state it can reach
   (`hangar-internals/reference/modes.md`).
 - **The two `.hangar/` INPUT files** are the only untracked files here that nothing regenerates,
   which is why each has its own `.gitignore` line, with its reason, rather than riding on the
   safe-to-delete `.hangar/` one. `colour-assignments.json` is also read from its old root-level
   path, permanently.
-- **`.claude/modes/{ops,dev}.settings.json`** stay tracked despite naming an absolute path: a
-  generated copy would let operator mode rewrite its own permission list through `doctor --fix`.
-  `hangar-internals/reference/modes.md` has the three alternatives that were rejected.
+- **`.claude/modes/hangar.settings.json`** stays tracked: a generated copy would let a hangar
+  session rewrite its own permission list through `doctor --fix`, which it may run unasked.
+  `hangar-internals/reference/modes.md` has the alternatives that were rejected.
 - **`dev/golden/gated/`** is tracked and portable; the capture of THIS hangar lands in the
   gitignored `advisory/`, never in a gitignored path inside `gated/` (`dev/golden/README.md`).
 
@@ -614,30 +614,28 @@ More root files are hand-maintained and belong to this package rather than to th
 - **`.envrc.hangar`** — `hangar_use_node`, `hangar_use_pnpm`, `hangar_use_gnu`. **Functions only,
   no side effects**, and its Homebrew lookup moves in step with `environment.ts`'s
   `resolveBrewPrefix`; `hangar-internals/reference/root-tools.md` has why.
-- **`.local/bin/claude` and `bin/hangar-statusline`, plus the six files in `.claude/modes/`** —
-  `ops.md`, `dev.md`, a `*.settings.json` beside each, the shared `mcp.json`, and `statusline.sh`.
-  **The shim is the one way into either mode**: a bare `claude` at the hangar root is operator
-  mode and one in `app/` is developer mode, exactly those two directories, and it writes each
-  mode's four flags in the one place they exist. `hangar up` (`src/commands/up.ts`) runs it in
-  two tmux tabs beside a shell, and `hangar down` (`down.ts`) is the way out. `dev`'s working
-  directory is `app/` so that THIS file loads from its first turn — which is also why
-  `app/.claude/settings.json` exists, for `plansDirectory`.
+- **`.local/bin/claude` and `bin/hangar-statusline`, plus the four files in `.claude/modes/`** —
+  `hangar.md`, `hangar.settings.json`, `mcp.json` and `statusline.sh`. **The shim is the one way
+  into the mode**: a bare `claude` at exactly the hangar root is the hangar mode, anywhere else
+  (`app/` included) it is plain Claude Code, and it writes the mode's four flags in the one place
+  they exist. `hangar up` (`src/commands/up.ts`) runs it in the hangar session's Claude windows,
+  and `hangar down` (`down.ts`) is the way out. The session starts at the root, so THIS file
+  loads lazily, the first time it reads a file under `app/` -- `hangar.md` says to read it first.
   - **The shim cannot move into `bin/`**: every clone puts `bin/` on PATH, so a `claude` there
     would replace each clone's own session command.
-  - **The shim is live the moment it is saved**: every `claude` typed at the root or in `app/`,
-    and both `hangar up` tabs, run it. Edit a scratch copy, run `test/claude-shim.test.ts`
+  - **The shim is live the moment it is saved**: every `claude` typed at the root, and every
+    Claude window of the hangar session, run it. Edit a scratch copy, run `test/claude-shim.test.ts`
     against it (the test copies the file into a temp hangar with a fake `claude`), then `mv` it
     into place.
   - **The mode settings name `hangar-statusline` and `hangar-exec-guard` by bare name**, because
     a tracked file cannot name one machine's home; a clone's untracked settings name the guard
     absolutely.
-  - **All eight are hand-maintained** — no derivation-table row, no `--check`. Only the
-    `mcp__hangar__*` half of `ops.settings.json` is derived, held to `src/mcp/tools.ts` by
-    `test/mcp-tools.test.ts` rather than by a writer, so operator mode cannot rewrite its own
+  - **All six are hand-maintained** — no derivation-table row, no `--check`. Only the
+    `mcp__hangar__*` half of `hangar.settings.json` is derived, held to `src/mcp/tools.ts` by
+    `test/mcp-tools.test.ts` rather than by a writer, so no command can rewrite the mode's
     permission list.
-  - **Operator mode is denied writes to `app/**`, `.claude/skills/**` and `.claude/modes/**`, and
-    `hangar up`/`down` themselves**, so developer mode is the only one that can improve its
-    instructions.
+  - **The mode maintains itself**: `.claude/modes/**`, both skills and `app/**` are writable from
+    it, and `hangar up`/`down` refuse inside any Claude Code session.
   - **The rest is in `hangar-internals/reference/modes.md`** — the shim's PATH rules, the badge,
     the socket and singleton rules, and the probes that answered wrongly; `doctor.md` has the
     `plansDirectory` measurement.
@@ -667,13 +665,12 @@ More root files are hand-maintained and belong to this package rather than to th
   is the matching `hangar-internals/reference/*.md`. That edit starts on this side of the
   boundary, which is why it is named here and not only in the skills.
   **A claim corrected in one prose surface is usually stated in another**: grep its key phrase
-  across both `CLAUDE.md` files, `.claude/modes/*.md` and both skills before committing. The
-  root file's "reach outside this machine" was also in `ops.md`.
+  across both `CLAUDE.md` files, `.claude/modes/*.md` and both skills before committing.
   **Check a behaviour claim against the code before moving or shortening it**: the root file's
   `open` paragraph said a live session is never moved, when `open.ts` asks or takes
   `--include-busy`.
-  **`hangar-updates` is the one skill in `app/.claude/skills/`**, not the root's: skills load
-  from the session's own project, so only developer mode sees it.
+  **`hangar-updates` is the third skill in `.claude/skills/`**, for a dependency sweep of this
+  package; skills load from the session's own project, so a hangar session sees all three.
 
 **One thing that looks broken and is not: `pnpm --version` differs by directory** — corepack
 reads the nearest `packageManager`, and the root `package.json` declares none. Do not "fix" it;

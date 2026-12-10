@@ -15,7 +15,7 @@
  * whole command line rather than its first token.
  *
  * **Self-contained, and deliberately not part of the CLI.** This runs before EVERY Bash tool
- * call in every clone and both hangar-root modes. Loading `app/src/cli.ts` costs ~0.25s of type
+ * call in every clone and in the hangar mode. Loading `app/src/cli.ts` costs ~0.25s of type
  * stripping; this file is a few hundred bytes of plain JS and costs a bare node start. It is
  * also the reason it cannot import the CLI's own helpers: a guard that fails to load is a guard
  * that is not guarding.

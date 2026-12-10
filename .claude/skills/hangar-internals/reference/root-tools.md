@@ -2,7 +2,7 @@
 
 Why `hangar-waypoint`, `hangar-commit-gate`, `hangar-rewrite` and `hangar-exec-guard` are scripts
 rather than `hangar` subcommands, what each refuses, and how `personal-skills/` links. Moved out of
-`app/CLAUDE.md`, which dev mode loads in full at startup.
+`app/CLAUDE.md`, which a hangar session loads in full the first time it reads a file under `app/`.
 
 - **`bin/hangar-waypoint` and `bin/hangar-commit-gate`** — the two personal tools every clone gets
   on PATH, and the reason both are scripts rather than `hangar` subcommands is the one

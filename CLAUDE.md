@@ -102,8 +102,8 @@ skills load only as far as the repository root, and each clone is its own repo.
 `skills list`, `scrub`, `config show`, `config validate`, `config schema --check`,
 `colours sync --check`, a bare `pr target` and a bare `doctor` only report, and every `-n` is a dry
 run — except `hangar resume`'s, which is `--limit`, the one place in this CLI where `-n` does not
-mean "change nothing". A clone session is welcome to all of them, and `plans collect` and
-`tmp merge --quiet` already run there from `SessionEnd` hooks. **Every other command acts, and is
+mean "change nothing". A clone session is welcome to all of them, and `tmp merge --quiet`
+already runs there from a `SessionEnd` hook. **Every other command acts, and is
 the user's, from the hangar root** — among them `sync` (under any of its three names),
 `checkout-default`, `open`, `jira-plan`, `edit`, `close`, `reload`, `down`, `add-clone`, `install`,
 `remove-clone`, `exec`, `push`, `pr target --set`/`--clear`, `catch-up`, `pr rebranch`,
@@ -308,15 +308,12 @@ session. In particular a session that started before a `SessionEnd` hook was add
 on exit — `doctor` checks what is on disk, and a green report says nothing about what the open
 sessions are running.
 
-**Plans cannot be shared by a setting.** Claude Code requires `plansDirectory` to resolve _inside_
-the project root and silently falls back to `~/.claude/plans` otherwise (the derivation is in the
+**Plans are not shared.** Claude Code requires `plansDirectory` to resolve _inside_ the project
+root and silently falls back to `~/.claude/plans` otherwise (the derivation is in the
 `hangar-internals` skill). So the value stays the repo's own tracked
-`"plansDirectory": ".claude/plans"`, and the sharing is **`hangar plans collect`**, which moves
-finished plans into the hangar's `plans/` from a **`SessionEnd` hook** in each clone's untracked
-`.claude/settings.local.json`. **A plan stays in its own clone while its session is alive; that is
-the guarantee, not a delay.** `hangar doctor` checks both the effective `plansDirectory` and the
-hook. A hangar-root session needs neither: its generated `.claude/settings.json` already writes
-into the archive.
+`"plansDirectory": ".claude/plans"`: a plan lives in its own clone, and the repo's own rules say
+how it is committed. `hangar doctor` checks the effective `plansDirectory`, and reports a retired
+`plans collect` hook still left in a clone's `.claude/settings.local.json`, which `--fix` removes.
 
 ## Git topology
 

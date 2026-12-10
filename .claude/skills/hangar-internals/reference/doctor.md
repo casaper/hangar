@@ -1,7 +1,7 @@
 # `doctor`, and the two rules for anything generated into a clone
 
 `app/src/commands/doctor.ts` and the builders in `clone-config.ts` it compares against.
-Also the plan archive, because `plansDirectory` is the setting `doctor` checks and cannot fix.
+Also where plans land, because `plansDirectory` is the setting `doctor` checks and cannot fix.
 
 Two rules for anything `hangar` GENERATES into a clone, both learned from the identity file:
 
@@ -28,9 +28,13 @@ restored by a pull. Per clone:
   the shared `tmp/` store in `permissions.additionalDirectories`; and `settings targets`.
 - `plansDirectory`, and `stray plan dirs` — a `.claude/plans` below the clone root, left by a
   session started in a subdirectory.
-- The six hooks in `settings.local.json`: plan collection, the cache merge, the scrub, the ticket
-  record hook, the exec guard and the commit gate. Each repair re-reads the file, so a clone
-  missing two of them gets both in one `--fix` pass.
+- The five hooks in `settings.local.json`: the cache merge, the scrub, the ticket record hook, the
+  exec guard and the commit gate. Each repair re-reads the file, so a clone missing two of them
+  gets both in one `--fix` pass.
+- `retired plans hook`, shown only while a clone still runs `hangar plans collect` at session
+  end. There is no plan archive; the command is a hidden no-op so a session started with the hook
+  exits cleanly, and `--fix` removes only that hook, leaving any `plansDirectory` it wrote and
+  every other `SessionEnd` entry.
 - `theme json`, and whether the file it names resolves.
 - `colour` — two clones on one hue, because the palette wrapped or an assignment was forced onto
   a sibling's hue — and `colour assignment`, an assigned name that is not in the palette and so
@@ -661,7 +665,7 @@ naming it; a registration git itself marks `prunable` is red and names
 `git -C <clone> worktree prune`. `doctor --fix` does not run that: a registration whose directory
 is on an unmounted volume is also "prunable", and dropping it is the user's call.
 
-## The plan archive, and why sharing it is a command rather than a setting
+## Where plans land, and why it has to be inside the project
 
 **Plans cannot be shared by a setting.** Claude Code resolves `plansDirectory` against the project
 root and then requires the result to be **inside** that root — a string-prefix test on the resolved
@@ -672,29 +676,23 @@ other projects. That is not a check to work around: `../plans`, an absolute the 
 absolute `~/.claude/dvb-gn-plans` was configured in all three clones and did exactly that,
 unnoticed, for a day.
 
-**The same rule decides where each hangar-root MODE writes, and the two answers differ.**
-Operator mode runs at the hangar root, so the generated `.claude/settings.json` beside it is the
-session's own project settings and its `plansDirectory: "plans"` writes straight into the
-archive. Developer mode runs in `app/`, and Claude Code reads project settings from the
-session's own directory rather than walking up — so that file reaches it not at all, and its
-plans fell back to `~/.claude/plans` for as long as the mode has existed, with the shared memory
-directory going the same way. `app/.claude/settings.json` is the fix and it is one key,
-`plansDirectory: ".claude/plans"`. It cannot be pointed at the hangar root for the reason above:
-`app/` is the project root here, so `../plans`, `<hangar>/.claude/dev-plans` and a symlink to
-either are all outside it. Tracked, because the value is relative and names no machine path;
-`app/.claude/plans/` is tracked too, holding only live plans (`.claude/modes/dev.md`). **`doctor`
-gets no row for either** — both are in git, and `doctor` is the net for what lives outside it.
+So every plan lives in its own repo's `.claude/plans`: a clone's in the clone, the hangar mode's
+in the hangar repo, from the generated root `.claude/settings.json`'s
+`plansDirectory: ".claude/plans"`. A plan is committed with its work there — force-added before
+any code, carried by each commit, `git rm`'d by a last commit of its own — so a plan file in a tree
+always means unfinished work, and git history is where a finished one is read. **That is why the
+setting matters**: one that falls back to `~/.claude/plans` puts the plan outside the repo, where
+it cannot be committed with anything.
 
-Dates come from the filename, then the file's own birthtime/mtime, then the first transcript that
-mentions it. **`stat` alone is not trustworthy here:** an earlier consolidation copied 157 plans
-without preserving times, so they all carry one identical second, and Claude Code's atomic rewrite
-resets birthtime on a plan it is still editing. `plans collect` detects a bulk-copy timestamp (many
-files, same second, birthtime == mtime) and refuses to use it, then writes the date it resolved
-back as the file's mtime so it survives.
+**The same rule is why the hangar mode starts at the root and nowhere else.** A session started in
+`app/` has `app/` as its project root, so the root's settings reach it not at all, and
+`<hangar>/.claude/plans`, `../plans` and a symlink to either are all outside it. One start
+directory gives one plan directory. **`doctor` gets no row for the root's** — it is the generated
+settings file, which has a row of its own, and the plans in it are in git.
 
 One consequence to expect: `/resume` on an older session will not find its plan file where it left
-it. Claude Code logs `Plan file missing during resume` and reconstructs the plan from the message
-history, so it degrades rather than breaks.
+it once the plan was `git rm`'d. Claude Code logs `Plan file missing during resume` and
+reconstructs the plan from the message history, so it degrades rather than breaks.
 
 ## Two checks exist because Claude Code fails these silently
 
@@ -772,10 +770,14 @@ were still byte-identical when it was found -- nothing had been lost, and the re
 hand-merge -- but they would have diverged at the next write from either side. That is the shape
 of every bug this check exists for: correct today because nothing has happened yet.
 
+The root's generated `.claude/settings.json` names no memory directory at all: a hangar-root
+session keeps the hangar repo's own memory, keyed to its git root by Claude Code, and the clones
+are the only readers of the shared one.
+
 So the check and the builder moved together:
 
 - `settingsContentFor` OVERLAYS the whole derived half — theme, statusline, memory directory,
-  the hangar-root allow, the secrets deny, the health checks and the six hooks — and leaves the
+  the hangar-root allow, the secrets deny, the health checks and the five hooks — and leaves the
   personal half exactly as the template had it. Overlay, never rebuild: a rewrite from
   `defaultSettings` would delete a developer's MCP servers to fix a theme.
 - The two permission ARRAYS are add-if-absent. A stale deny only ever restricts, and a stale
@@ -795,15 +797,15 @@ So the check and the builder moved together:
 
 ### The one hook row whose right answer comes from the config
 
-Every hook row but one is unconditional: every clone wants the plan collector, the `tmp` merger,
-the scrub, the exec guard and the commit gate, so the row asks "is it wired" and `--fix` wires it. **The tracker hook is not**, and it
-went a long time behaving as if it were. `withJiraHook` and `hasJiraHook` read no config at all,
-so a hangar declaring `tracker.kind: none` — which is the schema DEFAULT, and so every hangar
-adopting this tool before configuring a tracker — got the hook written into every clone by
-`add-clone`, kept there by the overlay, reported **missing** by `doctor` when it was not there,
-and installed by `--fix`. It is inert: `jiraHook` declines on `kind: none` before it touches the
-filesystem. It is not free: a `PreToolUse` matcher on `Bash` starts a Node process on **every Bash
-tool call in every clone**, forever, to serve nothing.
+Every hook row but one is unconditional: every clone wants the `tmp` merger, the scrub, the
+exec guard and the commit gate, so the row asks "is it wired" and `--fix` wires it. **The tracker
+hook is not**, and it went a long time behaving as if it were. `withJiraHook` and `hasJiraHook`
+read no config at all, so a hangar declaring `tracker.kind: none` — which is the schema DEFAULT,
+and so every hangar adopting this tool before configuring a tracker — got the hook written into
+every clone by `add-clone`, kept there by the overlay, reported **missing** by `doctor` when it
+was not there, and installed by `--fix`. It is inert: `jiraHook` declines on `kind: none` before
+it touches the filesystem. It is not free: a `PreToolUse` matcher on `Bash` starts a Node process
+on **every Bash tool call in every clone**, forever, to serve nothing.
 
 So `withJiraHook` reconciles rather than adds — it already filtered its own stale matchers before
 appending, and dropping the append turns that filter into the removal. **The gate is inside the

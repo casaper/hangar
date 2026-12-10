@@ -617,7 +617,7 @@ const checksFor = (
       name: 'retired plans hook',
       ok: false,
       detail:
-        'still runs `hangar plans collect` at session end — there is no plan archive any more',
+        'still runs `hangar plans collect` at session end — a no-op now that plans are committed with their work',
       repair: reconcileHook(clone, (s) => withoutPlansHook(hangar, s)),
     });
   }
@@ -1791,10 +1791,10 @@ export const doctor = (hangar: Hangar, ref: string | undefined, opts: DoctorOpti
     } else {
       problem(
         haveHangarSettings === undefined
-          ? `${tildify(settingsFile)} is missing — no shared memory, no plan archive, no mode badge`
+          ? `${tildify(settingsFile)} is missing — no plans directory and no mode badge for a root session`
           : `${tildify(settingsFile)} differs from what the generator produces`,
       );
-      note('`hangar doctor --fix` writes it. Claude Code fails silently on all three values.');
+      note('`hangar doctor --fix` writes it. Claude Code fails silently on both values.');
     }
   }
 
@@ -1893,9 +1893,9 @@ export const doctor = (hangar: Hangar, ref: string | undefined, opts: DoctorOpti
    * modified in `git status` and conflicted on every pull, in the one file nobody should resolve
    * a conflict in carelessly.
    *
-   * It is now `hangar-statusline hangar`, resolved on PATH, so the file is byte-identical on
-   * every machine and that whole cost is gone. This row therefore no longer asks "does this
-   * absolute path exist here". It asks whether the command is the expected one, and whether
+   * It is `hangar-statusline hangar`, resolved on PATH, so the file is byte-identical on every
+   * machine. This row therefore does not ask "does this absolute path exist here". It asks
+   * whether the command is the expected one, and whether
    * `bin/hangar-statusline` is present and executable in THIS hangar -- which is what a partial
    * checkout or a lost permission bit actually looks like. `hangar-internals/reference/modes.md`
    * has why a name on PATH is sound here and still refused for the clone hooks.

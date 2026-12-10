@@ -292,7 +292,7 @@ const transcriptFilesIn = (dir: string): string[] => {
  * There is no way to ask a running session which transcript it owns -- it appends and closes,
  * so it does not even hold the file open. So "live" is: a transcript in a directory that has a
  * running session, appended to since that session started. That over-counts (an older
- * transcript touched by `plans collect`, two sessions in one directory) and never under-counts,
+ * transcript touched by a tool run, two sessions in one directory) and never under-counts,
  * which is the right way round: the cost of a false positive is one extra question.
  */
 const liveWindows = (): Map<string, number> => {

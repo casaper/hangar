@@ -481,14 +481,13 @@ report is a report, so read the summary line, never `$?`.
 - **Which kind of Bitbucket credential the token has to be.** Bearer auth means an access token;
   an App Password is Basic-only and 401s — see *Secrets* above. Nothing can tell the two apart
   from the value, so this is written down rather than discovered at the first `sync`.
-- **The two `.claude/modes/*.settings.json` files need a hand edit.** They carry operator mode's
-  permission list, which is its security boundary — generating them would let a command operator
-  mode is allowed to run (`doctor --fix`) rewrite the list that constrains it. So `doctor` reports
-  a stale `statusLine.command`, prints the exact shell line that fixes it, and does not repair it.
-  **Expect that edit to stay in `git status` and to conflict on a pull** — they are tracked files
-  a hangar command must never write, so there is no version of this that is free.
-  `hangar-internals/reference/modes.md` has the three alternatives that were considered and why
-  each is worse.
+- **`.claude/modes/hangar.settings.json` needs a hand edit.** It carries the hangar mode's
+  permission list — generating it would let a command the session may run (`doctor --fix`)
+  rewrite the list that constrains it. So `doctor` reports a stale `statusLine.command`, prints the
+  exact shell line that fixes it, and does not repair it. **Expect that edit to stay in
+  `git status` and to conflict on a pull** — it is a tracked file a hangar command must never
+  write, so there is no version of this that is free. `hangar-internals/reference/modes.md` has the
+  alternatives that were considered and why each is worse.
 - **Whether the example config still agrees with the live one.** That one is checked, but by
   `hangar config validate` rather than `doctor`, and only while the two files share an `id` —
   which means changing the `id` for a second hangar on the machine is also the moment the check
@@ -506,94 +505,67 @@ assignments.
 
 ```bash
 cd ~/code/<your hangar>
-claude                          # operator mode, in this terminal
-cd app && claude                # developer mode, in this terminal
-hangar up                       # both modes and a shell, as three tabs of one tmux window
+claude                          # the hangar mode, in this terminal
+hangar up                       # the hangar session: Claude Code and a shell, in one tmux window
 ```
 
-**A bare `claude` picks its mode from where you typed it**: operator at the hangar root, developer
-in `app/`, exactly those two directories. It reaches that through `.local/bin/claude`, a shim
-direnv puts on your PATH in the hangar and nowhere else — **inside a clone, and anywhere else,
-`claude` is the ordinary Claude Code binary**, and so is every subcommand (`claude mcp`,
-`claude update`, …) even at the root. Everything you pass goes through to Claude Code, so
-`claude --resume <id>` at the root resumes that session back into operator mode.
+**A bare `claude` at the hangar root starts the hangar mode** — one Claude Code session that both
+runs the fleet and changes the `hangar` CLI. It reaches that through `.local/bin/claude`, a shim
+direnv puts on your PATH in the hangar and nowhere else — **in `app/`, inside a clone, and
+anywhere else, `claude` is the ordinary Claude Code binary**, and so is every subcommand
+(`claude mcp`, `claude update`, …) even at the root. Everything you pass goes through to Claude
+Code, so `claude --resume <id>` at the root resumes that session back into the mode.
 
-**`hangar up` puts both modes and a shell in one tmux window.** Operator is the first tab,
-developer the second, and a plain shell at the hangar root the third — and `hangar up` lands you
-on the shell. `C-b n` moves between them, `C-b 1`/`2`/`3` go straight to one, `C-b d` detaches
-and leaves all of them running, and `hangar up` again reattaches. Each mode tab runs exactly the
-`claude` above, from its own directory, and its header says what that session is for — only the
-tab you are in carries the words:
-
-```
- ops · run the fleet   dev   shell
-└──── blue ─────────┘
-```
-
-The shell tab is the odd one out on purpose: it is a window, not a mode. It has no permission
-rules and no badge — it is somewhere to type `hangar list` or `git log` without spending a Claude
-Code turn on it. `hangar up` typed **in** that tab does not nest a second client; it does its
-work and selects the tab you asked for. It works from anywhere in the hangar except a clone.
-`hangar down` is the other end: it closes every clone the way `hangar close --all` does, then
-ends all three tabs, and leaves the terminal you typed `hangar up` in as it was before.
-`--keep-clones` stops only the three tabs.
+**`hangar up` opens the hangar session**, one tmux session on a socket of its own: Claude Code in
+the first window, a plain shell at the hangar root in the second, and you land on the shell. When
+the session is already running, `hangar up` only attaches to it, from any terminal. `C-b C` opens
+another Claude window — as many as you like — `C-b n` moves between windows, `C-b d` detaches and
+leaves them all running. The tab you are in is amber when it is a Claude window.
 
 | | |
 | --- | --- |
-| `hangar up` | all three tabs, the shell selected |
-| `hangar up -s dev` | the same, developer selected (`ops`, `dev` or `shell`) |
-| `hangar up -r` | each mode tab it creates resumes that mode's last session |
-| `hangar up --restart dev` | end the developer tab's claude and start a new one; asks first |
-| `hangar up --restart all -r` | restart both, each back in the conversation it held |
-| `hangar up -n` | report what would be created, restarted and resumed; change nothing |
+| `C-b C` | another Claude Code window in the hangar mode |
+| `C-b P` (Cmd+P) | a palette of fleet-wide reports: `list`, `status`, `ports`, `doctor`, … |
+| `C-b C-e` | open a file of the hangar repo in VS Code, changed files first |
 
-**Operator mode is for driving the fleet.** The session runs `hangar` on your behalf and reads its
-output: what the clones are doing, why `doctor` is red, syncing a clone, opening a window,
-recolouring one. It loads the `hangar-ops` skill, which is the full command surface — so it looks
-flags up rather than recalling them.
+The shell window is not a mode: no permission rules and no badge, just somewhere to type
+`hangar list` or `git log` without spending a Claude Code turn on it. `hangar up` typed **in** the
+session does not nest a second client. It works from anywhere in the hangar except a clone.
 
-**What it cannot do is change the CLI.** Writes to `app/**`, `.claude/skills/**` and
-`.claude/modes/**` are denied by that session's permission rules — including the file holding its own
-instructions, so it cannot rewrite its own remit. Reading all of them is allowed and is usually the
-right answer. If a task genuinely needs the CLI changed, it will name the file and stop — it is
-also denied `hangar up`, and a `claude` it runs in `app/` gets no mode, so it cannot start a
-developer session for you. Under `hangar up` that tab is already the next window along.
+`hangar down` is the other end: it ends the hangar session — every Claude window and the shell —
+whether you type it inside the session or in any other terminal, and leaves the clones running.
+`hangar down -k` closes every clone first, the way `hangar close --all` does.
 
-**Developer mode is for changing the `hangar` CLI itself** — the TypeScript in `app/src/**`, the
-config schema, the generated artifacts, the skills, and operator mode's own instructions. Its
-working directory is `app/`, so `app/CLAUDE.md` — the package layout, the three conventions the
-code follows, the code map and the five extension seams — is loaded from the first turn instead of
-lazily.
+| | |
+| --- | --- |
+| `hangar up` | create the session, or attach to the one that is running |
+| `hangar up -r` | a fresh session's first window resumes the root's last session |
+| `hangar up -n` | report whether it would create or attach; change nothing |
+| `hangar down` | end the hangar session |
+| `hangar down -k` | close every clone, then end the hangar session |
 
-Use whichever tab matches the question: "the CLI needs to do something different" is the developer
-tab, "run the CLI" is the operator one. The split is enforced rather than suggested: **developer
-mode is the only one that can improve operator mode's instructions**, because operator mode is
-denied writes to them. That asymmetry is why there are two modes rather than one.
+**The hangar mode runs the fleet** — what the clones are doing, why `doctor` is red, syncing a
+clone, opening a window, recolouring one — and **changes the CLI**: the TypeScript in
+`app/src/**`, the config schema, the generated artifacts, the skills and its own instructions. It
+loads the `hangar-ops` skill for the command surface and reads `app/CLAUDE.md` before changing
+the code.
 
-Four things about how a mode works, because they are not obvious:
+Three things about how the mode works, because they are not obvious:
 
-- **A mode is four launch flags** — `--settings`, `--append-system-prompt-file`, `--mcp-config`
-  and a session name — and Claude Code reads them **once, at startup**. So neither you nor the session can switch
-  modes without restarting. That is the point of it, not a limitation.
-- **`claude --resume <id>` resumes *into* a mode**, because the shim puts those flags ahead of
+- **The mode is four launch flags** — `--settings`, `--append-system-prompt-file`, `--mcp-config`
+  and a session name — and Claude Code reads them **once, at startup**. A change to the mode's
+  files reaches a session started after it.
+- **`claude --resume <id>` resumes *into* the mode**, because the shim puts those flags ahead of
   your `--resume`. The same command from any other directory comes back with none of its rules.
-- **The window is badged.** The status line is built to show a blue `OPS`, an amber `DEV`, or a red
-  `NO MODE` for a session started in no mode — which is the tell that a resumed session lost its
-  rules. This part is newly added and not yet confirmed by eye; see **Troubleshooting**.
-- **`hangar up`'s tabs are a singleton.** Never a second operator tab or a second developer one.
-  A tab whose session you `/exit` simply closes, and the next `hangar up` recreates it; `--restart`
-  ends one that is still running, and asks before it does. The shell tab is recreated the same
-  way after an `exit`, and while it is alive the tmux session outlives both mode tabs.
+- **The window is badged.** The status line shows an amber `HANGAR`, or a red `NO MODE` for a
+  session started without the mode — which is the tell that a resumed session lost its rules.
 
-The two sessions live on a tmux socket of their own, `tmux -L hangar-<id>-claude`, so they are
-invisible to a bare `tmux ls` and separate from the clone sessions `hangar open` creates.
+Most acting commands run without asking. What still asks is what ends a live session, deletes,
+reinstalls, rewrites the hangar's setup or reaches the forge: `close`, `reload`, `remove-clone`,
+`install`, `servers kill`, `setup`, `push`, `pr create`, `pr update` and `pr rebranch`. `hangar
+exec` is refused outright, and pushing the hangar repo is yours alone.
 
-The commands that move git state or files between live working trees — `sync`, `checkout-default`,
-`open`, `jira-plan`, `add-clone`, `remove-clone`, `colours change`, `doctor --fix` — stay yours
-by default. An operator session runs the dry run, reports it, and hands you a copy-pasteable line;
-tell it to go ahead and it will run them.
-
-## Developer mode's own checks
+## The CLI's own checks
 
 After any change, from `app/`:
 
@@ -708,7 +680,6 @@ hangar colours change 2 teal
 hangar colours sync         # regenerate the palette-derived artifacts (-n, --check)
 hangar ide vscode sync      # one editor setup across the fleet, per-clone paths still per clone
 hangar tmp merge            # pool the clones' shared cache
-hangar plans collect        # gather finished plans into plans/
 ```
 
 **Three traps in that list.** `hangar resume`'s `-n` is `--limit`, not `--dry-run` — the one place
@@ -817,13 +788,11 @@ repo needs and not just the file. The Playwright symlink above exists *because* 
 the variable creates itself happily: the symlink is correct, the file is there, and the suite logs
 in with an empty password.
 
-## The two shared directories
+## The shared directory, and where plans live
 
-**`plans/`** — the plan archive. Claude Code requires its plans directory to resolve inside the
-project root, so each clone writes to its own and `hangar plans collect` moves finished plans here,
-collapsing identical copies and putting each plan's date in front of its name. Every clone runs it
-from a `SessionEnd` hook: a plan stays in its own clone while its session is alive — which is the
-guarantee, not a delay — and moves the moment nothing can rewrite it.
+**Plans are not shared.** Claude Code requires its plans directory to resolve inside the project
+root, so each clone writes to its own `.claude/plans`, and so does a hangar-root session to the
+hangar repo's. A plan is committed with its work and removed by that work's last commit.
 
 **`tmp/`** — the shared ticket cache and per-clone scratch. Each clone keeps its own real `tmp/`
 directory, and what is shared is linked into it **one entry at a time**. That level matters: `tmp/`
@@ -866,7 +835,7 @@ echo 'source ~/code/my_fleet/clone-terminal.sh' >> ~/.zshrc
 | `hangar: command not found`                                    | direnv has not loaded. `direnv allow` at the hangar root. Same answer for a missing `tsc`, `eslint`, `prettier` or `pnpm`. |
 | `no hangar.config.yaml … so this is not a hangar`              | `hangar setup`, or `cp hangar.config.example.yaml hangar.config.yaml`                                                |
 | Every clone reports ports 4200 / 6006 / 9323                   | You ran the repo's own port script from the hangar root, where the clone's env file is never loaded. It does not error, it answers wrong — the tell is a `(default)` marker. Use `hangar ports`. |
-| A red `NO MODE` badge on a session you expected in a mode | Either it was started or resumed from a directory other than exactly the hangar root or `app/` (which drops the mode), or the badge wiring is at fault — see below. |
+| A red `NO MODE` badge on a session you expected in the mode | Either it was started or resumed from a directory other than exactly the hangar root (which drops the mode), or the badge wiring is at fault — see below. |
 | `git checkout <branch>` refuses, "matched multiple remote tracking branches" | The sibling remotes all have that branch. `hangar doctor --fix` restores the `checkout.defaultRemote=origin` that resolves it. |
 | `hangar sync` refuses to start                                 | The clone is mid-rebase or mid-merge. Finish or abort that first — step one is a stash, and it would bury the half-applied state. |
 | An editor never opens                                          | `hangar doctor` prints a row per configured editor with whether it can actually be launched. A `code` command that was never installed into PATH means `hangar open` silently opens no editor. |
@@ -878,7 +847,7 @@ channels — the status line's own arguments, an environment variable set only b
 otherwise the red fallback — precisely because none of them could be verified from outside a live
 session, and **it has not yet been confirmed by eye in a freshly launched window.** Any one channel
 working shows the right badge; all three failing shows the red warning rather than a confident wrong
-answer. If the operator tab gives you `NO MODE`, that is the bug.
+answer. If a Claude window of `hangar up` gives you `NO MODE`, that is the bug.
 
 ## Where the rest is written down
 

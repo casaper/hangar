@@ -1,78 +1,88 @@
-# Launch modes — the `claude` shim, `hangar up` and `hangar down`
+# The hangar mode — the `claude` shim, `hangar up` and `hangar down`
 
-Two ways to start Claude Code in this hangar, differing in the instructions and the permission
-rules they load. **A bare `claude` picks one by directory**: operator mode at the hangar root and
-developer mode in `app/`, exactly those two, through `.local/bin/claude`. **`hangar up` places
-both** in tmux windows 1 and 2 of one session, on a socket of its own, beside a shell, and attaches
-the terminal it was typed in — on the shell tab unless `--select` names another. Each mode tab runs
-that same shim, by absolute path, from its mode's directory.
+One way to start Claude Code at the hangar root with the hangar's own instructions and permission
+rules. **A bare `claude` at the hangar root is the hangar mode**, through `.local/bin/claude`;
+anywhere else — `app/` and every clone included — the shim hands over the real binary untouched.
+**`hangar up` is the hangar's one tmux session**, on a socket of its own: Claude Code in the mode in
+window 1, a plain shell at the root in window 2, landing on the shell. When the session already
+exists, `up` only attaches to it. Inside it there is no limit on Claude Code: `C-b C` opens another
+Claude window in the mode, and each one runs that same shim, by absolute path, from the root.
 
-**Window 3 is a plain shell at the hangar root, and it is a window rather than a third mode.** A
-mode is a composed launch profile; a shell has none of its parts, so `Mode` stays a pair, a `Tab`
-is a mode or `shell`, and `--restart shell` is an error. The section below on the shell tab has the
-three reasons it is not in `MODE_COLOURS` and the one thing that would have bitten.
+**The shell is a window, not a mode.** A mode is a composed launch profile; a shell has none of
+its parts. The section below on the shell window has the one thing about it that would have
+bitten.
 
-`src/commands/up.ts` is the command and `.claude/modes/` holds the five files the shim names — a
-`.md` and a `.settings.json` per mode, plus the shared `mcp.json` — and `statusline.sh` beside
-them. `src/commands/down.ts` is the other end, and has a section of its own below.
+`src/commands/up.ts` is the command, `src/generate/claude-tmux-conf.ts` the session's conf and
+keys, and `.claude/modes/` holds the three files the shim names — `hangar.md`,
+`hangar.settings.json` and the `mcp.json` — and `statusline.sh` beside them. `src/commands/down.ts`
+is the other end, and has a section of its own below.
 
-## What they are for
+## What it is for
 
-The hangar's `CLAUDE.md` serves **three** audiences — clone sessions, hangar-root operators,
-hangar-root developers — and each now has its own document. What documents cannot do is tell a
-*session* which audience it belongs to: both hangar-root modes get an identical context otherwise,
-because the ancestor walk does not know why the session was started.
+The hangar's `CLAUDE.md` serves two audiences — clone sessions and hangar-root sessions — and the
+hangar-root one has a document of its own. What documents cannot do is tell a *session* which
+audience it belongs to: the ancestor walk does not know why the session was started.
 
-**The single most useful line in either mode file is "you are not in a clone."** The root
+**The single most useful line in the mode file is "you are not in a clone."** The root
 `CLAUDE.md` is addressed to clone sessions and says *"A session belongs to exactly one clone"* and
 *"never write, edit, stage, commit, checkout, stash or reset anything outside your own clone"*. A
-hangar-root session belongs to none of them and acting across all of them is its whole job. Nothing
-else in the fleet tells it so, and it is the same class of failure the clone colours exist to
-prevent — a session that does not know which context it is in.
+hangar-root session belongs to none of them and acting across all of them is part of its job.
+Nothing else in the fleet tells it so, and it is the same class of failure the clone colours exist
+to prevent — a session that does not know which context it is in.
+
+The mode both runs the fleet and changes the CLI. `app/CLAUDE.md` loads lazily, the first time the
+session reads a file under `app/`, so the mode file tells it to read that file before changing
+the CLI. **Several sessions share the one working tree**, which is why the mode file forbids
+`git add -A`, `stash`, `reset`, `checkout -- <file>` and `clean`: each reaches another session's
+uncommitted work.
 
 ## Why it is a composed launch profile and not one switch
 
-There is no mode feature. Each mode is `--settings <file>` plus `--append-system-prompt-file
-<file>` plus `--mcp-config <file>` plus `-n <name>`, and for `dev` a working directory of `app/` so
-that `app/CLAUDE.md` is loaded from the first turn instead of lazily on first read beneath it.
+There is no mode feature. The mode is `--settings <file>` plus `--append-system-prompt-file
+<file>` plus `--mcp-config <file>` plus `-n hangar`, and a working directory of the hangar root.
 
 **The shim puts those four AHEAD of anything the caller passed, and that ordering is the whole of
-what resuming into a mode is.** `claude --resume <id>` typed at the root reaches the real binary as
-`--settings … --append-system-prompt-file … --mcp-config … -n … --resume <id>`; reversed, the
-session resumes with the badge of a mode whose rules and tools it does not have. It is the one
+what resuming into the mode is.** `claude --resume <id>` typed at the root reaches the real binary
+as `--settings … --append-system-prompt-file … --mcp-config … -n hangar --resume <id>`; reversed,
+the session resumes with the badge of a mode whose rules and tools it does not have. It is the one
 property here whose failure looks exactly like success, so `test/claude-shim.test.ts` runs the
-shim against a fake `claude` and pins the order. `hangar up -r` and `--restart -r` get it for free:
-a tab's command is the shim plus `--resume <id>`.
+shim against a fake `claude` and pins the order. `hangar up -r` gets it for free: window 1's
+command is the shim plus `--resume <id>`.
 
-**The four are written in exactly one place, and that is why a tab runs the shim.** A bare
-`claude` is a mode launch of its own, so a TypeScript copy of the argv for the tabs, beside the
-shell one, would be two definitions of a mode free to drift. `modeTabCommand` names the shim by ABSOLUTE path — a tmux server inherits whatever PATH
-started it, and a bare name could reach the real binary, a session in no mode under a mode's
-badge.
+**The four are written in exactly one place, and that is why a window runs the shim.** A bare
+`claude` is a mode launch of its own, so a TypeScript copy of the argv for the windows would be two
+definitions of the mode free to drift. `claudeWindowCommand` names the shim by ABSOLUTE path — a
+tmux server inherits whatever PATH started it, and a bare name could reach the real binary, a
+session in no mode under the mode's badge.
 
 `-n` is not decoration: it puts the mode in the prompt box, the terminal title and the `/resume`
-picker. Two near-identical hangar-root windows is the same problem as two near-identical clone
-windows, and the answer is the same — make it visible.
+picker. A caller's own `-n`/`--name` wins.
 
-**Both modes load the root `CLAUDE.md`, and that cannot be helped.** Two flags suppress it and
+**The mode loads the root `CLAUDE.md`, and that cannot be helped.** Two flags suppress it and
 neither is usable:
 
 - **`--bare`** skips CLAUDE.md discovery *and* makes auth strictly `ANTHROPIC_API_KEY` or
   `apiKeyHelper`, with OAuth and the keychain never read. This machine logs in with a subscription,
   so a `--bare` session cannot start.
 - **`--safe-mode`** also disables CLAUDE.md, and disables skills, plugins, hooks and MCP with it —
-  including the one skill operator mode exists to use.
+  including the skills the mode exists to use.
 
-`--disable-slash-commands` is likewise all-or-nothing on skills. So each mode file **corrects** the
+`--disable-slash-commands` is likewise all-or-nothing on skills. So the mode file **corrects** the
 fleet map rather than replacing it. The cwd cannot leave the hangar either: `hangar` finds its
 config by walking up from the working directory, and `--hangar <path>` is honoured only by
 `config show|validate`.
 
 **One consequence worth knowing: `--append-system-prompt-file` turns the system-prompt snapshot
 off**, so the remit is re-applied on every launch instead of being frozen into the conversation.
-That is what makes resuming into a mode possible at all. The same `claude --resume` typed in any
+That is what makes resuming into the mode possible at all. The same `claude --resume` typed in any
 other directory resumes with no mode, which is the trap — it looks identical and has none of the
 rules.
+
+**Why the root and not `app/`.** Claude Code reads project settings, skills and the transcript
+directory from the session's start directory, and `plansDirectory` must resolve inside it
+(`reference/doctor.md` has the measurement). A mode in two directories would have two plan
+directories, two skill sets and two transcript keys for one hangar; one start directory has one of
+each, and `app/CLAUDE.md` loading on first read is the only cost.
 
 ## Why a bare `claude` is a PATH shim, and why it needs its own directory
 
@@ -87,236 +97,217 @@ user-facing command cannot do.
 `PATH` *is* an environment variable, so `PATH_add` genuinely reaches the shell — which makes a
 file on PATH the only mechanism that works without editing someone's `~/.zshrc`. It also gets
 `bin/hangar`'s per-hangar scoping for free: the `claude` on PATH belongs to the hangar you are
-standing in. `app/` has no `.envrc` of its own, so the root's reaches it.
+standing in.
 
 **But it must not be in `bin/`, and that is measured rather than cautious.** Every clone's own
 `.envrc.private` carries `PATH_add <hangar>/bin` — it has to, that is how `hangar` is reached from
-inside a clone — and repeats nothing else. So `bin/claude` would have been on PATH in every clone
-shell too, where `terminal.tabs[]`'s schema default `command: 'claude'` is the line that starts
-each clone's own Claude Code session. `.local/bin` gets a second `PATH_add` in the hangar's
-`.envrc` alone, which no clone repeats, so in a clone the shim is not on the path at all.
+inside a clone — and repeats nothing else. So `bin/claude` would be on PATH in every clone shell
+too, where `terminal.tabs[]`'s schema default `command: 'claude'` is the line that starts each
+clone's own Claude Code session. `.local/bin` gets a second `PATH_add` in the hangar's `.envrc`
+alone, which no clone repeats, so in a clone the shim is not on the path at all.
 
 **The shim still tests where it was typed, and that is not redundant.** A tmux SERVER inherits
 the environment of whatever started it, and `hangar open` is normally typed at the hangar root —
 so, measured, a clone window's `command: 'claude'` resolved to the shim from a `$PWD` inside the
 clone. Nothing in the clone put the directory on PATH; an ancestor process did, which is exactly
-what the directory split cannot see. So the shim picks a mode only for EXACT equality with the
-root or with `app/`, and hands the real binary over untouched everywhere else — `app/src`
-included, since a session there would not load `app/CLAUDE.md` on its first turn.
+what the directory split cannot see. So the shim gives the mode only for EXACT equality with the
+root, and hands the real binary over untouched everywhere else — `app/` and `app/src` included.
 
 **`pwd -P`, never `$PWD`.** `$PWD` is a shell variable and is inherited, so a non-interactive
-shell that never `cd`'d carries whatever its parent had — which made an early version of the shim
-answer for a directory the caller was not standing in. `pwd` asks the OS, and `-P` resolves
-symlinks on both sides so a hangar reached through a link still compares equal. **Finding the
-real binary is the one comparison it cannot make that way**, because PATH entries are not
-resolved: the shim skips its own FILE with `-ef`, not its directory as a string, or a symlinked
-or trailing-slash PATH entry for `.local/bin` would make it exec itself in a loop
-(`test/claude-shim.test.ts` holds both spellings).
+shell that never `cd`'d carries whatever its parent had — measured, that made the shim answer for a
+directory the caller was not standing in. `pwd` asks the OS, and `-P` resolves symlinks on both
+sides so a hangar reached through a link still compares equal. **Finding the real binary is the
+one comparison it cannot make that way**, because PATH entries are not resolved: the shim skips its
+own FILE with `-ef`, not its directory as a string, or a symlinked or trailing-slash PATH entry for
+`.local/bin` would make it exec itself in a loop (`test/claude-shim.test.ts` holds both spellings).
 
 **Three more cases get the bare binary, and each unsets `HANGAR_MODE` on the way:**
 
-- **`$CLAUDECODE` is set** — the escalation guard; see the section on it below.
+- **`$CLAUDECODE` is set** — a session's own `claude -p` gets no mode; see the section on the
+  guard below.
 - **The first word is a subcommand or `--version`/`--help`** (`mcp`, `update`, `plugin`, …, read
   off `claude --help`'s Commands section). Decided on the first word ALONE, so a prompt that
   starts with a subcommand's name — `claude update the README` — reaches `claude update`. That is
   accepted rather than missed: anything smarter is a parser of claude's command line, which is
   claude's to change. The test pins the misroute so nobody "fixes" it into one.
-- **No mode directory.** The unset matters in all three: a mode session exports `HANGAR_MODE`, its
-  Bash children inherit it, and a bare `claude` started from one would otherwise wear its badge.
+- **Not the root.** The unset matters in all three: a mode session exports `HANGAR_MODE`, its Bash
+  children inherit it, and a bare `claude` started from one would otherwise wear its badge.
 
 **The recursion is cut by skipping the shim's own directory** when it resolves the real binary.
 `resolveClaudeBinary` skips the same directory when `hangar up` checks that Claude Code is
-installed at all — a tab whose shim exits 127 is closed by tmux and never appears, so the check is
-up front, and finding the shim would answer "installed" on a machine where it is not.
+installed at all — a window whose shim exits 127 is closed by tmux and never appears, so the check
+is up front, and finding the shim would answer "installed" on a machine where it is not.
 
 **Editing `.envrc` revokes direnv's trust**, so `direnv allow` is a one-time step after pulling a
 change to it — and until it is run the hangar shell has no `hangar` either, because `PATH_add bin`
 is in the same file.
 
-## One session, three windows, and a socket of its own
+## One session, any number of Claude windows, and a socket of its own
 
 `tmux -L hangar-<id>-claude`, not a session on the clone socket. Every session on that one is
 expected to name a clone: `staleSessions` walks it for sessions whose `@hangar_clone` matches no
-live clone, and two mode sessions — carrying the conf's global `@hangar_id` and no
-`@hangar_clone` — are exactly the shape `src/tmux.ts` calls *foreign*. `doctor` would report them
+live clone, and the hangar session — carrying the conf's global `@hangar_id` and no
+`@hangar_clone` — is exactly the shape `src/tmux.ts` calls *foreign*. `doctor` would report it
 stale for ever, which is the check nobody reads. It also keeps `tmux -L hangar-<id> ls` meaning
 precisely "the clones". The names are distinct by exact equality, which is all the comparison in
 `currentSession` does.
 
-`.hangar/claude-tmux.conf` is the config, rewritten by `hangar up` every run immediately
-before the server starts. That is why it gets no `doctor` row and no `.gitignore` line, unlike
-`clone-tmux.conf`: `colours sync` writes that one and nothing else would notice it going stale,
-whereas this one cannot be stale. Its bar options are a table with two consumers — rendered into
-the conf, and written with `set -g` onto a server already running — the same split
-`clone-tmux.conf` and `TmuxServer.restyle` live on, and possible because every one of them is a
-global *session* option rather than a server option.
+**The session is the singleton; the Claude windows in it are not.** `hangar up` with no session
+writes `.hangar/claude-tmux.conf`, starts the server under it and creates window 1 (Claude, tagged
+`@hangar_mode hangar`) and window 2 (the shell, tagged `@hangar_shell yes`), then selects the
+shell. With a session running it creates nothing: it re-applies the bar and the keys and attaches.
+A window whose command exits is closed by tmux, and the session ends only when its last window
+does — so an `/exit`ed Claude window is simply gone, and `C-b C` is how another one comes.
+`renumber-windows off` keeps every window where it was when another closes, so a tab never moves
+under the developer for a reason they cannot see.
 
-**The pair is a singleton, and tmux does most of the work.** A window whose command exits is
-closed by tmux, so a tab whose claude you `/exit` is simply gone and the next run recreates it.
-`renumber-windows off`
-is what keeps operator at index 1 when developer's window closes; with it on, the tabs would swap
-places for no reason a reader could see. The shell is the window this matters most for, since
-`exit` there is reflex — and it is why the session outlives both mode tabs: tmux ends a session
-with no windows, and a live shell is a window. `--restart` ends a tab's claude that is still
-running and asks first through `confirm`, which fails closed with no terminal; the ensure pass
-then recreates it like any absent tab.
+`.hangar/claude-tmux.conf` is rewritten each time `hangar up` starts the server, immediately
+before. That is why it gets no `doctor` row and no `.gitignore` line, unlike `clone-tmux.conf`:
+`colours sync` writes that one and nothing else would notice it going stale, whereas this one is
+written exactly when it is read. Its bar options and keys are tables with two consumers — rendered
+into the conf, and issued onto a server already running — the same split `clone-tmux.conf` and
+`TmuxServer.restyle` live on, and possible because every bar option is a global *session* option
+rather than a server option.
 
-**`--restart <tab> -r` resumes what the tab HELD, and that needs a different rule from `-r`
-alone.** An absent tab takes `open --resume-last`'s `resumeChoice`: the newest session in the
-directory, unless it may be live. A restarted tab's session IS live until the kill lands, so that
-rule would answer "live, start fresh" every time. `restartChoice` takes the EXACT answer first:
-Claude Code records each running session in `~/.claude/sessions/<pid>.json`, and a tab's
-`pane_pid` is claude's own pid (tmux's shell, the shim and claude each `exec` the next) — measured
-on both live tabs, each naming its own session id. That matters more than it did, because a bare
-`claude` at the root or in `app/`, in any terminal, is now a live session of the same mode, and
-guessing between them could resume a conversation still open elsewhere — two sessions on one
-conversation, the fleet's worst failure. A recorded id with no transcript is a tab nobody has
-talked in, and gets a fresh session. Only when there is no readable record does it fall back to
-`reload`'s guess — the newest LIVE transcript in the directory — and the id is printed before
-anything is killed either way. Both read
-`claudeTranscriptsIn(dir)`, which is EXACT: `transcriptDirsForClone`'s prefix match at the hangar
-root would sweep in every clone's transcripts, because every clone's slug starts with the root's.
+**`-r` resumes window 1 of a fresh session, and nothing else.** It takes `open --resume-last`'s
+`resumeChoice` over `claudeTranscriptsIn(root)`: the newest session at the root, unless it may be
+live — a bare `claude` at the root in another terminal is a live session of the same mode, and
+resuming it would put two sessions on one conversation, the fleet's worst failure. A session that
+is already running is attached to rather than resumed into, and says so. `claudeTranscriptsIn` is
+EXACT: `transcriptDirsForClone`'s prefix match at the hangar root would sweep in every clone's
+transcripts, because every clone's slug starts with the root's.
 
-**The shell tab is selected by default** because it is where a person types first; a mode tab is
-one `--select` away, and its session is already running whichever tab is in front. And attaching uses `-d`, because two clients on one session
-mirror each other's window selection — switching tabs in one moves the other, which reads as the
-bar changing by itself.
+**The shell window is selected on a fresh session** because it is where a person types first. And
+attaching uses `-d`, because two clients on one session mirror each other's window selection —
+switching tabs in one moves the other, which reads as the bar changing by itself.
 
-## The shell tab, and why running the command from inside it is normal
+### `C-b C` is one tmux command list, and every quoting rule in it was measured
 
-Window 3 is an interactive shell at the hangar root, created with no command at all so tmux starts
+`new-window -c <root> -e HANGAR_MODE=hangar -n claude <shim> ; set -w @hangar_mode hangar`
+(`newClaudeWindow`). The `set -w` lands on the new window because `new-window` without `-d` makes
+it current — measured on 3.8, the tag arrives. Three facts about the quoting, each measured on tmux
+3.8 with a root named `it's #1 root`:
+
+- **`-c` is format-expanded and the window's command is not.** A `#` doubled in both reached the
+  shell as `##`; doubled in `-c` only, the window opened in the right directory and ran.
+- **The command goes to `sh -c`, so the shim path is shell-quoted INSIDE the tmux word.** Unquoted,
+  a root with a space split there and the window closed at once.
+- **The conf renders the list in braces** (`bind-key -T prefix C { … }`, tmux 3.2's syntax).
+  Single quotes around it close at the shell-quoted path's own `'`, and `source-file` then refuses
+  the line. The runtime pass issues the list as one argv element, which tmux parses the same way;
+  the generated conf and the runtime pass, loaded into a probe server, give identical bindings.
+
+It replaces tmux's default `C-b C` (`customize-mode`) on this socket only, deliberately.
+
+### `C-b P` and `C-b C-e` are the session's own keys
+
+The clone keys act on the clone their session belongs to, and this session belongs to none, so it
+gets two of its own (`src/commands/root-keys.ts`): `key root-palette`, a palette of fleet-wide
+reports that need no clone and act on nothing, and `key root-edit`, a VS Code picker over the
+hangar repo, changed files first. The picker opens the root folder, which raises the window
+already on it, then `code -r -g <file>` into that window; it offers files only, because revealing
+a folder needs the keys extension's mailbox, which lives in a clone's `tmp/`. Both bindings take
+the clone popups' `run-shell -C 'display-popup …'` shape, so `boundHangar`'s doubled `#` is
+expanded back as it is there.
+
+## The shell window, and why running the command from inside it is normal
+
+Window 2 is an interactive shell at the hangar root, created with no command at all so tmux starts
 `default-shell` as a login shell — the developer's own, rather than one this CLI picked. It exists
 because the hand-run half of fleet work (`hangar list`, `git log`, `pnpm golden`) otherwise has
-nowhere to live but a tool call inside one of the two sessions.
+nowhere to live but a tool call inside a Claude session.
 
-**Three reasons it is a window and not a third entry in `MODE_COLOURS`,** and the third is the one
-that would actually have bitten:
+**`HANGAR_MODE` there has to be blanked, not omitted.** Measured on tmux 3.7c by reading
+`printenv HANGAR_MODE` out of the pane: a window created with no `-e` answered with the session's
+value — the same inheritance that makes each Claude window pass `-e` individually, read the other
+way round. Omitting the flag would therefore put the mode's badge on a `claude -p` carrying none of
+its rules. So the window is created with `-e HANGAR_MODE=`, and an empty value reaches
+`statusline.sh`'s `${HANGAR_MODE:-}` exactly as an unset one does: the honest red `NO MODE`.
 
-- A mode is `--settings` + `--append-system-prompt-file` + `--mcp-config` + `-n` in that order,
-  with a test on the shim pinning the ordering. A shell has none of the three, so widening the type buys a
-  case with no meaning.
-- `MODE_COLOURS` is a hand-maintained duplicate of `statusline.sh`'s two triples under an explicit
-  "change one, change both" rule. A third triple there is one nothing renders and everybody has to
-  maintain.
-- **`HANGAR_MODE` there has to be blanked, not omitted.** Measured on tmux 3.7c by reading
-  `printenv HANGAR_MODE` out of the pane: a window created with no `-e` answered `ops`, the
-  session's value — the same inheritance that makes the mode windows pass `-e` individually, read
-  the other way round. Omitting the flag would therefore have put operator's badge on a shell
-  carrying none of operator's rules. So the window
-  is created with `-e HANGAR_MODE=`, and an empty value reaches `statusline.sh`'s
-  `${HANGAR_MODE:-}` exactly as an unset one does: the honest red `NO MODE`. A third entry in
-  `MODE_COLOURS` would have made that badge a confident lie instead.
+It is tagged `@hangar_shell` rather than by its name, because a name is something a developer can
+change from inside tmux without meaning anything by it; `down` reads the tags.
 
-It is tagged `@hangar_shell` rather than being folded into `@hangar_mode`, and that is a migration
-question rather than a taste one: renaming the existing tag would leave every window of a server
-that is already running untagged, and the next run would try `new-window -t` on an index tmux
-reports as occupied. A second tag beside the first needs no `kill-server`.
+**The attach is SKIPPED from inside the session, and skipping is not refusing.** The shell window
+has `bin` on its PATH — direnv put it there — so `hangar up` reaches this command from inside the
+session it would attach to, and that is the normal case rather than a mistake. Re-applying the bar
+and the keys works from there and is wanted. Only `attach` breaks — it unsets `TMUX` so tmux cannot
+see the nesting, and `-d` then detaches this terminal from inside its own pane. So one call is
+skipped and a `note` says why.
 
-**The attach is SKIPPED from inside the session, and skipping is not refusing.** That tab has
-`bin` on its PATH — direnv put it there — so `hangar up` reaches this command from inside the
-session it would attach to, and that is the normal case rather than a mistake. Everything up to
-`select-window` works from there and is wanted: an exited tab is recreated, a `--restart` lands,
-the bar is re-applied, and selecting a window moves the client that is already present, which IS
-"switch to that tab". Only `attach` breaks — it unsets `TMUX` so tmux cannot see the nesting, and
-`-d` then detaches this terminal from inside its own pane. So one call is skipped and a `note`
-says which tab was selected.
-
-**Do not turn that into a fourth refusal.** It would block `hangar up --restart dev` typed in the
-shell tab, which is where restarting a wedged developer tab is naturally typed, and would leave an
-exited tab unreachable without `C-b d` out to the outer terminal first. The escalation guard is
-elsewhere and is untouched by this: `$CLAUDECODE` is independent of `$TMUX` and still fires for a
-Bash tool call from either mode tab, so the `$TMUX` branch only ever admits a human at a shell
-prompt, where there is nothing to escalate.
+**Do not turn that into a refusal.** `$CLAUDECODE` is independent of `$TMUX` and still fires for a
+Bash tool call from a Claude window, so the `$TMUX` branch only ever admits a human at a shell
+prompt, where there is nothing to guard.
 
 ## The header, and the width budget that shapes it
 
 tmux reserves `status-left-length` and `status-right-length` first and gives the window list
-whatever remains. So `status-left` is empty with a length of 0: the whole width goes to the tabs,
-which is where the text saying what each session is FOR lives. Only the CURRENT tab carries that
-text, on a block of its mode's hue; the others show their bare names, and the shell tab never
-carries any. Measured on tmux 3.7c by reading `#{E:status-format[0]}` back off a live server and
-counting the window list alone — the truncation markers are not part of it, the separators
-between entries are:
-
-    operator current    ` ops · run the fleet  dev  shell `     35 columns
-    developer current   ` ops  dev · change the CLI  shell `    36 columns
-    shell current       ` ops  dev  shell `                     19 columns
-
-against `columns - 3` given to the list, so the worst case fits exactly at a 39-column terminal.
+whatever remains. So `status-left` is empty with a length of 0: the whole width goes to the tabs.
 `status` is `on` and not `2`, which is what keeps it one line — tmux truncates a status line
 rather than wrapping it, so "never two lines" is a property of that one setting.
 
-**Measure it, do not compute it.** The separator tmux puts between entries is easy to leave out of
-a hand count and is a column per gap, which is the whole of the difference between the arithmetic
-and the figures above.
+**The current tab wears the mode's hue only when it is a Claude window**, from ONE global
+`window-status-current-format` that branches on `@hangar_mode`, rather than a format per window —
+so a window `C-b C` opens needs only its tag. No comma may sit inside either arm of the `#{?…}`,
+which splits on them, so each style attribute is a `#[…]` of its own. The hue is baked into the
+format rather than read from a user option inside the `#[…]` style spec: a format with the value
+already in it is what `clone-terminal.sh` does and is known to work.
 
-The hue is baked into each window's own `window-status-current-format` rather than read from a
-user option inside the `#[…]` style spec: a per-window format with the value already in it is what
-`clone-terminal.sh` does and is known to work. The purpose text stays a user option
-(`@hangar_purpose`), which expands inside a format perfectly well.
+`MODE_COLOUR` in `src/palette.ts` is the hue — amber `#b35400` — with ink from the same `inkFor` the
+clone hues use: white, at Lc 79. **It is a hand-maintained duplicate of `statusline.sh`'s own
+triple**, named here rather than left to be discovered. That file cannot source it: it is one of
+the hand-maintained mode files, derived from nothing under `app/src/**`, deliberately, because it
+must render a badge when everything else is broken. Change one, change both.
 
-`MODE_COLOURS` in `src/palette.ts` holds the two hues — ops `#1f6feb`, dev `#b35400` — with ink
-from the same `inkFor` the clone hues use: white on both, at Lc 77 and Lc 79. **They are a
-hand-maintained duplicate of `statusline.sh`'s own two triples**, named here rather than left to
-be discovered. That file cannot source them: it is one of the hand-maintained mode files, derived
-from nothing under `app/src/**`, deliberately, because it must render a badge when everything else
-is broken. Change one, change both.
+## The guard, and only half of it is a permission list
 
-## Two guards on the escalation, and only one is a permission list
+**`$CLAUDECODE` is tested in both places, and no editable file can turn either off.** `hangar up`
+refuses; the shim hands the real binary over untouched, so a `claude` started from inside a
+session gets no mode at all — a session cannot start another session under rules of its choosing.
+That variable is set in every tool subprocess — measured alongside `CLAUDE_CODE_ENTRYPOINT` and
+`CLAUDE_CODE_SESSION_ID`, and unlike `$CLAUDE_PROJECT_DIR`, which is injected per hook. There is no
+legitimate call of `up` from inside a session anyway: attaching a tmux client needs a terminal.
 
-Two routes would hand an operator session developer mode's rules — writes to `app/**` included:
-`hangar up --restart dev`, and `cd app && claude -p '…'` now that a bare `claude` there IS
-developer mode. The pre-existing `Bash(hangar dev)` denial matches neither.
-
-- **`ops.settings.json` denies `Bash(hangar up)` and `Bash(hangar up:*)`** — a rule matches the
-  start of a command string, so every name a command answers to needs its own pair, and
-  `test/mcp-tools.test.ts` holds them to the file. The MCP tool surface simply has no `up` in it —
-  an absence rather than a rule, because a tool that does not exist cannot be reached by one. It
-  would also be a tool that could never work: the `$CLAUDECODE` refusal below fires on every tool
-  call there will ever be.
-- **`$CLAUDECODE` is tested in both places, and no editable file can turn either off.** `hangar
-  up` refuses; the shim hands the real binary over untouched, so a `claude` started from inside a
-  session gets no mode at all. That variable is set in every tool subprocess — measured alongside
-  `CLAUDE_CODE_ENTRYPOINT` and `CLAUDE_CODE_SESSION_ID`, and unlike `$CLAUDE_PROJECT_DIR`, which is
-  injected per hook. There is no legitimate call of `up` from inside a session anyway: attaching a
-  tmux client needs a terminal.
+The MCP tool surface simply has no `up` or `down` in it — an absence rather than a rule, because a
+tool that does not exist cannot be reached by one. It would also be a tool that could never work:
+the `$CLAUDECODE` refusal fires on every tool call there will ever be. `test/mcp-tools.test.ts`
+holds that both are in `NOT_EXPOSED` and that `hangar.settings.json` allows neither.
 
 The shim's guard is not a fence around the real binary — a session can still run
-`claude --settings …/dev.settings.json` by hand, as it always could. It closes the route that a
-directory-picked mode OPENED, which is the one a reasonable command would take by accident.
+`claude --settings …` by hand, as it always could. It closes the route a directory-picked mode
+OPENED, which is the one a reasonable command would take by accident.
 
-A third refusal is about intent rather than privilege: `hangar up` stops when the working
+A second refusal is about intent rather than privilege: `hangar up` stops when the working
 directory is inside a clone, because `hangar` itself is on a clone's PATH by design. A dry run
-runs ahead of all three, because it creates nothing and attaches nothing, so none of them has
-anything to protect.
+runs ahead of both, because it creates nothing and attaches nothing, so neither has anything to
+protect.
 
-**There is deliberately no fourth**, and the shell tab is where somebody will be tempted to add
+**There is deliberately no third**, and the shell window is where somebody will be tempted to add
 one — see the section on it. Being inside this hangar's own tmux is not a privilege question:
 `$CLAUDECODE` catches the case that is, whether or not `$TMUX` is set.
 
-## `hangar down`, and why the root server goes last
+## `hangar down`, and why the hangar server goes last
 
-`down` takes the hangar down: every clone exactly as `close --all` closes it, then the root
-socket's `kill-server`. It is deliberately not symmetric with `up`, which opens no clone — which
-clones to open is a decision per clone that `open` already makes, while "take it down" has no such
-decision in it. `--keep-clones` is the root window alone.
+`down` takes the hangar session down: the socket's `kill-server`, every Claude window and the shell
+together, typed inside that session or in any other terminal. **The clones stay up unless `-k`
+(`--kill-clones`) is given**: the hangar session is a window onto the fleet, not the fleet, and
+ending it says nothing about the clones' work.
 
-- **The clone half IS `close`**: `planCloses` / `executeCloses` in `close.ts`, split out of
-  `closeClones` so the dev servers are stopped before their pane goes, the editor windows close,
-  and the `plans collect` / `tmp merge` a killed session's `SessionEnd` hook never runs still
-  happens. A second opinion about any of that here would drift from the first.
+- **With `-k`, the clone half IS `close`**: `planCloses` / `executeCloses` in `close.ts`, split out
+  of `closeClones` so the dev servers are stopped before their pane goes, the editor windows close,
+  and the `tmp merge` a killed session's `SessionEnd` hook never runs still happens. A second
+  opinion about any of that here would drift from the first.
 - **One confirmation for everything.** `close --all` asks on its own; two questions for one
   decision would let a decline on the second leave half a hangar. So every plan is made and
-  printed first, one `confirm` covers the clones' warnings and every live mode tab with its
+  printed first, one `confirm` covers the clones' warnings and every live Claude window with its
   uptime, and the clones then execute with no further question.
-- **The root server is killed LAST**, because the shell tab — where this is naturally typed — is a
-  window on it, and `kill-server` ends the process running the command. `kill-server` rather than
-  `kill-session` because the socket holds that one session and nothing else, so the two are the
-  same act. The root sessions need no plans collect: the root settings write into the archive.
-- **Two refusals.** `$CLAUDECODE`, as for `up`, and the same deny pair in `ops.settings.json` —
-  a session ending every session, its own included, is not a tool call. And a terminal inside a
-  CLONE's tmux session: the clone pass would kill it before the root window was reached, which is
-  `close`'s own refuse-from-inside with nothing after it to finish. A dry run runs ahead of both.
+- **The hangar server is killed LAST**, because the shell window — where this is naturally typed —
+  is a window on it, and `kill-server` ends the process running the command. `kill-server` rather
+  than `kill-session` because the socket holds that one session and nothing else, so the two are
+  the same act.
+- **Two refusals.** `$CLAUDECODE`, as for `up` — a session ending every session, its own included,
+  is not a tool call. And, with `-k` only, a terminal inside a CLONE's tmux session: the clone pass
+  would kill it before the hangar session was reached. Without `-k` that clone is not touched, so
+  there is nothing to refuse. A dry run runs ahead of both.
 
 The terminal `up` was typed in survives: its tmux client exits with the server and drops back to
 the shell it was started from. The clone tabs `open` created are iTerm2 tabs whose COMMAND is the
@@ -325,28 +316,26 @@ rather than measured, so check it before promising it.
 
 ## The tool server, and the one thing a Bash rule cannot say
 
-`hangar mcp` serves one MCP tool per command over stdio, and both modes get it. It exists for a
+`hangar mcp` serves one MCP tool per command over stdio, and the mode gets it. It exists for a
 single reason, which this file had already written down as unsolved:
 
 > `hangar doctor` and `hangar doctor --fix` differ by one flag, so there is no way to pre-approve
 > one without the other.
 
-That is why the `allow` list below contains only commands whose prefix cannot widen into something
-that acts, and why operator mode asks about many things it could safely be given. **MCP
-permission rules have no argument matching at all** — Claude Code skips any `mcp__` rule that
-contains parentheses, silently, when the settings file loads — so the granularity is exactly the
-tool name. Two names, two rules, nothing to widen.
+**MCP permission rules have no argument matching at all** — Claude Code skips any `mcp__` rule
+that contains parentheses, silently, when the settings file loads — so the granularity is exactly
+the tool name. Two names, two rules, nothing to widen.
 
 **Nearly every command is a tool, and the exceptions are `NOT_EXPOSED` in `src/mcp/tools.ts`.**
-`up` and `down` could only ever fail, for the `$CLAUDECODE` reason above, and are the commands
-that must not be reachable. `exec` is never exposed and never run by an agent at all. `mcp` is the
-server itself. `dev golden` writes a partial capture that would read as
-the gate without being it, and aimed at `dev/golden/gated` would half-overwrite the baseline.
-`jira hook` reads its payload from stdin. Everything else is exposed, `setup` included — see the
-section on why the mode settings stay tracked for the gap that closes. The only flag no tool
-offers is `--quiet`, which exists for the `SessionEnd` hooks and the bar's own detached spawn.
-A `.hideHelp()` option is dropped by the same rule that keeps it out of `--help`, unless an
-exposure names it in `shows` — `add-clone --remote` is the only one that does.
+`up` and `down` could only ever fail, for the `$CLAUDECODE` reason above. `exec` is never exposed
+and never run by an agent at all. `mcp` is the server itself. `dev golden` writes a partial capture
+that would read as the gate without being it, and aimed at `dev/golden/gated` would half-overwrite
+the baseline. `jira hook` reads its payload from stdin. The `key` actions are the far end of tmux
+keys. `plans collect` is a hidden no-op, kept only so a clone's retired `SessionEnd` hook exits
+cleanly. Everything else is exposed, `setup` included. The only flag no tool offers is `--quiet`,
+which exists for the `SessionEnd` hooks and the bar's own detached spawn. A `.hideHelp()` option is
+dropped by the same rule that keeps it out of `--help`, unless an exposure names it in `shows` —
+`add-clone --remote` is the only one that does.
 
 **So a dry run is a separate TOOL, not a parameter.** `sync_preview` fixes `--dry-run` and removes
 it from its own schema; `sync` hides it. A `dry-run` boolean would have put both under one rule,
@@ -376,10 +365,9 @@ minute is theatre, and what it writes the next redraw would rewrite anyway. That
 branch's stored PR target in the clone's own git config, which is hangar's own key and moves only
 to what the forge already says.
 
-Measured, not assumed, with `--settings` and `--mcp-config` both loaded and a `-p` session:
-`mcp__hangar__doctor` ran with no prompt and `permission_denials` empty;
-`mcp__hangar__ide_emacs_sync` came back denied and named in `permission_denials`. That is the
-separation, working.
+Measured, not assumed, with `--settings` and `--mcp-config` both loaded and a `-p` session: a
+report tool ran with no prompt and `permission_denials` empty, and an acting tool in `ask` came
+back denied and named in `permission_denials`. That is the separation, working.
 
 ### Three reasons a tool call is a subprocess
 
@@ -416,68 +404,54 @@ The two directions fail differently, so they are held differently.
 
 **A tool with no permission rule is not a tool that fails safe.** Sessions here start in `auto`,
 where an MCP tool matching no rule is decided by a classifier rather than by the user — so a
-mutating tool added to `app/src/mcp/tools.ts` and forgotten in `ops.settings.json` simply runs.
+mutating tool added to `app/src/mcp/tools.ts` and forgotten in `hangar.settings.json` simply runs.
 `test/mcp-tools.test.ts` asserts every exposure appears in exactly one of the three lists and that
 a reporting one is in `allow`. **An acting exposure sits in `ask` unless it says
 `preapproved: true`**, which moves it to `allow`; the test expects exactly that, so the field and
-the settings file change in one edit. `open` and `checkout_default` are the two that carry it.
+the settings file change in one edit. It reads the tracked `hangar.settings.json` by a path
+relative to itself, which is portable because that file is byte-identical on every machine — the
+same property that made `hangar-statusline` a PATH name.
 
-**`dev.settings.json` enumerates none of them, and that is the deliberate asymmetry rather than the
-same omission.** The enumeration is a boundary, and developer mode has none to hold — it may already
-write `app/**`, run `hangar dev` and open either tab. Giving it a rule per tool would be a second
-list to keep in step for no guarantee, and the test would then be pinning a file whose whole content
-is "yes" repeated. Operator mode is the one with something to lose. It reads the tracked
-`ops.settings.json` by a path relative to itself, which is portable because that file is
-byte-identical on every machine — the same property that made `hangar-statusline` a PATH name.
+**What stays in `ask` is what ends a live session, deletes, reinstalls, rewrites the hangar's own
+setup or reaches the forge**: `close`, `reload`, `remove_clone`, `install`, `servers_kill`,
+`setup`, `push`, `pr_create`, `pr_update` and `pr_rebranch`. Every other acting tool is
+`preapproved: true` by the user's choice — the rest is reversible, and a prompt on it is noise.
+The Bash spellings of the same risky commands carry `ask` pairs too (`close`, `reload`, `install`,
+`remove-clone`, `servers kill`, `setup`, `pr rebranch`); `push`, `pr create` and `pr update` are
+refused through Bash by the guard below instead.
 
 **A command with no tool is merely missing**, and is visible the moment somebody looks for it. So
 that direction is a line on stderr when the server starts, listing what `unexposedCommands` found.
-It is deliberately not a refusal: the omission would be made in the developer tab and the outage
-would land in the operator one, next door.
+It is deliberately not a refusal: refusing to serve would take every hangar session's whole tool
+surface away over one omission.
 
 `cli.ts` cannot be imported to check either from a test, because its last statement is
 `program.parseAsync()`. The registry is handed IN instead, from the one place that already has it,
 which is also how every tool schema is generated — descriptions, arguments and `.choices()` read
 off the commander entry rather than written a second time.
 
-### `allow` is in `ask` for a reason `install` is not
+### What `allow` and `skills_sync` bless when they run unasked
 
-Both run code, so the pair of rows looks like a copy. It is not. **`install` runs the commands
-`repo.install[]` DECLARES** — a fixed list in a config file, reviewable before anything spawns,
-which is the whole point of `install_preview`. **`allow` approves whatever is in an `.envrc` right
-now**, and `.envrc` is tracked: a clone session can author the file its own developer's next `cd`
-will execute, and `hangar allow --all` would bless that across the fleet.
+Both are `preapproved: true`, and both are worth knowing about before moving one back to `ask`:
 
-The answer is the `ask` entry rather than an exclusion from the table. An exclusion is what `exec`
-gets, and the reason there is generality — a snippet can spell every other denied command — which
-does not apply here: the schema is a clone name and two flags, and the thing being approved is a
-file a human can read. What a rule cannot do is constrain the file's CONTENT, so the rule buys a
-human at the moment of approval and nothing more. That is the right amount, and it is written down
-because the row beside `install`'s would otherwise read as having been copied.
-
-### `skills_sync` is in `ask` because it is the only tool that leaves the hangar
-
-Every other acting tool writes inside this hangar or inside one of its clones, so its blast radius
-is bounded by the fleet. `skills sync` writes `~/.claude/skills/<name>`, which is machine-global: a
-personal skill shadows a same-named project skill ENTIRELY and silently, in every repo on the
-machine, so what it changes is which instructions every future session anywhere follows.
-
-**It cannot be namespaced, and that is why the refusals matter more than the rule.** Everything
-else a hangar puts under `~/.claude` carries the hangar id in its filename precisely so a second
-hangar cannot clobber it; a skill cannot, because the directory name is what makes it shadow at
-all. So `sync` reads an existing link's TARGET and refuses when it belongs to another hangar, and
-`--adopt` replaces a real directory only when the content already matches byte for byte — the
-failure mode is a refusal, never a discarded edit. The `ask` entry buys the same thing `allow`'s
-does, a human at the moment of approval, and as there it is the refusals rather than the rule that
-bound what can actually go wrong.
+- **`allow` approves whatever is in an `.envrc` right now**, and `.envrc` is tracked: a clone
+  session can author the file its own developer's next `cd` will execute, and `hangar allow --all`
+  would bless that across the fleet. `install`, which asks, runs only the commands
+  `repo.install[]` DECLARES — a fixed list in a config file. What a rule cannot do is constrain
+  the `.envrc`'s CONTENT, so an `ask` rule would buy a human at the moment of approval and nothing
+  more.
+- **`skills_sync` is the only tool that leaves the hangar.** It writes `~/.claude/skills/<name>`,
+  which is machine-global: a personal skill shadows a same-named project skill ENTIRELY and
+  silently, in every repo on the machine. It cannot be namespaced, because the directory name is
+  what makes it shadow at all, so `sync` reads an existing link's TARGET and refuses when it
+  belongs to another hangar, and `--adopt` replaces a real directory only when the content already
+  matches byte for byte. Those refusals, not a rule, bound what can actually go wrong.
 
 ### Why `--mcp-config` and not a `.mcp.json`
 
-Developer mode's working directory is `app/`, so a file at the hangar root may or may not be found
-by project-root discovery from there, and "may or may not" is not a footing for a tool surface.
-`--mcp-config` takes an absolute path built from `hangar.root`, which reaches both modes for the
-same reason `--settings` already does, and keeps the file out of a discovered path so it is loaded
-once by the sessions that ask for it.
+`--mcp-config` takes an absolute path built from `hangar.root`, which reaches the mode for the same
+reason `--settings` already does, and keeps the file out of a discovered path so it is loaded once
+by the sessions that ask for it.
 
 **Verified to be honoured and not merely to parse** — this file records two flags that were only
 ever proven to parse, and the lesson was taken: a `-p` session launched with both `--settings` and
@@ -489,20 +463,18 @@ nobody asked for, and the kind that is noticed weeks later.
 
 ### What it does not buy
 
-**The Bash path stays open**, by decision. Every rule operator mode had still stands, so
-`hangar doctor --fix` typed at a shell prompt is still governed by the coarse
-`Bash(hangar doctor:*)` rule that cannot tell it from the report. The tools are a better default
-door, not a wall, and the prefix-widening problem is routed around rather than removed. Closing it
-(`deny: Bash(hangar:*)`) is available and is a separate decision, worth taking only once the tool
-surface has been used enough to know what it does not cover.
+**The Bash path stays open**, by decision. `hangar doctor --fix` typed at a shell prompt is
+governed only by whatever Bash rule matches its prefix, which cannot tell it from the report. The
+tools are a better default door, not a wall, and the prefix-widening problem is routed around
+rather than removed. Closing it (`deny: Bash(hangar:*)`) is available and is a separate decision.
 
-## Which mode you are in shows in the status line
+## Whether the mode is on shows in the status line
 
-`-n "hangar <mode>"` puts the mode in the prompt box, the terminal title and the `/resume` picker,
-and that is not enough: two hangar-root windows look identical, which is the same failure the
-clone colours exist to prevent, one directory up. So `.claude/modes/statusline.sh` paints a badge —
-blue `OPS`, amber `DEV`, red `NO MODE` — then the hangar and where in it the session stands
-(`dvb_gn`, `dvb_gn/app`), then the model.
+`-n hangar` puts the mode in the prompt box, the terminal title and the `/resume` picker, and that
+is not enough: a hangar-root window and a plain `claude` look identical, which is the same failure
+the clone colours exist to prevent, one directory up. So `.claude/modes/statusline.sh` paints a
+badge — amber `HANGAR`, or red `NO MODE` — then the hangar and where in it the session stands, then
+the model.
 
 **It reads the mode from three independent channels, and that is the design rather than
 belt-and-braces.** Three things about how `--settings` composes cannot be established from outside
@@ -514,22 +486,21 @@ file is what probing that class of question produced — all three are wired at 
 | Channel | Set by | Covers |
 | --- | --- | --- |
 | `$1` | the mode's own `statusLine` argv, via `--settings` | authoritative whenever it arrives |
-| `$HANGAR_MODE` | exported by the shim, and `new-window -e` per tab from `hangar up` | the argv-less entry in the root `.claude/settings.json` winning instead |
+| `$HANGAR_MODE` | exported by the shim, and `new-window -e` per Claude window | the argv-less entry in the root `.claude/settings.json` winning instead |
 | neither | — | a red `NO MODE` badge |
 
 Any one channel working shows the right badge; all three failing shows a **red warning rather than
 a confident wrong answer**. That makes the confirming observation a cheap one: a freshly launched
-`hangar up` window reading `OPS` validates the entire chain, whichever channel carried it.
+`hangar up` window reading `HANGAR` validates the entire chain, whichever channel carried it.
 
 Three implementation rules, each the opposite of the obvious version:
 
-- **`$HANGAR_MODE` is set by the shim and by `hangar up`'s tabs and nowhere else, and the shim
-  unsets it whenever it starts no mode.** Exported from `.envrc` or `.envrc.hangar` it would reach
-  every shell in the hangar, and a `claude` in no mode would then wear a badge whose rules it does
-  not have — at which point `NO MODE` stops meaning
-  anything. Per WINDOW rather than per session for a second measured reason: on tmux 3.7c a window
-  created without its own `-e` inherits the session's value, so the developer tab would badge
-  itself `OPS`.
+- **`$HANGAR_MODE` is set by the shim and by `hangar up`'s Claude windows and nowhere else, and the
+  shim unsets it whenever it starts no mode.** Exported from `.envrc` or `.envrc.hangar` it would
+  reach every shell in the hangar, and a `claude` in no mode would then wear a badge whose rules it
+  does not have — at which point `NO MODE` stops meaning anything. Per WINDOW rather than per
+  session for a second measured reason: on tmux 3.7c a window created without its own `-e` inherits
+  the session's value, so the shell window would badge a `claude -p` typed there `HANGAR`.
 - **The badge sets an explicit background** (`48;2;r;g;b`, white bold on top), never `\033[7m`.
   Reverse video inverts against each window's own theme, so the badge would come out a different
   colour per terminal — the exact ambiguity it is there to remove. The WORD survives a terminal
@@ -553,27 +524,29 @@ promises it never fails has to hold when something other than bash runs it**, an
 covers the direct-exec path — not `sh <path>`, which is how a command string can reach it.
 
 The `statusLine` command is never a relative path. The generated root `.claude/settings.json`
-names the script **absolutely**; the two tracked mode files name `hangar-statusline <mode>` on
-PATH, for the reason under "The one machine-specific line" below. A relative one could not work
-anyway: developer mode's working directory is `app/`, so the two modes would need different
-relative paths to one script.
+names the script **absolutely**; the tracked mode settings name `hangar-statusline hangar` on PATH,
+for the reason under "The one machine-specific line" below.
 
 **One case this gets wrong, bounded and written down rather than engineered around:** a nested
-interactive claude started from inside an ops session by the real binary's ABSOLUTE path skips the
-shim, inherits `HANGAR_MODE=ops` and badges itself `OPS` while carrying none of operator mode's
+interactive claude started from inside a mode session by the real binary's ABSOLUTE path skips the
+shim, inherits `HANGAR_MODE=hangar` and badges itself `HANGAR` while carrying none of the mode's
 rules. A bare `claude` is not that case — it goes through the shim, which unsets the variable.
 The CLI's own nested launches are unaffected — `resolve-conflicts.ts` is headless, and
 `teach-rg.ts` runs inside a clone, where the clone's own statusline applies.
 
+**A session started before the mode files changed shows `NO MODE`** — its `--settings` and
+`HANGAR_MODE` name a mode file that is gone — until it is restarted. That is the badge doing its
+job, not a fault.
+
 ## `hangar exec` is the one hard denial, and a permission rule could not deliver it
 
-Every other refusal in the two modes is a guardrail: Bash is open, so a deny on writing is not a
-deny on `sed -i`, and the rules say what a mode is FOR. `hangar exec` is the exception, and the
-reason is generality rather than blast radius. `remove-clone --delete` destroys more and
-is merely `ask` (its `--force` is offered by no tool, but stays reachable at a shell). What `exec` does that nothing else does is take an **arbitrary shell snippet**
-and run it in **every clone named, in one call** — so it is at once a spelling for every command
-denied elsewhere and a way into working trees other agents are live in, which is the one rule the
-fleet's own `CLAUDE.md` is built around.
+Every other refusal is a guardrail: Bash is open, so a rule says what the mode is FOR rather than
+what is reachable. `hangar exec` is the exception, and the reason is generality rather than blast
+radius. `remove-clone --delete` destroys more and is merely `ask` (its `--force` is offered by no
+tool, but stays reachable at a shell). What `exec` does that nothing else does is take an
+**arbitrary shell snippet** and run it in **every clone named, in one call** — so it is at once a
+spelling for every command refused elsewhere and a way into working trees other agents are live in,
+which is the one rule the fleet's own `CLAUDE.md` is built around.
 
 **A permission rule cannot hold that line, and this is the measured part.** `Bash(hangar exec:*)`
 matches the START of the command string. `cd /elsewhere && hangar exec --all -- …` does not match
@@ -583,8 +556,8 @@ matcher on `Bash` that parses the whole command line.
 
 Four things about that script are deliberate:
 
-- **It is not part of the CLI.** It runs before every Bash tool call in every clone and both
-  modes. `bin/hangar` costs ~0.25s to load (type stripping over the whole CLI); the guard is a few
+- **It is not part of the CLI.** It runs before every Bash tool call in every clone and in the
+  mode. `bin/hangar` costs ~0.25s to load (type stripping over the whole CLI); the guard is a few
   hundred bytes of plain JS and measures ~32ms. It is also why it imports nothing from `app/`: a
   guard that fails to load is a guard that is not guarding.
 - **It matches tokens, not substrings.** Both mistakes are real and one of them is fatal to the
@@ -596,8 +569,8 @@ Four things about that script are deliberate:
   contradiction: a payload it cannot parse means Claude Code changed shape, where blocking every
   Bash call in the fleet is far worse than the thing being guarded. A missing command inside a
   well-formed payload is the shape of somebody hiding something.
-- **The modes name it bare and the clones name it absolutely.** The mode settings are tracked and
-  may not carry one machine's home directory, and a session running in a mode is proof direnv
+- **The mode names it bare and the clones name it absolutely.** The mode settings are tracked and
+  may not carry one machine's home directory, and a session running in the mode is proof direnv
   loaded — the same argument `hangar-statusline` already rests on. A clone's `settings.local.json`
   is untracked and its session may have been started by something other than `hangar open`, so
   there its PATH proves nothing and the absolute path is the only reliable form.
@@ -611,146 +584,128 @@ Four things about that script are deliberate:
 
 **It also refuses `hangar push`, `pr create` and `pr update` through Bash, unless the invocation
 carries `-n`.** `push` is a branch push under hangar's name, and the two `pr` commands push before
-they write, so the three are one rule. They were the one publishing path left open once `git push` and `gh pr create` were
-covered: both default to the clone they run in, and `-y` skips their `/dev/tty` confirmation, so
-nothing stood between a clone agent and the forge. The `-n` test is per shell segment, or
-`… -y && ls -n` would borrow the flag, and it reads the segment with quoted spans blanked out, or
-`--title "fix -n flag"` would lend the real run a dry run it does not have. Only that leniency is
-quote-aware: finding the command stays the cruder whitespace split, which over-matches -- a
-quoted `grep` pattern naming a push is refused -- and that is the direction to err in. The `push`/`pr_create`/`pr_update` tools are unaffected — a
-tool call is not a Bash call — and stay behind their `ask` rules.
+they write, so the three are one rule. They were the one publishing path left open once `git push`
+and `gh pr create` were covered: both default to the clone they run in, and `-y` skips their
+`/dev/tty` confirmation, so nothing stood between a clone agent and the forge. The `-n` test is per
+shell segment, or `… -y && ls -n` would borrow the flag, and it reads the segment with quoted spans
+blanked out, or `--title "fix -n flag"` would lend the real run a dry run it does not have. Only
+that leniency is quote-aware: finding the command stays the cruder whitespace split, which
+over-matches -- a quoted `grep` pattern naming a push is refused -- and that is the direction to
+err in. The `push`/`pr_create`/`pr_update` tools are unaffected — a tool call is not a Bash call —
+and stay behind their `ask` rules.
 
-`doctor` carries a row for it, unconditionally — unlike the tracker hook, no config makes this
-one unwanted — and `--fix` writes it. **Developer mode is denied it too**, which is the one place
-this differs from every other asymmetry in the pair: dev mode may freely CHANGE `exec`, since it
-is code under `app/src/**`, and still may not run it. There is no way to test it from inside a
-mode, and that is correct rather than awkward — what the command does is reproduce the user's own
-interactive shell, which no agent session has.
+`doctor` carries a row for it in every clone, unconditionally — unlike the tracker hook, no config
+makes this one unwanted — and `--fix` writes it. **The mode is denied it too**, while it may freely
+CHANGE `exec`, since it is code under `app/src/**`. There is no way to test it from inside a
+session, and that is correct rather than awkward — what the command does is reproduce the user's
+own interactive shell, which no agent session has.
 
-## The boundary is a guardrail, not a sandbox — say so
+## The rules are a guardrail, not a sandbox — say so
 
-Operator mode denies `Edit`/`Write` under `app/**`, `.claude/skills/**` and `.claude/modes/**`.
-That last one is the load-bearing entry: **the session cannot rewrite the remit it was launched
-with.** Reads are deliberately left open, so "why does `sync` ask Bitbucket for the target branch?"
-is answered by reading `reference/sync.md` rather than by declining to look.
+**A path rule is spelled `Edit(...)`, and a `Write(...)` path rule is silently inert.** An early
+mode settings file paired every `Edit(./app/**)` deny with a `Write(./app/**)`, on the assumption
+that the two tools needed separate entries. Claude Code prints a warning at startup and ignores the
+Write rules: *"Write(./app/**) is not matched by file permission checks — only Edit(path) rules
+are. Use Edit(./app/**) instead (Edit rules cover all file-editing tools)."* One `Edit(path)`
+covers Write, Edit and every other file-editing tool. The warning only appears when a settings file
+is actually read, which is the cheapest confirmation available that a mode's rules loaded at all.
 
-**Deny paths are spelled `Edit(...)`, and a `Write(...)` path rule is silently inert.** The first
-version of `ops.settings.json` paired every `Edit(./app/**)` with a `Write(./app/**)`, on the
-assumption that the two tools needed separate entries. Claude Code prints a warning at startup and
-ignores the Write rules: *"Write(./app/**) is not matched by file permission checks — only
-Edit(path) rules are. Use Edit(./app/**) instead (Edit rules cover all file-editing tools)."* One
-`Edit(path)` covers Write, Edit and every other file-editing tool. The warning only appears when a
-settings file is actually read, which is the cheapest confirmation available that a mode's rules
-loaded at all.
+What the rules do **not** buy, and what must not be claimed for them:
 
-What that does **not** buy, and what must not be claimed for it:
-
-- `Bash` is available, so a deny on `Edit`/`Write` is not a deny on `sed -i`. The guarantee covers
-  what *loads* and what the permission layer *refuses to write*, not what is reachable.
+- `Bash` is available, so a rule on a `hangar` spelling is not a rule on what is reachable. The
+  guarantee covers what *loads* and what the permission layer *refuses*, not what a shell can do.
 - Instructions and permission **rules** are fixed at launch; the permission **mode** is not —
   Shift+Tab still cycles it, and `disableBypassPermissionsMode` binds only through managed
   settings, which this machine does not use.
 
-**`Bash(hangar doctor)` is deliberately absent from operator mode's `allow` list** and sits in
-`ask` instead, even though a bare `doctor` only reports. `doctor` and `doctor --fix` differ by one
-flag, and the `hangar-ops` skill's `reference/settings-layering.md` records the reason this hangar
-carries no permission allowlist at all: a Bash pattern that pre-approves the report may pre-approve
-the writer. Until that is actually verified (see below), the Bash `allow` list contains only
-commands whose prefix cannot widen into something that acts.
-
-**`mcp__hangar__doctor` IS in `allow`, and that is not a contradiction** — it is the whole point of
-the section above. A tool name has no arguments for a pattern to widen across, so the report and
-the writer are two names with two rules. The Bash entry stays exactly as it is, because the shell
-path stays open.
+**`mcp__hangar__doctor` is in `allow` and `doctor_fix` beside it** — the report and the writer are
+two names with two rules, which is the whole point of the tool server. The Bash `allow` list holds
+only reports whose prefix cannot widen into something that acts; `Bash(hangar doctor)` is not in
+it.
 
 ## The mode files are hand-maintained, not generated
 
 They sit beside `bin/hangar`, `.envrc.hangar` and the `.nvmrc` pair as hangar-root files this
 package owns by hand. So they add **no** row to `app/CLAUDE.md`'s derivation table and need no
 `--check` gate: nothing derives them from `app/src/**`, and the "compare generated content, never
-presence" rule in `reference/doctor.md` does not apply. A `doctor` row for them should check that
-the six files exist, that the three JSON files parse, and that `statusline.sh` is executable —
-presence and validity, never content — and that is the deliberate exception, stated out loud.
+presence" rule in `reference/doctor.md` does not apply.
 
 **`mcp.json` is hand-maintained for the same reason and one more of its own.** It carries no
 per-hangar value at all — `{"mcpServers":{"hangar":{"command":"hangar","args":["mcp"]}}}` is
-byte-identical everywhere — so there is nothing to generate. `ops.settings.json`'s tool rules ARE
+byte-identical everywhere — so there is nothing to generate. `hangar.settings.json`'s tool rules ARE
 derived from `app/src/mcp/tools.ts`, and they are held to it by `test/mcp-tools.test.ts` rather
-than by a writer, for exactly the escalation reason the next section gives: a command that
-regenerated that file would let operator mode rewrite its own permission list.
+than by a writer, for exactly the reason the next section gives: a command that regenerated that
+file would let a session rewrite its own permission list.
 
 ## Why the mode settings are the one generated-file candidate that stays tracked
 
 Publication forced the question for every tracked file naming one machine's home directory, and
-these two answered differently from the rest. `.claude/settings.json` became generated and
-gitignored; `.claude/modes/{ops,dev}.settings.json` did not.
+this one answered differently from the rest. `.claude/settings.json` became generated and
+gitignored; `.claude/modes/hangar.settings.json` did not.
 
-The reason is an escalation path, not tidiness. `ops.settings.json`'s `allow`/`ask`/`deny`
-entries **are** operator mode's boundary. Operator mode is denied `Edit(./.claude/modes/**)` —
-that denial is the whole reason the mode pair exists — and `Bash(hangar doctor:*)` is one `ask`
-away. So a `doctor --fix` that generated that file would let operator mode rewrite its own
-permission list through a command one approval runs, and the asymmetry this file spends its length
-justifying would be gone. `setup` was no better and is now named in both spellings —
-`Bash(hangar setup)`, `Bash(hangar setup:*)` and `mcp__hangar__setup` all `ask` — which is the
-reason `setup` is exposed as a tool at all rather than left out with `up` and `dev`: a command
-that reaches the config is better named than merely unlisted.
+The reason is the permission list, not tidiness. Its `allow`/`ask`/`deny` entries **are** what
+stands between the mode and the acts it must ask about, and `doctor_fix` runs unasked. So a
+`doctor --fix` that generated that file would let a session rewrite its own permission list
+through a tool it may run. `setup` is named in both spellings — `Bash(hangar setup)`,
+`Bash(hangar setup:*)` and `mcp__hangar__setup` all `ask` — which is the reason `setup` is exposed
+as a tool at all rather than left out: a command that reaches the config is better named than
+merely unlisted.
 
 So `doctor` **reports and offers no repair**, the same shape as the `settings targets` check for
 an unresolvable theme.
 
 ### The one machine-specific line, and how it stopped being one
 
-`statusLine.command` used to be an absolute path into this hangar, and a fresh clone of a published
-hangar carried the previous owner's home directory. Claude Code fails silently on it, exactly as it
-does on an unresolvable theme: the badge simply never appears, and a session with no badge is a
-session whose permission rules nobody can see at a glance. The fix was a hand edit — which then sat
-as a permanent modification in `git status` and conflicted on every pull, in the two files nobody
-should resolve a conflict in carelessly.
+An absolute `statusLine.command` path into this hangar would put the owner's home directory into
+a tracked file, and a fresh clone of a published hangar would carry it. Claude Code fails silently
+on it, exactly as it does on an unresolvable theme: the badge simply never appears, and a session
+with no badge is a session whose permission rules nobody can see at a glance. The fix would be a
+hand edit — a permanent modification in `git status` that conflicts on every pull, in the one file
+nobody should resolve a conflict in carelessly.
 
-It is now **`hangar-statusline <mode>`**, resolved on PATH, and both files are byte-identical on
-every machine. `bin/hangar-statusline` resolves the hangar root from its own location and execs
+It is **`hangar-statusline hangar`**, resolved on PATH, and the file is byte-identical on every
+machine. `bin/hangar-statusline` resolves the hangar root from its own location and execs
 `.claude/modes/statusline.sh` — the rule `bin/hangar` already follows.
 
 **Why a name on PATH is sound here and still refused for the clone hooks.** That was the third
 rejected alternative below, on the grounds that it depends on direnv having loaded. It does — but
 here that dependency is *entailed rather than assumed*: `bin/hangar-statusline` is on PATH for
-exactly the same reason `bin/hangar` is, namely direnv's `PATH_add bin`. A session running in a
-mode was started by a `hangar` found that way, so a mode existing at all is proof direnv loaded. A
-clone's `SessionStart` hook has no such guarantee — it runs with an unpredictable PATH — which is
-why `bin/hangar --hangar <root>` stays absolute there. The two cases only looked alike.
+exactly the same reason `bin/hangar` is, namely direnv's `PATH_add bin`. A session running in the
+mode was started by a `hangar` or a `claude` found that way, so the mode existing at all is proof
+direnv loaded. A clone's `SessionStart` hook has no such guarantee — it runs with an unpredictable
+PATH — which is why `bin/hangar --hangar <root>` stays absolute there. The two cases only looked
+alike.
 
-`doctor` now checks that the command is the expected string and that `bin/hangar-statusline` is
+`doctor` checks that the command is the expected string and that `bin/hangar-statusline` is
 present and executable in this hangar, which is what a partial checkout or a lost permission bit
-looks like. It still offers no `--fix`, for the escalation reason above.
+looks like. It still offers no `--fix`, for the reason above.
 
-**One probe that supports it, stopping short of proof.** A Bash tool subprocess of a session in
-the developer tab has `bin/` on its PATH — `command -v hangar-statusline` answers, the script
-runs, and the DEV badge renders — and it also carries `HANGAR_MODE=dev`, which only
-`hangar up` sets. So the launching shell's environment does reach children of the Claude Code
-process, which is the assumption the PATH lookup rests on. It reaches them through the tmux
-server, which inherits the environment of the shell that started it, so `PATH_add bin` is in
-force there for the same reason it is at the prompt. What it does not prove is that the
-STATUS LINE subprocess is spawned the same way; Claude Code could sanitise the environment for that
-one path specifically. Treat it as strong evidence, not a verification — the verification is
-launching a mode and looking at the badge.
+**One probe that supports it, stopping short of proof.** A Bash tool subprocess of a mode session
+under `hangar up` has `bin/` on its PATH — `command -v hangar-statusline` answers, the script runs,
+and the badge renders — and it also carries `HANGAR_MODE`, which only the shim and `hangar up` set.
+So the launching shell's environment does reach children of the Claude Code process, which is the
+assumption the PATH lookup rests on. It reaches them through the tmux server, which inherits the
+environment of the shell that started it, so `PATH_add bin` is in force there for the same reason
+it is at the prompt. What it does not prove is that the STATUS LINE subprocess is spawned the same
+way; Claude Code could sanitise the environment for that one path specifically. Treat it as strong
+evidence, not a verification — the verification is launching the mode and looking at the badge.
 
 **Two probes that could NOT settle it, recorded so nobody repeats them:**
 
 - **The status line does not run under `claude -p`.** A settings file whose `statusLine.command`
   wrote its argv and environment to a file produced nothing in print mode, so the whole question is
   unreachable from a script. Verify it the way a human can: run `claude` at the hangar root and
-  look at each tab.
+  look at the badge.
 - **`$CLAUDE_PROJECT_DIR` is not exported to tool subprocesses.** It is unset there while
   `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ID` and friends are all set — so it
   is injected per-hook, not a general environment variable, and was never a candidate for a
   settings file. This is a verified negative, unlike the four below.
 
 Three alternatives were weighed, and two of them still trade a security property or a certainty for
-one line saved. A generated statusline path breaks the asymmetry above. A relative command depends
-on which cwd Claude Code runs a status line in, and the two modes have different ones. **The third
-— the PATH-resolved `bin/hangar-statusline` — was rejected on reasoning that turned out to be
-wrong, and is now what ships**; the section above has why direnv is entailed here rather than
-assumed.
+one line saved. A generated statusline path breaks the rule above. A relative command depends on
+which cwd Claude Code runs a status line in. **The third — the PATH-resolved
+`bin/hangar-statusline` — was rejected on reasoning that turned out to be wrong, and is what
+ships**; the section above has why direnv is entailed here rather than assumed.
 
 ## Four probes that produced confident wrong answers — do not repeat them
 
@@ -761,8 +716,8 @@ would have done it.
 - **Asking a `-p` session to list its own skills is noise.** Two byte-identical invocations gave
   opposite answers — one reported `NONE`, one listed both hangar skills. So `skillOverrides`
   (`{"skillOverrides":{"<skill>":"on|name-only|user-invocable-only|off"}}`), which is the
-  documented per-skill gate and would be the mechanism if operator mode ever needs the internals
-  skill hidden, is **unverified**. Check it interactively with `/skills`, or not at all.
+  documented per-skill gate and would be the mechanism if a session ever needs a skill hidden, is
+  **unverified**. Check it interactively with `/skills`, or not at all.
 - **`--debug` does not name skills**, so it is not a substitute probe. Verified negative.
 - **`--setting-sources ''` and `--plugin-dir <dir>` were only ever proven to PARSE.** Both were
   tested with `--version`, which short-circuits before either takes effect. Neither is evidence
@@ -778,5 +733,5 @@ would have done it.
   under an empty allow list**, and must pick one Claude Code does not treat as safe.
 
 One consequence of that last item is a design fact rather than a probe failure: **sessions here
-start in `auto`, not manual.** A mode that wants the acting commands to stop and ask has to say so
-with `ask` rules, which is why operator mode carries one for every acting command and tool.
+start in `auto`, not manual.** A mode that wants an acting command to stop and ask has to say so
+with an `ask` rule, which is why the risky commands and tools carry one.

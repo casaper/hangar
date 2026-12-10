@@ -175,14 +175,13 @@ What to say correctly when you relay a report:
   only reports — and it is here because copying a config skips `setup` entirely. `lsof` is the one
   worth chasing: without it nothing can attribute a process to a clone, so `sync --all` stops
   skipping busy clones and every failure looks like "nothing is running".
-- **The two `.claude/modes/*.settings.json` rows are a one-time manual step, and they count.**
-  Those files are tracked and carry an absolute `statusLine.command`, so a fresh clone of a
-  published hangar has the previous owner's path and the mode badge silently never appears.
+- **The `.claude/modes/hangar.settings.json` row is a one-time manual step, and it counts.**
+  The file is tracked, so one with a stale `statusLine.command` silently shows no mode badge.
   `doctor` prints the value to set and the exact shell line that sets it — relay that line rather
-  than the prose. There is deliberately no `--fix`: operator mode may run `hangar doctor` and
-  those files hold its permission list, so a repair would let it rewrite its own boundary through
-  a command it is allowed to run. Warn the user that the edit stays modified in `git status` and
-  conflicts on a pull; that is the price of the boundary being structural rather than argued.
+  than the prose. There is deliberately no `--fix`: a hangar session may run `doctor_fix` unasked
+  and that file holds its permission list, so a repair would let it rewrite its own permissions
+  through a tool it is allowed to run. Warn the user that the edit stays modified in `git status`
+  and conflicts on a pull.
 - **`<file> is in no clone, so <editor>'s N per-clone path setting(s) are inert`** means the
   config declares `editor.rootPathKeys` — settings that hold an absolute path into the checkout
   and so must differ per clone — while no clone has the file those keys live in. Nothing is

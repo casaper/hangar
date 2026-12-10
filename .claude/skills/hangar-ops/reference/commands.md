@@ -7,8 +7,9 @@ for the user at the hangar root — preview them and report before the real one 
 **Every command below is also an MCP tool**, and the next section is the map between the two. The
 tool spawns `bin/hangar` with exactly this argv, so the tables here are the truth for both; what
 differs is only the spelling. **[user]** is unchanged by any of it — that is governance, and an
-`ask` rule does not encode "preview and report before you call this". It is a stronger mark than
-`ask`: every **[user]** command's tool asks, but so do plenty that carry no mark.
+`ask` rule does not encode "preview and report before you call this". In the hangar mode most
+**[user]** tools run unasked, by the user's choice, so the mark is the only thing that says to
+preview first.
 
 Global: `--hangar <path>` (the hangar root to operate on; every command honours it, ahead of the
 upward walk from the cwd and then `HANGAR_ROOT` — `setup` reads it as the directory to set up).
@@ -24,9 +25,12 @@ their `--`, plus its positional arguments by name — never a short flag, which 
 **A dry run is a separate tool rather than a parameter, and that is the whole design.** An MCP
 permission rule cannot match on arguments — Claude Code skips any `mcp__` rule with parentheses in
 it — so a `dry-run` parameter would put the preview and the real run under one rule and
-pre-approving the safe one would pre-approve the other. Split in two, the preview is in operator
-mode's `allow` list and the act is in `ask`. `doctor` and `doctor_fix` are the same split by
-another name.
+pre-approving the safe one would pre-approve the other. Split in two, the preview and the act
+each have a rule of their own: every preview is allowed, and an act is in `ask` when it ends a live
+session, deletes, reinstalls, rewrites the hangar's setup or reaches the forge — `close`, `reload`,
+`remove_clone`, `install`, `servers_kill`, `setup`, `push`, `pr_create`, `pr_update`,
+`pr_rebranch` — and allowed otherwise. `doctor` and `doctor_fix` are the same split by another
+name.
 
 | Command | preview / report tool | acting tool |
 | --- | --- | --- |
@@ -72,8 +76,6 @@ another name.
 | `colours sync` | `colours_check` **and** `colours_sync_preview` | `colours_sync` |
 | `colours change` | — | `colours_change` |
 | `tmp merge` | `tmp_merge_preview` | `tmp_merge` |
-| `plans collect` | `plans_collect_preview` | `plans_collect` |
-| `plans stamp` | `plans_stamp_preview` | `plans_stamp` |
 | `skills list` | `skills_list` | — |
 | `skills sync` | `skills_sync_preview` | `skills_sync` |
 | `bookmarks sync` | `bookmarks_sync_preview` | `bookmarks_sync` |
@@ -83,17 +85,15 @@ another name.
 different questions: `colours_check` exits non-zero when an artifact is stale, and
 `colours_sync_preview` says which one and what would change in it.
 
-**`pr_refresh` is pre-approved even though the table below calls it an act.** Both are right. It
-writes a cache file, so it acts; but the clone bar spawns exactly this, detached, every time a
-record passes `forge.prCacheTtlSeconds`, and asking you to approve what happens unattended twenty
-times a minute would be theatre. The next redraw would rewrite what it wrote.
+**`pr_refresh` is a report as a tool even though the table below calls it an act.** Both are
+right. It writes a cache file, so it acts; but the clone bar spawns exactly this, detached, every
+time a record passes `forge.prCacheTtlSeconds`. The next redraw would rewrite what it wrote.
 
 **Besides `exec` (above) and `mcp` itself, six commands have no tool, and none of them is an
 oversight.** `catch-up` rebases the clone its CALLER is in and hands the conflicts back to that
-session, so from operator mode, which is in no clone, it could only refuse — and the Bash form is
-denied to you. `up` refuses whenever
-`$CLAUDECODE` is set, so the tool could only ever fail — and it is the escalation boundary.
-`down` refuses there too, and would end your own session with every other one.
+session, so from the hangar root, which is in no clone, it could only refuse. `up` refuses
+whenever `$CLAUDECODE` is set, so the tool could only ever fail. `down` refuses there too, and
+would end your own session.
 `dev golden` writes a partial capture that would
 read as the gate without being it. `jira hook` reads a `PreToolUse` payload from stdin and has
 nothing to do without one. For those, the shell is the only path and its own rules apply.
@@ -101,7 +101,7 @@ nothing to do without one. For those, the shell is the only path and its own rul
 **No tool offers `--quiet`.** It exists so a `SessionEnd` hook and the status bar's own spawn can
 say nothing unless something needs a human; you have the opposite need.
 
-**The shell is not closed.** Every Bash rule in `ops.settings.json` stands beside the tools, so
+**The shell is not closed.** Every Bash rule in `hangar.settings.json` stands beside the tools, so
 anything the tools do not cover is still reachable by typing it. The tools are the better default door, not a wall —
 `hangar doctor --fix` at a shell prompt is still governed by the coarse `Bash(hangar doctor:*)`
 rule that cannot tell it from the report.
@@ -139,31 +139,25 @@ rule that cannot tell it from the report.
 | `doctor` | `[clone]` (defaults to every clone) | `-a, --all` · `--fix` | report bare; **act [user]** with `--fix` |
 | `setup` | — | `-y, --yes` · `--origin <url>` · `--id <name>` · `--preset <name>` · `--force` · `-n, --dry-run` | act |
 | `teach-rg` | `<clone>` | `-n, --dry-run` · `-y, --yes` | act |
-| `up` | — | `-s, --select <ops\|dev\|shell>` (default `shell`) · `-r, --resume-last` · `--restart <ops\|dev\|all>` · `-y, --yes` · `-n, --dry-run` | **DENIED to you** — see below |
-| `down` | — | `--keep-clones` · `--no-editor` · `-y, --yes` · `-n, --dry-run` | **DENIED to you** — ends every clone, then this window |
+| `up` | — | `-r, --resume-last` · `-n, --dry-run` | **refuses inside a Claude Code session** — see below |
+| `down` | — | `-k, --kill-clones` · `--no-editor` (with `-k`) · `-y, --yes` · `-n, --dry-run` | **refuses inside a Claude Code session** — ends the hangar session, this one included |
 | `mcp` | — | — | serves the tools; the server itself touches nothing, each call spawns `bin/hangar` |
 
-**`up` and `down` are the two commands in this table you cannot run**, and the denial is
-deliberate rather than an oversight in the permission list. It opens the two hangar-root sessions
-as tabs of one tmux window — plus a third tab that is only a shell, which it lands on — so
-`hangar up --restart dev` would start a session under developer mode's rules, with the writes to
-`app/**` that this mode is denied. `ops.settings.json` denies `Bash(hangar up)` and
-`Bash(hangar up:*)`, and the same pair for `down`; and each command refuses a second time on its
-own when `$CLAUDECODE` is set, so neither will run from here even if a settings file says
-otherwise. A bare `claude` is no way round it either: the shim that gives one a mode hands the
-real binary over untouched whenever `$CLAUDECODE` is set.
+**`up` and `down` are the two commands in this table you cannot run**: each refuses on its own
+when `$CLAUDECODE` is set, whatever a settings file says. `up` creates the hangar's one tmux
+session when there is none — Claude Code in the hangar mode in window 1, a shell at the root in
+window 2 — and otherwise only attaches to it; `C-b C` in that session opens another Claude window.
+A bare `claude` is no way round the refusal either: the shim hands the real binary over untouched
+whenever `$CLAUDECODE` is set.
 
-`down` is the other end: every clone closed exactly as `close --all` closes it, then this tmux
-server killed, operator, developer and shell tab together — LAST, because the shell tab is where it
-is typed. One confirmation names every live session and dev server. Asked to take the hangar down,
-name `hangar down` (or `hangar down -n` to see what it would do) and let the user run it.
-
-What that means in practice: when a task needs the CLI changed, **name the file and stop** — do
-not try to open the developer tab. It is already the next window of the session you are in, and
-`C-b n` is how the user reaches it.
+`down` is the other end: the hangar session's tmux server killed, every Claude window and the shell
+together — LAST, because the shell window is where it is typed. The clones keep running unless
+`-k` closes every one first, exactly as `close --all` does. One confirmation names every live
+session and dev server. Asked to take the hangar down, name `hangar down` (or `hangar down -n` to
+see what it would do) and let the user run it from the shell window.
 
 **`mcp` is where the tools in the mapping above come from, and you will not normally type it.**
-`hangar up` names `.claude/modes/mcp.json` as `--mcp-config`, so a mode session starts one of
+The shim names `.claude/modes/mcp.json` as `--mcp-config`, so a hangar-mode session starts one of
 these for itself and speaks the protocol to it on stdin and stdout. Run by hand it looks hung: with
 no client it waits, which is correct rather than a fault.
 
@@ -179,7 +173,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
 Two lines of valid JSON out and nothing on stderr means the server is fine and the problem is at
 Claude Code's end — reconnect it rather than reporting a broken CLI. Every tool named in the
 mapping table above should appear in the second line; one that does not, or a command named on
-stderr as having no tool at all, is the developer tab's to fix, not yours.
+stderr as having no tool at all, is a fix to `src/mcp/tools.ts`.
 
 ## Groups
 
@@ -193,8 +187,6 @@ stderr as having no tool at all, is the developer tab's to fix, not yours.
 | `config validate` | — | — | report (also compares `hangar.config.example.yaml` with the live file when both declare the same `id`) |
 | `config schema` | — | `--check` · `--out <path>` | act (writes `hangar.schema.json`; `--check` is the read-only form) |
 | `jira hook` | — | `--ttl <minutes>` (overrides `tracker.cache.ttlMinutes`, which is the default) · `-n, --dry-run` · `--explain` | act (a `PreToolUse` hook; you do not call this by hand) |
-| `plans collect` | — | `-n, --dry-run` · `-q, --quiet` · `--no-transcript-scan` · `--in-use-window <minutes>` | act (runs from each clone's `SessionEnd` hook) |
-| `plans stamp` | — | `-n, --dry-run` · `--no-transcript-scan` · `--in-use-window <minutes>` | act |
 | `tmp merge` | — | `-n, --dry-run` · `-q, --quiet` | act (runs from each clone's `SessionEnd` hook) |
 | `skills list` | — | — | report (each personal skill: whether it is linked, and whether the tracked original moved under it) |
 | `skills sync` | — | `-n, --dry-run` · `--adopt` | **act [user]** — writes OUTSIDE the hangar, into `~/.claude/skills` |

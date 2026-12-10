@@ -7,7 +7,7 @@
 - [x] [Remove the plan archive](#remove-the-plan-archive)
 - [x] [hangar up and hangar down](#hangar-up-and-hangar-down)
 - [x] [Hangar palette and VS Code picker](#hangar-palette-and-vs-code-picker)
-- [ ] [Docs sweep](#docs-sweep)
+- [x] [Docs sweep](#docs-sweep)
 - [ ] Finalise: `git rm .claude/plans/<this plan>`, alone in its own commit
 
 ## Context

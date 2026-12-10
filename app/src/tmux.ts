@@ -64,7 +64,7 @@ import { shellQuote } from './shell-quote.ts';
 export const tmuxSocketName = (hangarId: string): string => `hangar-${hangarId}`;
 
 /**
- * The socket the two hangar-ROOT sessions live on -- a second server, not a session on the one
+ * The socket the hangar session lives on -- a second server, not a session on the one
  * above, and `hangar up` is its only writer.
  *
  * The concrete reason it is separate: every session on the clone socket is expected to name a
@@ -235,9 +235,9 @@ export const attachCommand = (hangar: Hangar, clone: Clone): string =>
  * held every other clone.
  *
  * - **Inside a tmux**, this process's tty is a tmux pty that no emulator knows, so the answer is
- *   the CLIENT's tty, asked of whichever server `$TMUX` names -- the developer's own, Hangar's
- *   operator server, or a clone's -- with the environment left intact, never `tmuxArgv`'s socket.
- *   That also covers operator mode, whose tool calls run with no tty at all but inside a pane.
+ *   the CLIENT's tty, asked of whichever server `$TMUX` names -- the developer's own, the hangar
+ *   session's, or a clone's -- with the environment left intact, never `tmuxArgv`'s socket.
+ *   That also covers a hangar-mode tool call, which runs with no tty at all but inside a pane.
  *   This is not the "`$TMUX` is not a signal" rule in `terminal/index.ts`: that one is about
  *   WHICH emulator, this one about which tab of it.
  * - **Otherwise**, the controlling tty `ps` reports for this process, which is the shell's.
@@ -483,8 +483,8 @@ export const pathWithNode = (base: string | undefined, nodeBin: string): string 
  *
  * The first command to find the server absent STARTS it, and a tmux server's global environment
  * is the environment of whatever started it -- which every window created later inherits. When
- * that was `hangar open` run through an MCP tool, the server carried operator mode's `NO_COLOR=1`
- * (which `mcp/server.ts` sets so picocolors stays quiet), `CLAUDECODE=1` and `HANGAR_MODE=ops`,
+ * that was `hangar open` run through an MCP tool, the server carried the MCP server's `NO_COLOR=1`
+ * (which `mcp/server.ts` sets so picocolors stays quiet), `CLAUDECODE=1` and `HANGAR_MODE`,
  * and every Claude Code session in that clone then rendered with no colour at all and believed it
  * was nested. A `NO_COLOR` the developer exports from their own profile is not lost: the pane's
  * login shell sets it again.

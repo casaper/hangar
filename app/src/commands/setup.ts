@@ -654,11 +654,11 @@ export const setup = async (root: string, opts: SetupOptions): Promise<void> => 
   }
 
   /*
-   * The hangar root's own Claude Code settings: shared memory, the plan archive, the mode badge.
+   * The hangar root's own Claude Code settings: the plans directory and the mode badge.
    *
-   * Written here rather than shipped tracked, because two of its three values are absolute paths
-   * on THIS machine -- and Claude Code fails silently on all three, so a stranger cloning a
-   * tracked copy would get no shared memory, no archive and no badge, with nothing said.
+   * Written here rather than shipped tracked, because the badge's command is an absolute path on
+   * THIS machine -- and Claude Code fails silently on it, so a stranger cloning a tracked copy
+   * would get no badge, with nothing said.
    */
   writeFileSync(settingsFile, settingsBody);
   ok(`written  ${tildify(settingsFile)}`);

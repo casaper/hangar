@@ -43,12 +43,9 @@ either:
   pointed at a shared path.
 
 A parent session has its own transcript directory, so it sees no clone's history in `/resume`.
-Operator mode **does** see the shared memory — the generated `.claude/settings.json` points
-`autoMemoryDirectory` at the same per-hangar directory every clone uses, so a memory written there
-is immediately visible in every clone and vice versa; `MEMORY.md` is one shared index with no
-locking, so append a line to it, never rewrite it wholesale. Developer mode does not: its working
-directory is `app/`, which that settings file does not reach, so its CLI-maintainer memories stay
-out of every clone session.
+It does not see the clones' shared memory either: the generated root `.claude/settings.json` sets
+no `autoMemoryDirectory`, so a hangar-root session keeps the hangar repo's own memory, keyed to its
+git root, and the CLI maintainer's notes stay out of every clone session.
 
 ## How the root `CLAUDE.md` reaches the clone sessions
 

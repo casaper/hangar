@@ -18,9 +18,8 @@ import { isInside } from './user-paths.ts';
 /**
  * Moving per-clone state into one shared fleet directory.
  *
- * Both shared directories -- the plan archive and the shared `tmp/` -- are built by taking
- * three clones' copies of the same thing and merging them into one. The rules are the same in
- * both cases and are deliberately conservative: nothing is ever overwritten, byte-identical
+ * The shared `tmp/` is built by taking the clones' copies of the same thing and merging them into
+ * one. The rules are deliberately conservative: nothing is ever overwritten, byte-identical
  * copies collapse to one, and anything that differs is kept beside the winner under a name
  * that says where it came from. A merge that silently picked a winner would lose work in a way
  * nobody would notice until they needed the file.
