@@ -38,13 +38,12 @@ hangar.config.yaml
 # is the only form a negation can override -- see the one exception at the bottom of this file.
 /tmp/*
 
-# Developer mode's own plan directory, `app/.claude/plans/`, is TRACKED and deliberately not
-# listed here. Developer mode runs in `app/`, Claude Code reads project settings from the
-# session's own directory rather than walking up, and `plansDirectory` must resolve INSIDE that
-# project root -- so `app/.claude/settings.json` points the mode's plans there and nowhere else.
-# A plan in it is a live checklist committed alongside the work it describes, and the last
-# commit of that work `git rm`s it: a plan file in the tree always means unfinished work, and a
-# finished one lives on in history next to its implementation. `.claude/modes/dev.md` has the rule.
+# The hangar's own plans, `.claude/plans/`, are ignored and force-added one at a time. A plan is a
+# live checklist: `git add -f` puts it in the commit before any code, each commit of the work
+# carries it with its item ticked, and a last commit of its own `git rm`s it. So a plan file in
+# the tree always means unfinished work, and a finished one lives on in history next to its
+# implementation. Ignored so that a plan Claude Code writes is never committed by accident.
+/.claude/plans/
 
 # Generated per-machine state (corepack pnpm shims, Eclipse workspace data). Never committed.
 .hangar/
