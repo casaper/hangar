@@ -265,7 +265,7 @@ export type KeyPaletteOptions = {
 export const keyPalette = (hangar: Hangar, ref: string, opts: KeyPaletteOptions = {}): void => {
   const clone = requireClone(hangar, ref);
   const entries = hangar.config.keys.palette;
-  const rows = paletteRows(KEY_TABLE, PALETTE_ONLY, entries);
+  const rows = paletteRows(KEY_TABLE, PALETTE_ONLY, entries, hangar.config.keys.paletteOrder);
   if (opts.list === true) {
     console.log(
       JSON.stringify([...PALETTE_ONLY.map((c) => c.name), ...entries.map((e) => e.name)]),
@@ -862,7 +862,7 @@ export const keyEdit = (hangar: Hangar, ref: string, opts: { all?: boolean } = {
     changed.length > 0
       ? pick(changedRows(changed), {
           prompt: `${clone.name} changed > `,
-          header: 'Enter opens it in VS Code · Esc cancels · every file: palette, open-any-file',
+          header: 'Enter opens it in VS Code · Esc cancels · every file: palette, pick-any-file',
         })
       : pick(editRows(allFiles(clone)), {
           prompt: `${clone.name} > `,

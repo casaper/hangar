@@ -797,6 +797,12 @@ const paletteEntrySchema = z
 const keysSchema = z.strictObject({
   selectionCommand: z.string().includes('{ref}').optional(),
   palette: z.array(paletteEntrySchema).default([]),
+  /**
+   * The order of the palette's rows, by slug: the listed ones first, in this order, and every
+   * other row after them as it comes. A slug no row has is ignored, so a renamed row costs its
+   * place and nothing else.
+   */
+  paletteOrder: z.array(z.string().min(1)).default([]),
 });
 
 /**

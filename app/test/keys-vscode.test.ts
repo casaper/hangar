@@ -85,7 +85,7 @@ test('VS Code lists every palette command and entry under Hangar, and none of th
     const listed = ids.includes(paletteCommandId(command.name));
     assert.equal(listed, command.vscode !== 'none', command.name);
   }
-  assert.ok(!ids.includes(paletteCommandId('open-any-file')));
+  assert.ok(!ids.includes(paletteCommandId('pick-any-file')));
   for (const entry of ENTRIES) assert.ok(ids.includes(paletteCommandId(entry.name)));
   for (const c of manifest.contributes.commands) assert.equal(c.category, 'Hangar', c.command);
   // The title leads with the name, so `Hangar: ship` finds it.

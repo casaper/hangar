@@ -287,7 +287,7 @@ caveat:
   and the typed text goes back as `--typed`. `hangar-waypoint-show` and `-diff` are a QuickPick
   over `key waypoint <mode> --list`, then `--choose <n>`, which posts a `changes` request to the
   window's own mailbox; the watcher opens it with `vscode.changes` and `git:` URIs. Rows with a
-  tty-only picker (`open-any-file`) stay out. **Unverified in a live window**: the input box and
+  tty-only picker (`pick-any-file`) stay out. **Unverified in a live window**: the input box and
   the diff viewer; the rest is covered by `keys-vscode.test.ts`.
 - **`openFile` is optional, and only the VS Code family has it.** A picker that chose one file
   takes the first configured driver offering it; with none, the key says so rather than opening

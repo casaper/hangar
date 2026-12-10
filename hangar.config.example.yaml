@@ -755,6 +755,7 @@ keys:
       run: session
       prompt: Invoke the pr-description skill in a subagent.
     - name: pr-readiness
+      does: Invoke the pr-readiness skill in a subagent for readyness checks.
       run: session
       prompt: Invoke the pr-readiness skill in a subagent.
     - name: implement-pr
@@ -763,6 +764,49 @@ keys:
     - name: granular-commits
       run: session
       prompt: /granular-commits
+    - name: catch-up-default
+      run: session
+      prompt: /catch-up-default
+  # The order of the palette's rows, by slug: these first, in this order, then every other row as
+  # it comes. A slug no row has is ignored. Empty keeps the built-in order.
+  paletteOrder:
+    - file-pick
+    - open-plan
+    - implement-pr
+    - fetch
+    - pr-readiness
+    - pr-description
+    - commit-gate
+    - granular-commits
+    - update-pr
+    - sync-branch
+    - catch-up-default
+    - shorten-ide-selection
+    - shorten-ide-selection-high
+    - shorten-all-comments
+    - shorten-changed-comments
+    - ticket-dir-pick
+    - finder-ticket-dir
+    - web-ticket
+    - pr-web
+    - servers
+    - servers-all
+    - hangar-waypoint-save
+    - hangar-waypoint-list
+    - hangar-waypoint-suggest
+    - hangar-waypoint-show
+    - hangar-waypoint-diff
+    - push
+    - fetch-all
+    - tmp-merge
+    - hangar-reload
+    - pr-refresh
+    - doctor
+    - status
+    - ports
+    - pick-any-file
+    - run-script
+    - help-keys
 
 # --------------------------------------------------------------------------------------------
 # Commit gate -- which of the repo's skills turn it on

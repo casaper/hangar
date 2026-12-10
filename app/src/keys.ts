@@ -54,7 +54,7 @@ export type HangarKey = {
 export const KEY_TABLE: readonly HangarKey[] = [
   {
     key: 'C-e',
-    slug: 'edit-file',
+    slug: 'file-pick',
     does: 'pick a file to open in VS Code, a directory to show in its Explorer, or the clone',
     argv: ['key', 'edit'],
     run: 'popup',
@@ -71,7 +71,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-t',
-    slug: 'ticket-file-pick',
+    slug: 'ticket-dir-pick',
     does: "pick a file of the ticket's tmp/<KEY>/ to open in VS Code, or show the folder",
     argv: ['key', 'ticket'],
     run: 'popup',
@@ -124,7 +124,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
     argv: ['key', 'palette'],
     run: 'popup',
   },
-  { key: 'C-k', slug: 'keys-help', does: 'show this table', argv: ['key', 'help'], run: 'popup' },
+  { key: 'C-k', slug: 'help-keys', does: 'show this table', argv: ['key', 'help'], run: 'popup' },
 ];
 
 /**
@@ -243,16 +243,11 @@ const waypointDiff = (name: string, does: string, mode: 'show' | 'diff'): Palett
 export const PALETTE_ONLY: readonly PaletteCommand[] = [
   report('status', 'status of this clone', ['status'], true),
   report('ports', 'the port map of every clone', ['ports'], false),
-  report('servers', 'dev servers of every clone', ['servers', 'list'], false),
+  report('servers', 'dev servers of this clone', ['servers', 'list'], true),
+  report('servers-all', 'dev servers of every clone', ['servers', 'list', '--all'], false),
+  report('pr-web', "open the branch's pull request in the browser", ['browse', 'pr'], true, 'line'),
   report(
-    'browse-pr',
-    "open the branch's pull request in the browser",
-    ['browse', 'pr'],
-    true,
-    'line',
-  ),
-  report(
-    'browse-ticket',
+    'web-ticket',
     "open the branch's ticket in the browser",
     ['browse', 'ticket'],
     true,
@@ -262,7 +257,7 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
   report('tmp-merge', "merge the clones' shared tmp/ entries", ['tmp', 'merge'], false),
   report('doctor', 'check this clone, changing nothing', ['doctor'], true),
   {
-    name: 'open-any-file',
+    name: 'pick-any-file',
     does: 'pick any file of this clone to open in VS Code, even while it has changes',
     argv: ['key', 'edit', '--all'],
     clone: true,
@@ -403,7 +398,8 @@ export type PaletteRow =
  * The palette's rows: every key but the palette itself, every `PALETTE_ONLY` command, then the
  * config's entries. PURE.
  *
- * A searchable slug comes FIRST, padded to one width, so a narrow popup cuts the prose and never
+ * `order` is the hangar's `keys.paletteOrder`: slugs first, in that order, then the rest as they
+ * come. A searchable slug comes FIRST, padded to one width, so a narrow popup cuts the prose and never
  * the word a person types to find the row: `fetch`, `open-plan`, `status`, `push`. A key's chord
  * is the tail of its description, `(C-b C-g)`, where it still matches a search for it. The slug is
  * never the `hangar` line a row runs; a line worth showing goes at the end of the description,
@@ -413,6 +409,7 @@ export const paletteRows = (
   table: readonly HangarKey[],
   only: readonly PaletteCommand[],
   entries: readonly PaletteEntry[],
+  order: readonly string[],
 ): PaletteRow[] => {
   type Draft = { short: string; does: string; row: (label: string) => PaletteRow };
   const drafts: Draft[] = [
@@ -451,8 +448,17 @@ export const paletteRows = (
       row: (label: string): PaletteRow => ({ kind: 'entry', label, entry: e }),
     })),
   ];
+  // `keys.paletteOrder` first, in its own order; whatever it does not name keeps its natural place
+  // after them, so a row added later shows up at the end instead of vanishing.
+  const rank = (d: Draft): number => {
+    const at = order.indexOf(d.short);
+    return at === -1 ? order.length : at;
+  };
+  const ordered = drafts
+    .map((d, i) => ({ d, i }))
+    .sort((a, b) => rank(a.d) - rank(b.d) || a.i - b.i);
   const width = Math.max(...drafts.map((d) => d.short.length));
-  return drafts.map((d) => d.row(`${d.short.padEnd(width)}   ${d.does}`));
+  return ordered.map(({ d }) => d.row(`${d.short.padEnd(width)}   ${d.does}`));
 };
 
 // ---- the same keys in VS Code (macOS) -------------------------------------------------------

@@ -120,7 +120,7 @@ export const ROOT_PALETTE: readonly PaletteCommand[] = [
     asks: false,
   }),
   {
-    name: 'open-any-file',
+    name: 'pick-any-file',
     does: 'pick any file of the hangar repo to open in VS Code, even while it has changes',
     argv: ['key', 'root-edit', '--all'],
     clone: false,
@@ -132,7 +132,7 @@ export const ROOT_PALETTE: readonly PaletteCommand[] = [
 
 /** The palette's rows: no key table and no config entries, which are a clone's. PURE. */
 export const rootPaletteRows = (): ReturnType<typeof paletteRows> =>
-  paletteRows([], ROOT_PALETTE, []);
+  paletteRows([], ROOT_PALETTE, [], []);
 
 /** `C-b P` in the hangar session: one report, chosen from a list, run at the hangar root. */
 export const keyRootPalette = (hangar: Hangar): void => {
@@ -211,7 +211,7 @@ export const keyRootEdit = (hangar: Hangar, opts: { readonly all?: boolean } = {
     prompt: changed.length > 0 ? 'hangar changed > ' : 'hangar > ',
     header:
       changed.length > 0
-        ? 'Enter opens it in VS Code · Esc cancels · every file: C-b P, open-any-file'
+        ? 'Enter opens it in VS Code · Esc cancels · every file: C-b P, pick-any-file'
         : 'Enter opens it in VS Code · Esc cancels',
   });
   if (chosen === undefined) return;

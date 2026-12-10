@@ -1014,9 +1014,9 @@ closes without a message.
   are dropped, since neither opens. `changedFiles` reads git's output untrimmed, because the
   first entry's leading space is half its status: through the trimming `gitOut`, ` M app/x.ts`
   came back as `pp/x.ts`.
-- **With nothing changed, or from the palette's `open-any-file` (`key edit --all`), the rows
+- **With nothing changed, or from the palette's `pick-any-file` (`key edit --all`), the rows
   are git's**, `ls-files -co --exclude-standard`, plus each parent directory
-  once with a trailing `/` -- the slash is how a row says it is a directory. `open-any-file` is
+  once with a trailing `/` -- the slash is how a row says it is a directory. `pick-any-file` is
   `vscode: 'none'`, so VS Code never lists it: fzf needs the popup's tty, and VS Code has its own
   Cmd+P. A clone carries
   `node_modules` and a multi-GB `tmp/`; git's list leaves both out, and runs to some 17,000 rows
@@ -1141,7 +1141,12 @@ falling back to `tmp/` itself when the ticket has none yet -- the press asked fo
 every `keys.palette` entry from the config in one fzf list, a searchable SLUG first (`fetch`,
 `open-plan`, `status`, `push`) so a narrow popup cuts the prose and not the word a person types. A
 key's chord is the tail of its description, `(C-b C-g)`, and a row never leads with the `hangar`
-line it runs: a chord as the first column read as noise and matched nothing a person would type. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
+line it runs: a chord as the first column read as noise and matched nothing a person would type.
+**The order is the hangar's, `keys.paletteOrder`**: a list of slugs that come first, in that order,
+with every other row after them as it comes, so a row added later appears at the end and a slug no
+row has is ignored. It is config rather than code because the rows it interleaves include the
+hangar's own `keys.palette` entries, whose names are one repo's business. The slug of a key is
+`HangarKey.slug`, of a built-in command its `name`, of an entry its `name`. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
 
 - **Command never reaches a pty.** iTerm2, Terminal.app and every macOS emulator keep it for their
   own menus, and `extended-keys` encodes Shift, Ctrl and Meta only. No tmux binding can name it.
@@ -1165,7 +1170,7 @@ was opened over, and `reload` skips the pane it thinks it runs in -- which would
 
 **`PALETTE_ONLY` is reports, one picker and three rows that act on purpose**, and
 `keys-palette.test.ts` holds the line: each report matches an MCP exposure that does not act
-(`browse` and `tmp merge` named as harmless, and `open-any-file` exempt as a `key` picker with
+(`browse` and `tmp merge` named as harmless, and `pick-any-file` exempt as a `key` picker with
 no VS Code command -- it changes nothing until a choice opens a file), and `acts` is true for exactly `update-pr`, `push` and `hangar-reload`. `update-pr` is
 `hangar key pr`: one open-pull-request lookup, then `pr update` or `pr create` with `-y`, so every
 refusal is theirs -- including a stale description in a busy clone, which is every clone a palette

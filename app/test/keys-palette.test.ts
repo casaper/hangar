@@ -23,7 +23,7 @@ const ENTRIES: readonly PaletteEntry[] = [
   { name: 'ship-it', run: 'session', prompt: '/ship' },
 ];
 
-const rows = paletteRows(KEY_TABLE, PALETTE_ONLY, ENTRIES);
+const rows = paletteRows(KEY_TABLE, PALETTE_ONLY, ENTRIES, []);
 const commandRows = rows.flatMap((r) => (r.kind === 'command' ? [r] : []));
 
 test('the palette offers every key but itself, every command and every entry, once', () => {
@@ -89,8 +89,12 @@ test('a built-in palette command is a report, or one of the three that act on pu
     if (command.vscode === 'none' && command.argv[0] === 'key') continue;
     // The waypoint viewers pick one and open its diff; they change nothing either.
     if (command.argv.slice(0, 2).join(' ') === 'key waypoint') continue;
-    // `browse pr`: the second word is browse's argument, not a subcommand.
-    const name = command.argv[0] === 'browse' ? 'browse' : command.argv.join(' ');
+    // `browse pr`: the second word is browse's argument, not a subcommand. A flag is not part of
+    // the command's name either: `servers list --all` is `servers list`.
+    const name =
+      command.argv[0] === 'browse'
+        ? 'browse'
+        : command.argv.filter((word) => !word.startsWith('-')).join(' ');
     if (HARMLESS_ACTING.has(name)) continue;
     const reports = EXPOSURES.some(
       (e) => e.path.join(' ') === name && !e.acts && (e.fixed ?? []).length === 0,
@@ -161,4 +165,20 @@ test('waypoint rows and changed paths read back from git output', () => {
     { status: 'A', path: 'c.ts' },
     { status: 'D', path: 'd e.ts' },
   ]);
+});
+
+test('keys.paletteOrder puts its slugs first, in order, and leaves the rest where they were', () => {
+  const natural = paletteRows(KEY_TABLE, PALETTE_ONLY, ENTRIES, []).map(
+    (r) => r.label.split(' ')[0],
+  );
+  const ordered = paletteRows(KEY_TABLE, PALETTE_ONLY, ENTRIES, [
+    'ship-it',
+    'no-such-row',
+    'push',
+  ]).map((r) => r.label.split(' ')[0]);
+  assert.deepEqual(ordered.slice(0, 2), ['ship-it', 'push']);
+  assert.deepEqual(
+    ordered.slice(2),
+    natural.filter((slug) => slug !== 'ship-it' && slug !== 'push'),
+  );
 });
