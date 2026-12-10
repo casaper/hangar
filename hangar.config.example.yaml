@@ -148,7 +148,7 @@ forge:
   # line of this file a colleague adopting the fleet by `cp`-ing it must not inherit blindly.
   # `hangar config validate` compares the two files whenever they share an `id` for exactly
   # this reason: the pair had drifted to `main` here and `master` live, which pointed
-  # `checkout-default`, `open`'s fast-forward and `sync`'s fallback at a branch that does not
+  # `checkout`, `open`'s fast-forward and `sync`'s fallback at a branch that does not
   # exist.
   defaultBranch: master
 

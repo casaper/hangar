@@ -410,7 +410,7 @@ const start = async (hangar: Hangar, clone: Clone, opts: CatchUpOptions): Promis
   if (branch === tryDefaultBranch(hangar)) {
     throw new CliError(
       `${clone.name}: on the default branch (${branch}) — catch-up is for a working branch`,
-      '`hangar checkout-default` fast-forwards the default branch itself.',
+      '`hangar checkout` fast-forwards the default branch itself.',
     );
   }
   const pending = inProgressOperation(repo);

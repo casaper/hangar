@@ -104,8 +104,8 @@ skills load only as far as the repository root, and each clone is its own repo.
 run — except `hangar resume`'s, which is `--limit`, the one place in this CLI where `-n` does not
 mean "change nothing". A clone session is welcome to all of them, and `tmp merge --quiet`
 already runs there from a `SessionEnd` hook. **Every other command acts, and is
-the user's, from the hangar root** — among them `sync` (under any of its three names),
-`checkout-default`, `open`, `jira-plan`, `edit`, `close`, `reload`, `down`, `add-clone`, `install`,
+the user's, from the hangar root** — among them `sync`,
+`checkout`, `open`, `jira-plan`, `edit`, `close`, `reload`, `down`, `add-clone`, `install`,
 `remove-clone`, `exec`, `push`, `pr target --set`/`--clear`, `catch-up`, `pr rebranch`,
 `servers start`, `servers kill`, `bookmarks sync`, `colours change`, `ports pin`, `ports unpin`,
 `ports take` and `doctor --fix`.
@@ -171,7 +171,7 @@ the own-clone form. It also **refuses to
 start on a clone that is already mid-rebase or mid-merge**: finish or abort that first, or the
 half-applied state gets buried in a stash nobody thinks to look in.
 
-**`hangar checkout-default <clone>` moves a working tree and sends no message about it.** Which
+**`hangar checkout <clone>` moves a working tree and sends no message about it.** Which
 branch it lands on is `forge.defaultBranch` from the config, never a guess and never `master`. It
 refuses on a tree with modified files rather than carrying them onto the default branch, and it
 only ever fast-forwards — a default branch that has diverged from origin is reported and left for

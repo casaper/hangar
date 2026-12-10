@@ -141,7 +141,7 @@ Two consequences worth knowing up front:
 faster). On macOS, Homebrew as well — it is where the GNU userland and every install hint come
 from. Node 26 (`.nvmrc`), and `pnpm`, which direnv activates for you. Once `hangar doctor --fix`
 has run, the hangar root runs the Node your repo's default branch pins instead (the first
-`repo.install[]` step with a `nodeVersionFile`), kept current by every `sync`, `checkout-default`,
+`repo.install[]` step with a `nodeVersionFile`), kept current by every `sync`, `checkout`,
 `catch-up` and `tmp merge`.
 
 `lsof` is the one that looks optional and is not: it is how a running process is attributed to a
@@ -492,7 +492,7 @@ report is a report, so read the summary line, never `$?`.
   `hangar config validate` rather than `doctor`, and only while the two files share an `id` —
   which means changing the `id` for a second hangar on the machine is also the moment the check
   goes quiet. It holds `forge.defaultBranch` in particular: an example pointing at a branch the
-  repo does not have aims `checkout-default`, `open -c`'s fast-forward and `sync`'s fallback at
+  repo does not have aims `checkout`, `open -c`'s fast-forward and `sync`'s fallback at
   nothing.
 
 The repository is yours rather than this hangar's. `CLAUDE.md` is generic and the machine-specific
@@ -654,10 +654,8 @@ hangar sync --all           # skips clones with a live Claude session
 hangar sync --all --include-busy
 hangar sync 2 --onto release9      # skip the pull-request lookup
 hangar sync 2 --strategy merge     # or rebase
-hangar merge-default 2      # same command; the NAME picks the default strategy
-hangar rebase-default 2
 
-hangar checkout-default 2   # fetch, check out the repo's default branch, fast-forward it
+hangar checkout 2   # fetch, check out the repo's default branch, fast-forward it
 hangar checkout 2           # alias
 
 hangar open 1 -n            # the branch, windows and editors it would touch, changing nothing

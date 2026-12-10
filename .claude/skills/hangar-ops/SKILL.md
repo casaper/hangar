@@ -167,7 +167,7 @@ it only on that yes:
 
 Two do not have one, and naming a flag for them would be wrong:
 
-- **`checkout-default`, live session in the clone.** `--include-busy` skips the question, but the
+- **`checkout`, live session in the clone.** `--include-busy` skips the question, but the
   question *is* the protection — this command switches a branch under a working agent and, unlike
   `sync`, sends it no message. Do not pass `--include-busy` on your own initiative; it is the
   user's call.

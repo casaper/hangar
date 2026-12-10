@@ -13,7 +13,7 @@ import type { HangarConfig } from './schema.ts';
  * `forge.defaultBranch`, `master` live and `main` in the example -- which is the worst possible
  * line for it to be: a colleague adopting this fleet by copying the example (the fastest and
  * most correct way to join a hangar for a repo somebody has already configured) got a config
- * naming a branch the repo does not have, and `checkout-default`, `open`'s fast-forward and
+ * naming a branch the repo does not have, and `checkout`, `open`'s fast-forward and
  * `sync`'s no-forge fallback all aimed at it.
  *
  * Compared as PARSED configs rather than as file text, which is what makes it a real check

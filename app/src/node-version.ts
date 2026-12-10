@@ -191,7 +191,7 @@ export const nodeVersionRefreshLine = (refresh: NodeVersionRefresh): string | un
 };
 
 /**
- * The refresh every fetching command runs: `sync`, `checkout-default`, `catch-up`, and `tmp merge`
+ * The refresh every fetching command runs: `sync`, `checkout`, `catch-up`, and `tmp merge`
  * from each clone's `SessionEnd` hook. Reads every clone, never just the one that fetched -- a
  * fetch of a sibling's ref leaves this clone's `origin/<default>` old, and following it would move
  * the version backwards. ~0.4s over a 16-clone fleet. Silent unless the version moved.

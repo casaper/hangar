@@ -61,11 +61,9 @@ import type { Hangar } from '../hangar.ts';
  *
  * Rebase vs merge follows the user's rule: rebase only when this is your own branch with a
  * linear history since it forked; merge when someone else started it or it already contains
- * merge commits, because rebasing those rewrites other people's commits. The two ALIASES
- * override that rule -- `hangar rebase-default` and `hangar merge-default` are this command
- * under another name, each forcing one strategy (see `decideStrategy`). What they do not change
- * is the TARGET: all three names integrate onto whatever the pull request points at, so the
- * `-default` in them is the common case rather than a promise.
+ * merge commits, because rebasing those rewrites other people's commits. `--strategy` overrides
+ * that rule (see `decideStrategy`). It does not change the TARGET, which is whatever the pull
+ * request points at.
  */
 export type SyncOptions = {
   all?: boolean | undefined;
@@ -77,10 +75,8 @@ export type SyncOptions = {
 };
 
 /**
- * A strategy the developer asked for, rather than one the rule below worked out.
+ * A strategy the developer asked for with `--strategy`, rather than one the rule below worked out.
  *
- * It arrives either as `--strategy` or as the NAME the command was invoked under:
- * `hangar rebase-default` and `hangar merge-default` are aliases of `sync` that force one each.
  * Only these two can be forced -- `up-to-date` and `ff-only` are facts about the clone rather
  * than choices, and there is nothing to force when the branch IS the target or already contains
  * it.
@@ -361,33 +357,6 @@ export const chooseStrategy = (clone: Clone, target: Target): Strategy => {
 };
 
 /**
- * Which of `sync`'s three names was typed, and so which strategy it forces.
- *
- * Commander records the alias a subcommand was reached by NOWHERE -- `actionCommand.name()` is
- * always the canonical `sync` -- so the invocation itself has to be read. A WHITELIST scan
- * rather than a parser that skips global options: the parser version would be correct only
- * until the second value-taking global option is added, at which point it would silently take
- * that option's value for the subcommand. The only way to fool this one is a directory
- * literally called `rebase-default` passed to `--hangar`.
- *
- * `--strategy` outranks it, so `hangar merge-default --strategy rebase` rebases: the flag was
- * typed for this run, the name is just how the command was reached.
- */
-const FORCED_BY_NAME: Readonly<Record<string, ForcedStrategy>> = {
-  'rebase-default': 'rebase',
-  'merge-default': 'merge',
-};
-
-export const forcedStrategy = (argv: readonly string[]): ForcedStrategy | undefined => {
-  for (const token of argv) {
-    const forced = FORCED_BY_NAME[token];
-    if (forced !== undefined) return forced;
-    if (token === 'sync') return undefined;
-  }
-  return undefined;
-};
-
-/**
  * The strategy actually used: the automatic choice, unless one was asked for.
  *
  * Pure, and taking the automatic RESULT rather than the clone, so every combination of the four
@@ -407,7 +376,7 @@ export const decideStrategy = (auto: Strategy, forced: ForcedStrategy | undefine
   return {
     kind: forced,
     target: auto.target,
-    reason: `asked for with ${forced === 'rebase' ? '`rebase-default`' : '`merge-default`'} (--strategy ${forced}), overriding: ${auto.reason}`,
+    reason: `asked for with --strategy ${forced}, overriding: ${auto.reason}`,
   };
 };
 

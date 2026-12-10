@@ -47,7 +47,7 @@ name.
 | `servers prune` | `servers_prune_preview` | `servers_prune` |
 | `doctor` | `doctor` | `doctor_fix` |
 | `sync` | `sync_preview` | `sync` (`strategy` picks rebase or merge) |
-| `checkout-default` | `checkout_default_preview` | `checkout_default` |
+| `checkout` | `checkout_preview` | `checkout` |
 | `open` | `open_preview` | `open` |
 | `jira-plan` | `jira_plan_preview` | `jira_plan` |
 | `edit` | `edit_preview` | `edit` |
@@ -115,9 +115,8 @@ rule that cannot tell it from the report.
 | `scrub` | — | `--recent [hours]` (bare `--recent` is 24; omitted, the whole store) · `-q, --quiet` | report |
 | `status` | `[clone]` (defaults to every clone) | `-a, --all` · `-f, --fetch` | report (`--fetch` reaches the network, touches no tree) |
 | `sync` | `[clone]` | `-a, --all` · `-n, --dry-run` · `--no-session-notify` · `--include-busy` · `--onto <ref>` · `--strategy <rebase\|merge>` | **act [user]** |
-| `merge-default`, `rebase-default` | — | aliases of `sync`, identical options | **act [user]** |
 | `catch-up` | `[clone]` (defaults to the clone you are in; naming ANOTHER is refused) | `--continue` · `--abort` · `--onto <ref>` · `-n, --dry-run` | **act — a clone session's, through the `catch-up-default` skill.** Stash, fetch, rebase onto the PR target, re-apply with the staging kept. Exits 3 when the branch is published (nothing changed), 4 on conflicts for the caller to resolve, 5 while a test run writes into the clone |
-| `checkout-default` (alias `checkout`) | `[clone]` | `-a, --all` · `-n, --dry-run` · `--include-busy` | **act [user]** |
+| `checkout` | `[clone]` | `-a, --all` · `-n, --dry-run` · `--include-busy` | **act [user]** |
 | `open` | `[clones...]` | `--all` · `--no-claude` · `-r, --resume-last` (not with `--no-claude`) · `-e, --editor` · `--tab` (default) \| `--window` · `-c, --checkout` · `-b, --branch <name>` · `--include-busy` (only with `-c` or `-b`) · `-n, --dry-run` | **act [user]** |
 | `edit` | `[clones...]` | `--all` · `-n, --dry-run` | **act [user]** |
 | `close` | `[clones...]` | `--all` · `--no-editor` · `-y, --yes` · `--force` · `-n, --dry-run` · `--wait` | **act [user]** |

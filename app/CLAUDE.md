@@ -334,7 +334,7 @@ changed, is `docs(skills)` too. `feat`/`fix(skills)` is for code: a skill's scri
 **Run `hangar-rewrite status` before proposing to amend or reword.** The user pushes between
 turns, so the session's opening git snapshot says nothing about what is still unpublished.
 
-**Scopes** are the subsystem: `sync` `checkout-default` `doctor` `open` `close` `reload` `edit`
+**Scopes** are the subsystem: `sync` `checkout` `doctor` `open` `close` `reload` `edit`
 `browse` `tmp` `plans` `pr` `jira` `jira-plan` `colours` `config` `editor` `terminal` `platform`
 `setup` `add-clone` `remove-clone` `install` `resume` `ide` `status` `list` `golden` `cli` `fleet`
 `ports` `bookmarks` `catch-up` `modes` `exec` `servers` `allow` `waypoint` `commit-gate` `rewrite`
@@ -552,7 +552,7 @@ Not tracked, and what writes each:
 - `.hangar/claude-tmux.conf` — `hangar up`, each time it starts the server
 - `.hangar/pnpm-bin/` — corepack's pnpm shims — direnv, through `hangar_use_pnpm`
 - `.hangar/node-version` — the Node the managed repo's default branch pins, which `.envrc`
-  prefers over `.nvmrc` — `doctor --fix`, `sync`, `checkout-default`, `catch-up`, `tmp merge`
+  prefers over `.nvmrc` — `doctor --fix`, `sync`, `checkout`, `catch-up`, `tmp merge`
 - `.hangar/logs/` — a background `close`'s log, one file per run — `hangar close`
 - `.remember/` — a hangar session's plugin state, not a `hangar` command's
 

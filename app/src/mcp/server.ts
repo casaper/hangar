@@ -23,11 +23,8 @@ import type { CommandUnknownOpts } from '@commander-js/extra-typings';
  * with no clue why. Diagnostics go to stderr, which Claude Code shows in the MCP log.
  *
  * It is also why a tool call runs `bin/hangar` as a SUBPROCESS rather than importing the command
- * and calling it. Three measured reasons, and the first is not recoverable in-process:
+ * and calling it. Two measured reasons, and the first is not recoverable in-process:
  *
- * - **`sync` recovers its strategy from `process.argv`.** `forcedStrategy` scans for
- *   `merge-default` / `rebase-default` before it reaches `sync`; commander parses none of it into
- *   options. A direct call would always take the auto-decide branch, silently.
  * - **About twenty `console.log` / `process.stdout.write` calls bypass `ui.ts`'s `emit`**, in
  *   `doctor`, `sync`, `status`, `colours` and `config`. Every one of them would land in
  *   the middle of a JSON-RPC frame.
@@ -43,7 +40,7 @@ import type { CommandUnknownOpts } from '@commander-js/extra-typings';
  * no controlling terminal. Without that it would NOT fail closed. This server runs under the
  * terminal Claude Code draws in, a child inherits it, and `exec </dev/tty` succeeds -- measured --
  * so a `confirm()` would sit reading the user's keystrokes behind a prompt written to a pipe
- * nobody sees. With it, `checkout-default` can never talk its way past a live session, and every
+ * nobody sees. With it, `checkout` can never talk its way past a live session, and every
  * other question takes its declining branch. Those protections are inherited rather than
  * reimplemented. `remove_clone --delete` is the exception that asks nothing at all: its guards
  * are refusals, so it deletes a clone that passes them, and `--force` is hidden from the tool. The approval that a tool call DOES get is the

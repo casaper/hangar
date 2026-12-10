@@ -11,7 +11,7 @@ import { first, fixtureConfigText } from './fixture.ts';
  * `hangar.config.yaml` is gitignored and `hangar.config.example.yaml` is the only committed
  * record of it, so the example is what a colleague copies to join a fleet somebody has already
  * configured. The two had drifted by one line -- `forge.defaultBranch`, `master` live and `main`
- * in the example -- and that single line pointed `checkout-default`, `open`'s fast-forward and
+ * in the example -- and that single line pointed `checkout`, `open`'s fast-forward and
  * `sync`'s fallback at a branch this repo does not have.
  *
  * Asserted as properties, not against either real file: pinning the real pair here would make

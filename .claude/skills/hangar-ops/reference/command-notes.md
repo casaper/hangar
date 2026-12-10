@@ -55,8 +55,7 @@ tool is the separate `<thing>_preview`.
   published. In the terminal `-y` is the same thing. Writing a description asks separately, before
   the run starts.
 - **The editor commands live under `ide`, aliased `editor`, so the top level carries one entry for
-  the editors rather than one per editor.** `colours` is aliased `colors`, and `checkout-default`
-  is aliased `checkout`.
+  the editors rather than one per editor.** `colours` is aliased `colors`.
 - **VS Code bookmarks are kept in step across the clones by a three-way merge**, so a bookmark
   created, relabelled or deleted in one clone is created, relabelled or deleted in every other.
   The setting the Bookmarks extension needs is generated into every `*.code-workspace`, so nobody
@@ -82,9 +81,8 @@ tool is the separate `<thing>_preview`.
   fan-out. **A snippet that prompts for input will not work** — stdin is closed, in parallel and
   serial alike.
   Expect a couple of lines of noise per clone from the user's own rc files.
-- **`sync`, `merge-default` and `rebase-default` are one command.** All three resolve the same
-  target — whatever the branch's open pull request points at, which is often *not* the default
-  branch — and only the strategy differs. `--strategy` outranks the name.
+- **`sync`'s target is whatever the branch's open pull request points at**, which is often *not*
+  the default branch. `--strategy merge|rebase` forces the integration strategy.
 - **`--onto <ref>` skips the pull-request lookup entirely.** Reach for it only when the user names
   a target; the lookup is usually the right answer and is printed on every run.
 - **A `sync` that hits conflicts can be steered while it works, and only from a terminal.** While
@@ -490,7 +488,7 @@ generates it.
 ## The hangar's own Node follows the repo
 
 `.hangar/node-version` holds the Node pin of the managed repo's default branch, and the hangar
-root's `.envrc` loads it in place of `.nvmrc`. `sync`, `checkout-default`, `catch-up` and
+root's `.envrc` loads it in place of `.nvmrc`. `sync`, `checkout`, `catch-up` and
 `tmp merge` refresh it after their fetch and print one line only when it moved; `doctor` reports
 drift and `--fix` writes it. A move reaches root shells by itself (direnv watches the file). The
 tmux server needs `hangar colours sync`, and the hangar session needs `hangar down` then

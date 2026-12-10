@@ -262,8 +262,8 @@ export const EXPOSURES: readonly Exposure[] = [
   // ---- previews ---------------------------------------------------------------------------
   { name: 'sync_preview', path: ['sync'], fixed: [PREVIEW], acts: false, lede: previewLede },
   {
-    name: 'checkout_default_preview',
-    path: ['checkout-default'],
+    name: 'checkout_preview',
+    path: ['checkout'],
     fixed: [PREVIEW],
     acts: false,
     lede: previewLede,
@@ -337,8 +337,8 @@ export const EXPOSURES: readonly Exposure[] = [
   // ---- acts -------------------------------------------------------------------------------
   { name: 'sync', path: ['sync'], hides: [PREVIEW], acts: true, preapproved: true },
   {
-    name: 'checkout_default',
-    path: ['checkout-default'],
+    name: 'checkout',
+    path: ['checkout'],
     hides: [PREVIEW],
     acts: true,
     preapproved: true,

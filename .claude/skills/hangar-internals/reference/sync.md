@@ -1,4 +1,4 @@
-# `sync`, its two other names, `checkout-default`, and the two forge writes
+# `sync`, `checkout`, and the two forge writes
 
 The most dangerous command in the CLI and the two that share its machinery.
 `app/src/commands/sync.ts` and `checkout-default.ts`; the shared landing step is
@@ -66,14 +66,11 @@ through the same Bitbucket adapter.
   always `origin/<branch>` — a bare name is ambiguous the moment a sibling clone has the same
   branch, which in a stacked PR it does by definition, and `checkout.defaultRemote` does not
   reach `rev-parse` or `rebase`.
-- **`merge-default` and `rebase-default` are `sync` under another name, and the name is read out
-  of `process.argv`.** Commander records nowhere which alias a subcommand was reached by —
-  `actionCommand.name()` always answers `sync` — so `forcedStrategy` scans the invocation for one
-  of the three names. A WHITELIST scan and not a parser that skips global options: the parser
-  version stays correct only until a second value-taking global option is added, at which point
-  it would silently take that option's value for the subcommand name. `--strategy` outranks the
-  name, because a flag was typed for this run while the name is only how the command was reached.
-  The force itself is `decideStrategy`, which is pure and takes the AUTOMATIC RESULT rather than
+- **`--strategy merge|rebase` is the only way to force `sync`'s strategy, and it is a plain option
+  on one command name.** A strategy chosen by the NAME typed would have to be read back out of
+  `process.argv` — commander records nowhere which alias a subcommand was reached by, so
+  `actionCommand.name()` answers the canonical name — and the `hangar mcp` tools, which run
+  `bin/hangar` as a subprocess, would depend on that scan too. The force itself is `decideStrategy`, which is pure and takes the AUTOMATIC RESULT rather than
   the clone, so all twelve combinations print side by side with no git state; it leaves the
   automatic answer untouched whenever the force agrees with it, which keeps the dry run's output —
   this command's regression record — byte-identical unless something was really overridden. Two of
@@ -82,7 +79,7 @@ through the same Bitbucket adapter.
   the conservative half of the rule); forcing a REBASE over an automatic merge `warn`s on both the
   real and the dry-run path, because that is the one case where the tool does what it otherwise
   refuses — rewriting merge commits, or commits somebody else authored.
-- **`hangar checkout-default` takes the branch from the config and refuses to guess it.**
+- **`hangar checkout` takes the branch from the config and refuses to guess it.**
   `forge.defaultBranch` is the one answer the whole hangar uses — `reference/config.md` has why it
   is stored rather than derived — and there is no `master` fallback anywhere behind it. It differs
   from `sync` in three deliberate
@@ -179,11 +176,11 @@ through the same Bitbucket adapter.
   missed). Reading the second as the first is how a paused agent is told its branch moved while
   nothing happened at all.
 - **`hangar open -c` lands each clone on a branch before it opens a single window**, through the same
-  `landOnBranch` that `checkout-default` is built on — one implementation, so the two cannot end
+  `landOnBranch` that `checkout` is built on — one implementation, so the two cannot end
   up with different ideas of which trees are safe to move. Order matters: one of those windows runs
   `claude`, and a session that starts before the checkout reads one tree while the developer
   looks at another. Severity is where they differ: a `CliError` from the landing is the ANSWER to
-  `checkout-default` and only a warning here, after which the clone is opened on whatever branch
+  `checkout` and only a warning here, after which the clone is opened on whatever branch
   it already has — and a landing that FAILS without throwing, which is what a rebase that stopped
   on a conflict is, gets the same one warning before the window opens — refusing a window over a dirty tree would be the worse trade, and it is the
   same degradation `open` already applies to an editor that will not launch. `--branch <name>`

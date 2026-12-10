@@ -375,14 +375,11 @@ Measured, not assumed, with `--settings` and `--mcp-config` both loaded and a `-
 report tool ran with no prompt and `permission_denials` empty, and an acting tool in `ask` came
 back denied and named in `permission_denials`. That is the separation, working.
 
-### Three reasons a tool call is a subprocess
+### Two reasons a tool call is a subprocess
 
 `hangar mcp` spawns `bin/hangar` rather than importing the command and calling it, and each reason
 is load-bearing rather than cautious:
 
-- **`sync` recovers its strategy from `process.argv`.** `forcedStrategy` scans for `merge-default`
-  or `rebase-default` before it reaches `sync`; commander parses none of it into options. An
-  in-process call would take the auto-decide branch every time, silently and correctly-looking.
 - **About twenty `console.log` and `process.stdout.write` calls bypass `ui.ts`'s `emit`.** On a
   stdio server stdout *is* the protocol, so one of those lands in the middle of a JSON-RPC frame
   and the client reports a broken server with no clue why.

@@ -1434,9 +1434,7 @@ const reportNodeVersion = (
       ? `${tildify(hangar.paths.nodeVersionFile)} is missing — the hangar runs the tracked .nvmrc, not the repo's Node ${followed.version}`
       : `${tildify(hangar.paths.nodeVersionFile)} says ${previous}, the repo's default branch pins ${followed.version}`;
   warn(message);
-  note(
-    '`hangar doctor --fix` writes it; `sync`, `checkout-default`, `catch-up` and `tmp merge` do too.',
-  );
+  note('`hangar doctor --fix` writes it; `sync`, `checkout`, `catch-up` and `tmp merge` do too.');
   return [message];
 };
 

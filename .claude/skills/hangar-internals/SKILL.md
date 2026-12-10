@@ -1,6 +1,6 @@
 ---
 name: hangar-internals
-description: Load before editing app/src/**, bin/hangar-*, the claude mode shim, .claude/modes/**, the husky pre-commit hook, and before debugging a sync, rebase-default, checkout-default, open, resume, tmp merge, jira hook, ide sync, colours or doctor run. Design rationale for the hangar fleet CLI, one subsystem per reference file — why sync asks the forge for a branch's pull-request target instead of guessing, how tmp merge points a ticket's many cached names at one record, what ide vscode sync refuses to write, what doctor checks, the Jira hook's fail-open contract, why forge.defaultBranch is stored rather than re-derived. This is the why; app/CLAUDE.md is the how, and hangar-ops is the command surface.
+description: Load before editing app/src/**, bin/hangar-*, the claude mode shim, .claude/modes/**, the husky pre-commit hook, and before debugging a sync, checkout, open, resume, tmp merge, jira hook, ide sync, colours or doctor run. Design rationale for the hangar fleet CLI, one subsystem per reference file — why sync asks the forge for a branch's pull-request target instead of guessing, how tmp merge points a ticket's many cached names at one record, what ide vscode sync refuses to write, what doctor checks, the Jira hook's fail-open contract, why forge.defaultBranch is stored rather than re-derived. This is the why; app/CLAUDE.md is the how, and hangar-ops is the command surface.
 ---
 
 # `hangar` internals
@@ -33,7 +33,7 @@ take the one that matches what you are touching:
 
 | If you are… | Read |
 | --- | --- |
-| changing `sync`, `merge-default`, `rebase-default`, `checkout-default`, `pr create` or `pr update`; debugging a `SYNC PAUSE`, a stash that did not come back, a headless run, or a pull request that opened wrong | `reference/sync.md` |
+| changing `sync`, `checkout`, `pr create` or `pr update`; debugging a `SYNC PAUSE`, a stash that did not come back, a headless run, or a pull request that opened wrong | `reference/sync.md` |
 | changing `tmp merge`, `jira hook` or the ticket record store; explaining a `.from-<clone>` copy, a lost `relation:` key or a denied fetch | `reference/jira-cache.md` |
 | changing `ide <kind> sync`, any `editor/*.ts` driver, or the per-clone absolute-path rewriting | `reference/editors.md` |
 | changing `open`'s window handling, `close`, `reload`, `jira-plan`'s launch, `edit`, `browse`, `servers`, an emulator driver, the tmux layer or the clone bar, `pr refresh`, `resume`'s session discovery, `remove-clone`, or `bookmarks sync` | `reference/terminal-and-sessions.md` |

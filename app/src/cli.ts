@@ -62,7 +62,7 @@ import {
 } from './commands/servers.ts';
 import { status } from './commands/status.ts';
 import { teachRg } from './commands/teach-rg.ts';
-import { forcedStrategy, sync } from './commands/sync.ts';
+import { sync } from './commands/sync.ts';
 import { catchUp } from './commands/catch-up.ts';
 import { rebranch } from './commands/rebranch.ts';
 import { tmpMerge } from './commands/tmp.ts';
@@ -121,9 +121,9 @@ const program = new Command()
   })
   /*
    * Commander prints only the FIRST alias, in both the command listing and the usage line
-   * (`sync|merge-default`), which would leave `rebase-default` -- one of the two names that
-   * select a strategy -- documented nowhere a reader looks, including in the help for the very
-   * command they typed. Both are rebuilt here with every alias in them. The argument suffix in
+   * (`ide|editor`), which would leave any further alias documented nowhere a reader looks,
+   * including in the help for the very command they typed. Both are rebuilt here with every
+   * alias in them. The argument suffix in
    * the term is reproduced by hand because commander's `humanReadableArgName` is internal.
    */
   .configureHelp({
@@ -149,7 +149,7 @@ const program = new Command()
     },
   });
 
-/** `sync|merge-default|rebase-default` -- every name a command answers to, in declared order. */
+/** `ide|editor` -- every name a command answers to, in declared order. */
 const allNames = (cmd: CommandUnknownOpts): string => [cmd.name(), ...cmd.aliases()].join('|');
 
 /**
@@ -450,15 +450,12 @@ program
 
 program
   .command('sync')
-  .aliases(['merge-default', 'rebase-default'])
-  .summary(
-    'Bring a clone up to date with what its pull request targets — the name picks the strategy',
-  )
+  .summary('Bring a clone up to date with what its pull request targets')
   .description(
     [
       'Bring a clone up to date with whatever its pull request targets, stashing and restoring your work around the integration.',
-      'The name you type picks the strategy. `sync` decides for itself: it rebases only your own branch with a linear history since it forked, and merges anything else, because rebasing a branch someone else started rewrites their commits. `rebase-default` and `merge-default` are the same command with that choice forced, and forcing a rebase over that rule says so in the output.',
-      "All three resolve the same TARGET: whatever the branch's open pull request points at, which is not always the default branch — so the `-default` in those two names is the common case rather than a promise. `--onto <ref>` overrides it.",
+      '`sync` decides the strategy for itself: it rebases only your own branch with a linear history since it forked, and merges anything else, because rebasing a branch someone else started rewrites their commits. `--strategy` forces one, and forcing a rebase over that rule says so in the output.',
+      "The TARGET is whatever the branch's open pull request points at, which is not always the default branch. `--onto <ref>` overrides it.",
     ].join('\n\n'),
   )
   .argument('[clone]', 'clone name, e.g. clone_02 (or just 2)')
@@ -470,14 +467,11 @@ program
   .addOption(
     new Option(
       '--strategy <how>',
-      'force the integration strategy (the default is whichever name you typed)',
+      'force the integration strategy (the default is decided from the branch)',
     ).choices(['rebase', 'merge']),
   )
   .action(async (clone, options) => {
-    await sync(requireHangar(), clone, {
-      ...options,
-      strategy: options.strategy ?? forcedStrategy(process.argv),
-    });
+    await sync(requireHangar(), clone, options);
   });
 
 program
@@ -501,8 +495,7 @@ program
   });
 
 program
-  .command('checkout-default')
-  .alias('checkout')
+  .command('checkout')
   .summary("Fetch, check out the repo's default branch and bring it up to date")
   .description(
     [
@@ -741,8 +734,7 @@ program
  * Commander swallows `--` and merges everything after it into `[clones...]`, so
  * `exec 1 3 -- git status -sb` reaches the action as `["1","3","git","status","-sb"]` -- a clone
  * ref and a snippet word are the same thing to it. `splitExecArgv` re-reads `process.argv` and
- * splits at the `--` itself, which is the house route for pass-through argv (`claude`, `sync`'s
- * `forcedStrategy`, `merge-default`).
+ * splits at the `--` itself, which is the house route for pass-through argv (`claude`, `up`).
  *
  * No `.allowUnknownOption()`: measured, commander already treats `--oneline` and `--watch` AFTER
  * a `--` as operands rather than unknown options, so the ordinary registration is enough.

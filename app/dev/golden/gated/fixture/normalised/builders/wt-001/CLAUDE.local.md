@@ -67,8 +67,7 @@ Reading is free and often the right move: `hangar list`, `hangar ports`, and
 But `hangar sync 1` — this clone — starts with a
 `git stash push --include-untracked` of the tree you are working in, and the busy-clone skip
 applies only to `--all`, so naming a clone explicitly does not protect it. It would then type
-the pause message above into this very session. `merge-default` and `rebase-default` are that
-same command under another name, so they do all of it too. `checkout-default` would switch
+the pause message above into this very session. `checkout` would switch
 this working tree to the default branch and sends no pause message at all — the only thing
 standing in front of it is a question put to whoever is at the terminal. `open` does that
 same checkout before it opens anything, so it moves this tree too. Those and

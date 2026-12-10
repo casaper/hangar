@@ -25,11 +25,11 @@ achieve it, whether it is a good idea, and in what order.
 3. **Preview** the acting tool (`<thing>_preview`); run previews for several clones in one turn.
 4. **Act**, then **report the outcome faithfully**, including anything skipped.
 
-**A tool that skips is not a failure to retry.** `open`, `checkout_default`, `close`, `reload` and
+**A tool that skips is not a failure to retry.** `open`, `checkout`, `close`, `reload` and
 `jira_plan` ask their own question where a human could answer it — a live Claude session in the
 clone, a dev server that dies with it — and a tool has no terminal, so they skip and say why. Tell
 the user what was skipped and why, ask whether to go ahead, and only on a yes re-run with the flag
-that answers it (`include-busy` for `checkout_default`, `include-busy` alongside `checkout` for
+that answers it (`include-busy` for `checkout`, `include-busy` alongside `checkout` for
 `open`, `yes` for `close`, `reload` and `jira_plan`).
 
 **Prefer the `mcp__hangar__*` tools over the shell for running a command.** Each runs `bin/hangar`
@@ -79,7 +79,7 @@ true of you:
   clones are still other agents' live working directories**: read them freely, never write to them
   except through a `hangar` command the user asked for.
 - **The commands it reserves "for the user, from the fleet root" are ones you may drive** when the
-  user asks — `sync`, `checkout-default`, `open`, `jira-plan`, `edit`, `close`, `reload`,
+  user asks — `sync`, `checkout`, `open`, `jira-plan`, `edit`, `close`, `reload`,
   `add-clone`, `install`, `remove-clone`, `servers`, `bookmarks sync`, `colours change`, `ports
   pin|unpin|take`, `doctor --fix`. Preview first and report it.
 - **`hangar sync <n>` stashing "the tree you are working in" is not a hazard for you.** You have

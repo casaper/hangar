@@ -19,7 +19,7 @@ import { cloneLabel, confirm, heading, note, ok, step, warn } from '../ui.ts';
 import type { Hangar } from '../hangar.ts';
 
 /**
- * `hangar checkout-default` -- fetch everything, then put a clone on its repo's default branch,
+ * `hangar checkout` -- fetch everything, then put a clone on its repo's default branch,
  * up to date.
  *
  * The command a clone needs between two tickets, and the reason it exists rather than being two
@@ -101,7 +101,7 @@ export const checkoutDefault = (
       `${clones.length - skipped.length - failed.length} on their default branch, ${skipped.length} skipped, ${failed.length} failed`,
     );
   }
-  if (failed.length > 0) throw new CliError(`checkout-default failed for: ${failed.join(', ')}`);
+  if (failed.length > 0) throw new CliError(`checkout failed for: ${failed.join(', ')}`);
 };
 
 export type Outcome = 'done' | 'skipped' | 'failed';
@@ -109,11 +109,11 @@ export type Outcome = 'done' | 'skipped' | 'failed';
 /**
  * Put one clone on a branch -- the default one, or the one asked for -- and bring it up to date.
  *
- * The body of `checkout-default`, exported because `hangar open` opens a clone on its default
+ * The body of `checkout`, exported because `hangar open` opens a clone on its default
  * branch too and must do it the same way, down to which trees it refuses to touch. It THROWS a
  * `CliError` for anything that should stop this clone (a half-applied rebase, uncommitted work a
  * switch would carry, a branch that exists nowhere), which lets each caller choose the severity:
- * `checkout-default` reports it as the answer to the command, `open` warns and opens the clone
+ * `checkout` reports it as the answer to the command, `open` warns and opens the clone
  * anyway on whatever branch it already has.
  */
 export const landOnBranch = (
@@ -140,7 +140,7 @@ export const landOnBranch = (
     throw new CliError(
       `${clone.name} is in the middle of a ${pending}`,
       // No command named in the hint: `open` calls this too, and telling a developer who typed
-      // `hangar open` to re-run `checkout-default` is a small lie about what they asked for.
+      // `hangar open` to re-run `checkout` is a small lie about what they asked for.
       `Finish it (\`git -C ${clone.path} ${pending} --continue\`) or abandon it ` +
         `(\`--abort\`), then try again.`,
     );
@@ -403,7 +403,7 @@ const bringUpToDate = (clone: Clone, branch: string): boolean => {
 
 const namedClone = (hangar: Hangar, ref: string | undefined): Clone => {
   if (ref === undefined) {
-    throw new CliError('checkout-default needs a clone name, or --all', knownClonesHint(hangar));
+    throw new CliError('checkout needs a clone name, or --all', knownClonesHint(hangar));
   }
   return requireClone(hangar, ref);
 };

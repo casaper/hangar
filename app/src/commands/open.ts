@@ -619,7 +619,7 @@ const SOURCE_LABEL = {
  * Ordering first: the windows (one of which runs `claude`) and the editor must come up with the
  * branch already checked out, or the session reads one tree and the developer sees another.
  *
- * Severity second, and this is the difference from `hangar checkout-default`. There, a tree it
+ * Severity second, and this is the difference from `hangar checkout`. There, a tree it
  * will not touch is the answer to the command; here it is one clone's branch not moving, and
  * refusing to open a window over it would be a worse trade -- the developer asked for their
  * window.
@@ -627,7 +627,7 @@ const SOURCE_LABEL = {
 const land = (clone: Clone, opts: OpenOptions, sweeping: boolean): void => {
   try {
     // A landing can also fail without throwing -- a rebase of a diverged default branch that
-    // stops on a conflict is left in place, by design. `checkout-default` reports that as the
+    // stops on a conflict is left in place, by design. `checkout` reports that as the
     // answer to the command; here it is one more warning, because the window still opens and the
     // developer is about to be looking at the tree it is about.
     if (landOnBranch(clone.hangar, clone, opts, sweeping) === 'failed') {

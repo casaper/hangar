@@ -29,7 +29,7 @@ Three properties hold that pair together, and each is a decision:
 
   The check exists because the pair drifted while nothing ran it — `forge.defaultBranch` read
   `main` in the example and `master` live, and the example is what a colleague copies to join a
-  fleet, so the copy aimed `checkout-default`, `open -c` and `sync`'s no-forge fallback at a
+  fleet, so the copy aimed `checkout`, `open -c` and `sync`'s no-forge fallback at a
   branch the repo does not have. `doctor` notices only after the first `add-clone`.
 
   `config/drift.ts` compares the two as PARSED configs rather than as file text, which is what
