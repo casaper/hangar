@@ -69,7 +69,9 @@ Commit straight to `main`; pushing is the user's. Run every gate before each com
   now loads lazily.
 - `.claude/modes/hangar.settings.json` merges dev's allows with ops's report allows, plus the
   Bash `ask` pairs for the ask set, with every alias spelled: `close`, `reload`, `remove-clone`,
-  `install`, `servers kill`, `setup`, `down`. It keeps the exec denials, the guard hook, and
+  `install`, `servers kill`, `setup`, `down`. Deviation: `down` got no pair (it refuses under
+  `$CLAUDECODE` anyway), and `pr rebranch` got one in a follow-up commit -- it declines a pull
+  request and deletes its branch on origin, and the publish guard does not cover it. It keeps the exec denials, the guard hook, and
   `statusLine: hangar-statusline hangar`. Delete the four `ops`/`dev` files.
 - `.local/bin/claude` gives the mode at the root only, named `hangar`; `app/` is plain. Edit a
   scratch copy, run `test/claude-shim.test.ts` (updated) against it, then `mv` it into place.

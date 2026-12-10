@@ -17,6 +17,8 @@
       "Bash(hangar servers kill:*)",
       "Bash(hangar setup)",
       "Bash(hangar setup:*)",
+      "Bash(hangar pr rebranch)",
+      "Bash(hangar pr rebranch:*)",
       "mcp__hangar__close",
       "mcp__hangar__servers_kill",
       "mcp__hangar__reload",
