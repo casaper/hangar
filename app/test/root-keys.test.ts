@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { WORKSPACE_ROW } from '../src/commands/key.ts';
-import { ROOT_PALETTE, rootEditRows, rootPaletteRows } from '../src/commands/root-keys.ts';
+import {
+  parseCloneWords,
+  ROOT_PALETTE,
+  rootEditRows,
+  rootPaletteRows,
+} from '../src/commands/root-keys.ts';
 import { claudeTmuxConfArtifact, keyBindings } from '../src/generate/claude-tmux-conf.ts';
 import { syntheticHangar } from './fixture.ts';
 
@@ -11,9 +16,10 @@ import { syntheticHangar } from './fixture.ts';
  * need one, and nothing in the palette may act.
  */
 
-test('the hangar palette offers only reports that need no clone', () => {
+test('the hangar palette offers reports, and close, which asks for its clones', () => {
   for (const command of ROOT_PALETTE) {
-    assert.equal(command.acts, false, `${command.name} acts`);
+    // The one acting row is the one that takes clones, so its line is read before it runs.
+    assert.equal(command.acts, command.takes !== undefined, `${command.name} acts unasked`);
     assert.equal(command.clone, false, `${command.name} wants a clone`);
   }
   const rows = rootPaletteRows();
@@ -47,4 +53,13 @@ test('C-b P and C-b C-e are bound in the hangar session, by absolute path and --
     assert.ok(command.includes(`${hangar.root}/bin/hangar --hangar ${hangar.root} key ${action}`));
     assert.ok(conf.includes(command), `C-b ${key} is not in the conf`);
   }
+});
+
+test('clone words: numbers, names and all; anything else runs nothing', () => {
+  assert.deepEqual(parseCloneWords('3 5'), ['3', '5']);
+  assert.deepEqual(parseCloneWords('2, clone_04'), ['2', 'clone_04']);
+  assert.deepEqual(parseCloneWords('1 all'), ['--all']);
+  assert.equal(parseCloneWords(''), undefined);
+  assert.equal(parseCloneWords('3 ; rm'), undefined);
+  assert.equal(parseCloneWords('--force'), undefined);
 });

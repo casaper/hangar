@@ -167,6 +167,11 @@ export type PaletteCommand = {
    * or `none`, for a picker: fzf needs the popup's tty, and VS Code has its own Cmd+P.
    */
   readonly vscode: 'output' | 'line' | 'none';
+  /**
+   * The row asks for clone numbers after it is chosen, and appends them to `argv`. Only the
+   * hangar session's palette does this; the command's own confirmation still follows.
+   */
+  readonly takes?: 'clones' | undefined;
 };
 
 const report = (
@@ -312,6 +317,7 @@ export type PaletteRow =
       readonly argv: readonly string[];
       readonly clone: boolean;
       readonly waits: boolean;
+      readonly takes?: 'clones' | undefined;
       /** A `report` key's own bar lines, which the palette prints from the exit status. */
       readonly ok?: string | undefined;
       readonly fail?: string | undefined;
@@ -359,6 +365,7 @@ export const paletteRows = (
         argv: c.argv,
         clone: c.clone,
         waits: c.waits,
+        takes: c.takes,
         name: c.name,
       }),
     })),

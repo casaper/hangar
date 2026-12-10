@@ -6,6 +6,7 @@ import { changedFiles, git } from '../git.ts';
 import type { Hangar } from '../hangar.ts';
 import { VSCODE_FAMILY } from '../editor/kinds.ts';
 import { paletteRows, type PaletteCommand } from '../keys.ts';
+import { ask } from '../ui.ts';
 import { waitForKey, WORKSPACE_ROW } from './key.ts';
 
 /**
@@ -29,8 +30,12 @@ const report = (name: string, does: string, argv: readonly string[]): PaletteCom
 });
 
 /**
- * Reports only, and only the ones that need no clone. Anything that acts stays typed in the
- * shell window or asked of a Claude window, where the line is read before Enter.
+ * Reports that need no clone, and `close`, which asks for the clones after it is chosen.
+ *
+ * `close` is the one row that acts, and it is allowed because the line is read before it runs:
+ * the palette prints `hangar close 3 5` and the command's own confirmation then names every live
+ * Claude session and dev server it would end. No `-y`, deliberately. Anything else that acts stays
+ * typed in the shell window or asked of a Claude window.
  */
 export const ROOT_PALETTE: readonly PaletteCommand[] = [
   report('list', 'every clone: branch, ticket, pull request, session', ['list']),
@@ -41,6 +46,16 @@ export const ROOT_PALETTE: readonly PaletteCommand[] = [
   report('colours', "this hangar's palette and who holds each hue", ['colours', 'list']),
   report('tmp-merge', "merge the clones' shared tmp/ entries", ['tmp', 'merge']),
   report('pr-refresh', "refresh every clone's pull-request record", ['pr', 'refresh', '--all']),
+  {
+    name: 'close',
+    does: 'close clones: their tmux session, editor window and Claude Code (asks which)',
+    argv: ['close'],
+    clone: false,
+    waits: true,
+    acts: true,
+    vscode: 'none',
+    takes: 'clones',
+  },
   {
     name: 'open-any-file',
     does: 'pick any file of the hangar repo to open in VS Code, even while it has changes',
@@ -56,6 +71,16 @@ export const ROOT_PALETTE: readonly PaletteCommand[] = [
 export const rootPaletteRows = (): ReturnType<typeof paletteRows> =>
   paletteRows([], ROOT_PALETTE, []);
 
+/**
+ * The clones a person typed: numbers, `clone_NN` names or `all`, as `--all`. PURE.
+ * Undefined when nothing usable was typed, so a typo runs nothing.
+ */
+export const parseCloneWords = (answer: string): string[] | undefined => {
+  const words = answer.split(/[\s,]+/).filter((w) => w !== '');
+  if (words.length === 0 || !words.every((w) => /^(all|\d+|clone_\d+)$/.test(w))) return undefined;
+  return words.includes('all') ? ['--all'] : words;
+};
+
 /** `C-b P` in the hangar session: one report, chosen from a list, run at the hangar root. */
 export const keyRootPalette = (hangar: Hangar): void => {
   const rows = rootPaletteRows();
@@ -68,7 +93,16 @@ export const keyRootPalette = (hangar: Hangar): void => {
   );
   const row = rows.find((r) => r.label === chosen);
   if (row?.kind !== 'command') return;
-  const result = run(hangar.paths.bin, ['--hangar', hangar.root, ...row.argv], {
+  let argv = row.argv;
+  if (row.takes === 'clones') {
+    const answer = ask('clones (numbers or "all", e.g. 3 5): ');
+    if (answer === undefined) return;
+    const clones = parseCloneWords(answer);
+    if (clones === undefined) throw new CliError(`not clone numbers: ${answer}`);
+    argv = [...argv, ...clones];
+    console.log(`\nhangar ${argv.join(' ')}\n`);
+  }
+  const result = run(hangar.paths.bin, ['--hangar', hangar.root, ...argv], {
     inherit: true,
     cwd: hangar.root,
   });
