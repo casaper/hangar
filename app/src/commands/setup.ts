@@ -30,10 +30,9 @@ import {
   hangarSettingsPath,
 } from '../hangar-files.ts';
 import { usesBitbucket } from '../bitbucket.ts';
-import { pathsFor } from '../hangar.ts';
 import { hangarOwnSecretVariables } from '../secrets.ts';
 import type { SecretVariable } from '../config/schema.ts';
-import { claudeDir, tildify } from '../user-paths.ts';
+import { tildify } from '../user-paths.ts';
 import { blank, fail, heading, note, ok, step, warn } from '../ui.ts';
 
 /**
@@ -619,14 +618,9 @@ export const setup = async (root: string, opts: SetupOptions): Promise<void> => 
   const schema = configJsonSchemaText();
   const schemaPath = join(root, jsonSchemaFileName);
   const secretsPath = join(root, '.env.shared');
-  /*
-   * The settings file needs a `Hangar`, which does not exist until the config is on disk -- so it
-   * is rendered from the answers rather than from a loaded hangar. `pathsFor` is a pure function
-   * of its arguments precisely so this is possible before anything has been written.
-   */
-  const paths = pathsFor(root, answers.id, '.env.shared', claudeDir);
+  // Rendered from the root alone: no `Hangar` exists until the config is on disk.
   const settingsFile = hangarSettingsPath(root);
-  const settingsBody = hangarSettingsContent(root, paths.memory);
+  const settingsBody = hangarSettingsContent(root);
 
   /*
    * Validate the rendered YAML BEFORE printing or writing it, and in memory.

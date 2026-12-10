@@ -1,10 +1,10 @@
 #!/bin/sh
 # Status line for a hangar-root session, reached BY NAME so no settings file needs a home path.
 #
-# `.claude/modes/{ops,dev}.settings.json` are tracked -- they are operator mode's permission
-# boundary, and generating them would let operator mode rewrite its own boundary through the
-# `hangar doctor` it is allowed to run. So their one machine-specific line had to stop being
-# machine-specific instead. They now say `hangar-statusline ops`, and this resolves the rest.
+# `.claude/modes/hangar.settings.json` is tracked -- it is the mode's permission list, and
+# generating it would let a session rewrite its own permissions through `hangar doctor --fix`.
+# So its one machine-specific line had to stop being machine-specific instead. It says
+# `hangar-statusline hangar`, and this resolves the rest.
 #
 # Why a name on PATH is safe here, when the clone hooks deliberately refuse the same assumption:
 # `bin/hangar-statusline` is reachable only because direnv ran `PATH_add bin` -- and so is
@@ -23,7 +23,7 @@
 #   - `$CLAUDE_PROJECT_DIR` is NOT exported to tool subprocesses (checked: unset, while
 #     CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and friends are set), so it is hook-scoped and was never
 #     a candidate for a settings file.
-# Verify the way a human can: run `claude` at the hangar root, look for the badge in each tab.
+# Verify the way a human can: run `claude` at the hangar root and look for the badge.
 #
 # Resolved from this script's own location and never from $PWD -- the rule bin/hangar follows
 # too, and what makes this work from any directory in the hangar.

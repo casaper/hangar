@@ -1,25 +1,25 @@
 #!/bin/sh
-# A bare `claude` in the hangar: operator mode at the root, developer mode in `app/`.
+# A bare `claude` at the hangar root: the hangar mode.
 #
-# A mode is not a feature of Claude Code; it is four flags -- `--settings <mode>.settings.json`,
-# `--append-system-prompt-file <mode>.md`, `--mcp-config mcp.json` and `-n "hangar <mode>"` --
-# plus the directory the session starts in. This file is the ONE place those four are written:
-# `hangar up`'s two mode tabs run it by absolute path from the right directory, so a tab and a
-# `claude` typed by hand are the same launch. The mode is a function of the directory and of
-# nothing else.
+# A mode is not a feature of Claude Code; it is four flags -- `--settings hangar.settings.json`,
+# `--append-system-prompt-file hangar.md`, `--mcp-config mcp.json` and `-n hangar` -- plus the
+# directory the session starts in. This file is the ONE place those four are written: `hangar
+# up`'s Claude windows run it by absolute path from the root, so a window and a `claude` typed by
+# hand are the same launch. Whether a session gets the mode is a function of the directory and
+# of nothing else.
 #
 # The four come FIRST and the caller's arguments after them, and that ordering is the whole of
-# what resuming into a mode is: `claude --resume <id>` typed at the root comes back under
-# operator's permissions, remit and tools. Reversed, it would come back wearing the badge of a
-# mode whose rules it does not have -- the failure that looks exactly like success.
+# what resuming into the mode is: `claude --resume <id>` typed at the root comes back under the
+# mode's permissions, remit and tools. Reversed, it would come back wearing the badge of a mode
+# whose rules it does not have -- the failure that looks exactly like success.
 #
 # ## When it hands to the real binary untouched
 #
-# - **Anywhere but exactly the root or exactly `app/`.** Exact equality, because every clone is
-#   inside the hangar, and `app/src` is not where developer mode loads `app/CLAUDE.md` from.
-# - **Inside a Claude Code session (`$CLAUDECODE`).** Otherwise an operator session's Bash call
-#   `cd app && claude -p ...` would start itself a session under developer mode's rules -- an
-#   escalation no editable permission list can close. This test cannot be edited away by one.
+# - **Anywhere but exactly the root.** Exact equality, because every clone is inside the hangar
+#   and `app/` is too: a `claude` there is plain Claude Code.
+# - **Inside a Claude Code session (`$CLAUDECODE`).** A session's Bash call `claude -p ...` gets
+#   no mode, so no mode session can start another under rules it chose. This test cannot be
+#   edited away by a permission list.
 # - **For a subcommand, `--version` or `--help`**, decided on the FIRST word only. So a prompt
 #   that happens to start with a subcommand's name -- `claude update the README` -- reaches
 #   `claude update`. That is accepted, not an oversight: anything smarter is a parser of
@@ -27,7 +27,7 @@
 #
 # Every one of those UNSETS `HANGAR_MODE`. A mode session exports it, its Bash children inherit
 # it, and the status line reads it -- so a bare `claude` started from inside a mode session
-# would otherwise wear that mode's badge with none of its rules.
+# would otherwise wear the mode's badge with none of its rules.
 #
 # ## Why a file on PATH, and why in this directory
 #
@@ -36,7 +36,7 @@
 # every clone's own `.envrc.private` repeats only `PATH_add <hangar>/bin`, because that is how
 # `hangar` is reached from inside a clone. So a `claude` in `bin/` would have been on PATH in
 # every clone shell too, where `terminal.tabs[]`'s default `command: 'claude'` starts each
-# clone's own session. `app/` has no `.envrc` of its own, so the root's reaches it.
+# clone's own session.
 #
 # The directory test is still not redundant with that split: a tmux SERVER inherits the
 # environment of whatever started it, so -- measured -- a clone window's `command: 'claude'`
@@ -55,7 +55,7 @@ here="$(pwd -P)"
 # The real binary, with THIS file skipped so it can never resolve to itself. `-ef` (same file)
 # rather than comparing the directory as a string: PATH may spell this directory through a
 # symlink or with a trailing slash, and a string mismatch would make `real` the shim itself,
-# which in a mode directory re-execs itself for ever.
+# which at the root re-execs itself for ever.
 real=''
 IFS=:
 for dir in $PATH; do
@@ -73,9 +73,7 @@ fi
 
 mode=''
 if [ "$here" = "$hangar" ]; then
-    mode=ops
-elif [ "$here" = "$hangar/app" ]; then
-    mode=dev
+    mode=hangar
 fi
 
 if [ -n "${CLAUDECODE:-}" ]; then
@@ -115,4 +113,4 @@ if [ -n "$named" ]; then
 fi
 exec "$real" --settings "$modes/$mode.settings.json" \
     --append-system-prompt-file "$modes/$mode.md" \
-    --mcp-config "$modes/mcp.json" -n "hangar $mode" "$@"
+    --mcp-config "$modes/mcp.json" -n "$mode" "$@"

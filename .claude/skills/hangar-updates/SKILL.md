@@ -110,7 +110,7 @@ make a bump fit without asking: that is a code change wearing a `chore` label.
 
 ## 5. Commit
 
-One commit, straight to `main` (dev mode's rule). The type is `chore(deps)`.
+One commit, straight to `main` (the hangar mode's rule). The type is `chore(deps)`.
 
 ```
 chore(deps): Take dotenv 18.0.8 and the undici 7.30.1 advisory fix

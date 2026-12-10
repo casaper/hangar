@@ -297,11 +297,7 @@ export const golden = (hangar: Hangar, opts: GoldenOptions): void => {
    * somebody notices a badge missing or a session naming the wrong ports.
    */
   for (const [name, path, content] of [
-    [
-      'settings.json',
-      hangarSettingsPath(hangar.root),
-      hangarSettingsContent(hangar.root, hangar.paths.memory),
-    ],
+    ['settings.json', hangarSettingsPath(hangar.root), hangarSettingsContent(hangar.root)],
     ['CLAUDE.local.md', hangarClaudeLocalMdPath(hangar.root), hangarClaudeLocalMdContent(hangar)],
     ['tmp.git', storeGitFencePath(hangar.paths.tmp), STORE_GIT_FENCE_CONTENT],
   ] as const) {

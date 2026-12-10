@@ -15,23 +15,21 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 /**
- * `.local/bin/claude`: a bare `claude` is operator mode at the hangar root, developer mode in
- * `app/`, and the real binary everywhere else.
+ * `.local/bin/claude`: a bare `claude` is the hangar mode at the hangar root, and the real binary
+ * everywhere else.
  *
- * A shell file no builder renders and no capture holds, and it is the one place a mode's four
- * flags are written -- `hangar up`'s tabs run it too. So the ordering that makes a resume land IN
- * its mode is tested here, by running the file: a copy of it in a temp hangar, with a fake
- * `claude` behind it that prints the argv it was handed and the `HANGAR_MODE` it saw.
+ * A shell file no builder renders and no capture holds, and it is the one place the mode's four
+ * flags are written -- `hangar up`'s Claude windows run it too. So the ordering that makes a
+ * resume land IN the mode is tested here, by running the file: a copy of it in a temp hangar,
+ * with a fake `claude` behind it that prints the argv it was handed and the `HANGAR_MODE` it saw.
+ *
+ * `HANGAR_SHIM_UNDER_TEST` names a scratch copy instead: the live shim runs for every `claude`
+ * typed at the root, so an edit is tested before it is moved into place.
  */
 
-const shimSource = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  '.local',
-  'bin',
-  'claude',
-);
+const shimSource =
+  process.env['HANGAR_SHIM_UNDER_TEST'] ??
+  join(dirname(fileURLToPath(import.meta.url)), '..', '..', '.local', 'bin', 'claude');
 
 const FAKE = '#!/bin/sh\nprintf "HANGAR_MODE=%s\\n" "${HANGAR_MODE-unset}"\nprintf "%s\\n" "$@"\n';
 
@@ -68,39 +66,33 @@ const runShim = (
   return { mode: (first ?? '').replace(/^HANGAR_MODE=/, ''), argv };
 };
 
-const modeFlags = (mode: string): string[] => [
+const modeFlags = (): string[] => [
   '--settings',
-  join(root, '.claude', 'modes', `${mode}.settings.json`),
+  join(root, '.claude', 'modes', 'hangar.settings.json'),
   '--append-system-prompt-file',
-  join(root, '.claude', 'modes', `${mode}.md`),
+  join(root, '.claude', 'modes', 'hangar.md'),
   '--mcp-config',
   join(root, '.claude', 'modes', 'mcp.json'),
 ];
 
-test('the hangar root is operator mode, with the mode ahead of what the caller passed', () => {
+test('the hangar root is the hangar mode, with the mode ahead of what the caller passed', () => {
   // Ahead, because that ordering is what makes `claude --resume <id>` resume INTO the mode.
   const { mode, argv } = runShim('.', ['--resume', 'abc']);
-  assert.equal(mode, 'ops');
-  assert.deepEqual(argv, [...modeFlags('ops'), '-n', 'hangar ops', '--resume', 'abc']);
-});
-
-test('app/ is developer mode', () => {
-  const { mode, argv } = runShim('app', []);
-  assert.equal(mode, 'dev');
-  assert.deepEqual(argv, [...modeFlags('dev'), '-n', 'hangar dev']);
+  assert.equal(mode, 'hangar');
+  assert.deepEqual(argv, [...modeFlags(), '-n', 'hangar', '--resume', 'abc']);
 });
 
 test('a caller who names the session keeps their name', () => {
   for (const name of [['-n', 'mine'], ['--name', 'mine'], ['--name=mine']]) {
     const { argv } = runShim('.', name);
-    assert.deepEqual(argv, [...modeFlags('ops'), ...name], name.join(' '));
+    assert.deepEqual(argv, [...modeFlags(), ...name], name.join(' '));
   }
 });
 
-test('anywhere else is the real binary, untouched -- a clone and app/src included', () => {
+test('anywhere else is the real binary, untouched -- a clone and app/ included', () => {
   // Every clone is inside the hangar, so only EXACT equality keeps a clone's own session itself.
-  for (const dir of ['clone_01', 'app/src']) {
-    const { mode, argv } = runShim(dir, ['-p', 'hi'], { HANGAR_MODE: 'ops' });
+  for (const dir of ['clone_01', 'app', 'app/src']) {
+    const { mode, argv } = runShim(dir, ['-p', 'hi'], { HANGAR_MODE: 'hangar' });
     assert.deepEqual(argv, ['-p', 'hi'], dir);
     // Unset, not passed on: a bare claude started from a mode session must not wear its badge.
     assert.equal(mode, 'unset', dir);
@@ -108,9 +100,9 @@ test('anywhere else is the real binary, untouched -- a clone and app/src include
 });
 
 test('inside a Claude Code session there is no mode to be had', () => {
-  // The escalation guard: an operator session's `cd app && claude -p` must not get dev's rules.
+  // A session's own `claude -p` must not start a session under rules of its choosing.
   for (const dir of ['.', 'app']) {
-    const { mode, argv } = runShim(dir, ['-p', 'x'], { CLAUDECODE: '1', HANGAR_MODE: 'ops' });
+    const { mode, argv } = runShim(dir, ['-p', 'x'], { CLAUDECODE: '1', HANGAR_MODE: 'hangar' });
     assert.deepEqual(argv, ['-p', 'x'], dir);
     assert.equal(mode, 'unset', dir);
   }
@@ -124,7 +116,7 @@ test('a subcommand reaches claude bare, decided on the first word alone', () => 
   // prompt whose first word is a subcommand's name IS that subcommand.
   assert.deepEqual(runShim('.', ['update', 'the', 'README']).argv, ['update', 'the', 'README']);
   // And a prompt that is not one gets the mode.
-  assert.equal(runShim('.', ['tidy', 'the', 'README']).mode, 'ops');
+  assert.equal(runShim('.', ['tidy', 'the', 'README']).mode, 'hangar');
 });
 
 test('with no real claude behind it, it says so rather than finding itself', () => {
@@ -141,18 +133,18 @@ test('the shim never finds itself, however PATH spells its directory', () => {
   /*
    * Skipping a PATH entry by comparing it with `pwd -P`'s resolved directory as a STRING misses a
    * symlinked spelling of the same directory, or a trailing slash: `real` would be the shim itself,
-   * and in a mode directory it would re-exec itself for ever.
+   * and at the root it would re-exec itself for ever.
    */
   const alias = join(root, 'shim-alias');
   symlinkSync(shimDir, alias);
   for (const spelling of [alias, `${shimDir}/`]) {
     const res = spawnSync(join(shimDir, 'claude'), [], {
-      cwd: join(root, 'app'),
+      cwd: root,
       env: { PATH: `${spelling}:${fakeDir}:/usr/bin:/bin` },
       encoding: 'utf8',
       timeout: 5000,
     });
     assert.equal(res.status, 0, `PATH ${spelling}: ${res.stderr || String(res.error)}`);
-    assert.match(res.stdout, /^HANGAR_MODE=dev\n/);
+    assert.match(res.stdout, /^HANGAR_MODE=hangar\n/);
   }
 });

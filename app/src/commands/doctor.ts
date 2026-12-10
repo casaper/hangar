@@ -1749,7 +1749,7 @@ export const doctor = (hangar: Hangar, ref: string | undefined, opts: DoctorOpti
   }
 
   const settingsFile = hangarSettingsPath(hangar.root);
-  const wantHangarSettings = hangarSettingsContent(hangar.root, hangar.paths.memory);
+  const wantHangarSettings = hangarSettingsContent(hangar.root);
   const haveHangarSettings = existsSync(settingsFile)
     ? readFileSync(settingsFile, 'utf8')
     : undefined;
@@ -1847,24 +1847,23 @@ export const doctor = (hangar: Hangar, ref: string | undefined, opts: DoctorOpti
   }
 
   /*
-   * The two mode settings files, REPORTED and never repaired.
+   * The mode's settings file, REPORTED and never repaired.
    *
    * There is deliberately NO `--fix`, and this is the one check where that is a security property
-   * rather than a limitation. `ops.settings.json`'s ~40 `allow`/`ask`/`deny` entries ARE operator
-   * mode's boundary; operator mode is denied `Edit(./.claude/modes/**)` and allowed
-   * `Bash(hangar doctor:*)`, so a repair that rewrote that file would let operator mode edit its
-   * own permission list through a command it is permitted to run. `setup` does not write them
-   * either, for the same reason.
+   * rather than a limitation. `hangar.settings.json`'s `allow`/`ask`/`deny` entries ARE the mode's
+   * permission list, and a session can run `doctor_fix` unasked, so a repair that rewrote that
+   * file would let a session edit its own permission list through a tool it is permitted to run.
+   * `setup` does not write it either, for the same reason.
    *
    * WHAT is checked changed when the value stopped naming a machine. `statusLine.command` used to
    * be an absolute path into this hangar, so a fresh clone of a published hangar carried the
    * previous owner's home directory -- and Claude Code fails silently on it, exactly like an
    * unresolvable theme: the badge simply never appeared, and a session with no badge is one whose
    * permission rules nobody can see at a glance. Fixing it meant a hand edit that then stayed
-   * modified in `git status` and conflicted on every pull, in the two files nobody should resolve
+   * modified in `git status` and conflicted on every pull, in the one file nobody should resolve
    * a conflict in carelessly.
    *
-   * It is now `hangar-statusline <mode>`, resolved on PATH, so both files are byte-identical on
+   * It is now `hangar-statusline hangar`, resolved on PATH, so the file is byte-identical on
    * every machine and that whole cost is gone. This row therefore no longer asks "does this
    * absolute path exist here". It asks whether the command is the expected one, and whether
    * `bin/hangar-statusline` is present and executable in THIS hangar -- which is what a partial
@@ -1881,28 +1880,27 @@ export const doctor = (hangar: Hangar, ref: string | undefined, opts: DoctorOpti
     }
   };
 
-  for (const mode of ['ops', 'dev'] as const) {
-    const path = join(hangar.root, '.claude', 'modes', `${mode}.settings.json`);
-    if (!existsSync(path)) continue;
-    const want = `hangar-statusline ${mode}`;
-    const command = readModeStatusLine(path);
-    if (command === want) {
-      if (executable(launcher)) continue;
+  const modeSettings = join(hangar.root, '.claude', 'modes', 'hangar.settings.json');
+  const want = 'hangar-statusline hangar';
+  const command = existsSync(modeSettings) ? readModeStatusLine(modeSettings) : want;
+  if (command === want) {
+    if (!executable(launcher)) {
       problem(
         `${tildify(launcher)} is missing or not executable, so \`${want}\` resolves to nothing`,
       );
       note('Claude Code fails SILENTLY on it: the badge never appears. `chmod +x` or restore it.');
-      continue;
     }
+  } else {
+    const path = modeSettings;
     problem(
       `${tildify(path)}: statusLine.command ${
         command === undefined ? 'is missing' : `is \`${command}\``
       }, expected \`${want}\``,
     );
     /*
-     * A `sed` rather than a repair: `--fix` must never write this file (operator mode can run
-     * `doctor` and this file is what constrains it), but nothing stops us handing over the exact
-     * edit. `|` as the delimiter, because the value this replaces was a path.
+     * A `sed` rather than a repair: `--fix` must never write this file (a session can run
+     * `doctor_fix` and this file is what constrains it), but nothing stops us handing over the
+     * exact edit. `|` as the delimiter, because the value this replaces was a path.
      *
      * Written to a temp file and moved, NOT `sed -i`. In-place editing is the one sed flag the
      * GNU and BSD versions spell incompatibly (`-i` versus `-i ''`), and this hangar's own
@@ -1912,7 +1910,7 @@ export const doctor = (hangar: Hangar, ref: string | undefined, opts: DoctorOpti
      */
     note(`  sed 's|"command": ".*statusline.*"|"command": "${want}"|' ${path} > ${path}.tmp \\`);
     note(`    && mv ${path}.tmp ${path}`);
-    note("Not repairable on purpose: that file is operator mode's permission boundary.");
+    note("Not repairable on purpose: that file is the hangar mode's permission list.");
   }
 
   /*

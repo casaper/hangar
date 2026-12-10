@@ -1,6 +1,5 @@
 {
-  "autoMemoryDirectory": "%HOME%/.claude/wt-memory",
-  "plansDirectory": "plans",
+  "plansDirectory": ".claude/plans",
   "statusLine": {
     "type": "command",
     "command": "%HANGAR%/.claude/modes/statusline.sh"

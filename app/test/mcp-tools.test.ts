@@ -22,29 +22,28 @@ import {
  * **This is the half a golden capture cannot reach and the half with a security consequence.**
  * Claude Code sessions here start in `auto`, where an MCP tool matching NO rule is not prompted
  * for -- a classifier decides. So a tool added to the table and forgotten in
- * `ops.settings.json` is not a tool that fails safe; it is one that runs. The enumeration is
+ * `hangar.settings.json` is not a tool that fails safe; it is one that runs. The enumeration is
  * therefore a test rather than a convention.
  *
  * The other direction -- a COMMAND with no tool -- fails differently and is left to a line on
  * stderr when the server starts: a missing tool is visible the moment somebody looks for it,
- * and refusing to serve would take operator mode's whole surface away over an omission made in
- * the other tab.
+ * and refusing to serve would take every hangar session's surface away over one omission.
  *
- * `ops.settings.json` is tracked and byte-identical on every machine, which is what makes
+ * `hangar.settings.json` is tracked and byte-identical on every machine, which is what makes
  * reading it here portable. It is reached relative to this file, never to a home directory.
  */
 
-const opsSettings = JSON.parse(
-  readFileSync(new URL('../../.claude/modes/ops.settings.json', import.meta.url), 'utf8'),
+const modeSettings = JSON.parse(
+  readFileSync(new URL('../../.claude/modes/hangar.settings.json', import.meta.url), 'utf8'),
 ) as { permissions: { allow?: string[]; ask?: string[]; deny?: string[] } };
 
 const lists = {
-  allow: opsSettings.permissions.allow ?? [],
-  ask: opsSettings.permissions.ask ?? [],
-  deny: opsSettings.permissions.deny ?? [],
+  allow: modeSettings.permissions.allow ?? [],
+  ask: modeSettings.permissions.ask ?? [],
+  deny: modeSettings.permissions.deny ?? [],
 };
 
-test('every tool is named by exactly one of operator mode’s three lists', () => {
+test('every tool is named by exactly one of the hangar mode’s three lists', () => {
   for (const exposure of EXPOSURES) {
     const rule = permissionRule(exposure.name);
     const holding = (['allow', 'ask', 'deny'] as const).filter((key) => lists[key].includes(rule));
@@ -59,7 +58,7 @@ test('every tool is named by exactly one of operator mode’s three lists', () =
   }
 });
 
-test('operator mode names no tool that does not exist', () => {
+test('the hangar mode names no tool that does not exist', () => {
   const known = new Set(EXPOSURES.map((e) => permissionRule(e.name)));
   for (const [key, rules] of Object.entries(lists)) {
     for (const rule of rules) {
@@ -105,18 +104,22 @@ test('the table is internally consistent', () => {
   }
 });
 
-test('operator mode denies every spelling of the commands that start or end the mode pair', () => {
+test('the commands that start and end the hangar session have no tool and no allow rule', () => {
   /*
-   * They have no tool, so the table test above never looks at them -- and the Bash path is the
-   * one that remains. `up --restart dev` would let an operator session start itself a
-   * developer session; `down` ends every session in the hangar. A rename that forgot the deny
-   * list would leave every other check here green.
+   * Both refuse under `$CLAUDECODE`, so a tool could only fail, and `down` would end the
+   * session that called it. They have no tool, so the table test above never looks at them --
+   * and an allow rule on the Bash path would be the one way to run them unasked if that refusal
+   * were ever loosened.
    */
   for (const name of ['up', 'down']) {
     assert.ok(NOT_EXPOSED.includes(name), `${name} has no tool`);
     for (const rule of [`Bash(hangar ${name})`, `Bash(hangar ${name}:*)`])
-      assert.ok(lists.deny.includes(rule), `ops.settings.json denies ${rule}`);
+      assert.ok(!lists.allow.includes(rule), `hangar.settings.json allows ${rule}`);
   }
+  // The one deny pair, beside its guard hook.
+  const shell = ['hangar', 'ex' + 'ec'].join(' ');
+  for (const rule of [`Bash(${shell})`, `Bash(${shell}:*)`])
+    assert.ok(lists.deny.includes(rule), `hangar.settings.json denies ${rule}`);
 });
 
 test('a preview and the command it previews are two tools, never one flag', () => {

@@ -3,7 +3,7 @@ import type { CommandUnknownOpts, Option } from '@commander-js/extra-typings';
 import { CliError } from '../exec.ts';
 
 /**
- * Which `hangar` commands operator mode may reach as MCP tools, and how each one is spelled.
+ * Which `hangar` commands the hangar mode may reach as MCP tools, and how each one is spelled.
  *
  * ## Why a table and not the commander registry alone
  *
@@ -52,11 +52,13 @@ export type Exposure = {
    * one be promised on purpose.
    */
   readonly shows?: readonly string[];
-  /** `false` puts it in operator mode's `allow` list; `true` puts it in `ask`. */
+  /** `false` puts it in the hangar mode's `allow` list; `true` puts it in `ask`. */
   readonly acts: boolean;
   /**
-   * An acting tool the operator has chosen to run unasked, so it sits in `allow` beside the
-   * reports. Only meaningful with `acts: true`; the schema still refuses `dry-run`.
+   * An acting tool the user has chosen to run unasked, so it sits in `allow` beside the
+   * reports. Only meaningful with `acts: true`; the schema still refuses `dry-run`. What stays in
+   * `ask` is what ends a live session, deletes, reinstalls, rewrites the hangar's own setup or
+   * reaches the forge -- the rest is reversible, and a prompt on it is noise.
    */
   readonly preapproved?: boolean;
   /** Prepended to the registry's own text when the fixed flags change what the command means. */
@@ -96,15 +98,20 @@ const ideExposures: readonly Exposure[] = IDE_KINDS.flatMap((kind) => [
     acts: false,
     lede: previewLede,
   },
-  { name: `ide_${kind}_sync`, path: ['ide', kind, 'sync'], hides: [PREVIEW], acts: true },
+  {
+    name: `ide_${kind}_sync`,
+    path: ['ide', kind, 'sync'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
 ]);
 
 /**
  * The whole tool surface.
  *
  * **These commands are deliberately absent, and the Bash denials stay in force beside them:**
- * `claude` is operator mode's escalation boundary -- `ops.settings.json` denies it and the
- * command itself refuses when `$CLAUDECODE` is set; `dev golden` is a hidden
+ * `up` and `down` refuse when `$CLAUDECODE` is set, so a tool could only fail; `dev golden` is a hidden
  * maintainer command whose whole interface contract is that nothing about them is promised to
  * an operator; `jira hook` is a `PreToolUse` hook rather than a command, with a fail-open
  * contract a tool call would defeat; `key` is the far end of a tmux key; `mcp` is this server;
@@ -342,7 +349,7 @@ export const EXPOSURES: readonly Exposure[] = [
   { name: 'setup_preview', path: ['setup'], fixed: [PREVIEW], acts: false, lede: previewLede },
 
   // ---- acts -------------------------------------------------------------------------------
-  { name: 'sync', path: ['sync'], hides: [PREVIEW], acts: true },
+  { name: 'sync', path: ['sync'], hides: [PREVIEW], acts: true, preapproved: true },
   {
     name: 'checkout_default',
     path: ['checkout-default'],
@@ -351,8 +358,8 @@ export const EXPOSURES: readonly Exposure[] = [
     preapproved: true,
   },
   { name: 'open', path: ['open'], hides: [PREVIEW], acts: true, preapproved: true },
-  { name: 'jira_plan', path: ['jira-plan'], hides: [PREVIEW], acts: true },
-  { name: 'edit', path: ['edit'], hides: [PREVIEW], acts: true },
+  { name: 'jira_plan', path: ['jira-plan'], hides: [PREVIEW], acts: true, preapproved: true },
+  { name: 'edit', path: ['edit'], hides: [PREVIEW], acts: true, preapproved: true },
   { name: 'close', path: ['close'], fixed: ['--wait'], hides: [PREVIEW], acts: true },
   {
     name: 'servers_start_preview',
@@ -361,7 +368,13 @@ export const EXPOSURES: readonly Exposure[] = [
     acts: false,
     lede: previewLede,
   },
-  { name: 'servers_start', path: ['servers', 'start'], hides: [PREVIEW], acts: true },
+  {
+    name: 'servers_start',
+    path: ['servers', 'start'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
   {
     name: 'servers_kill_preview',
     path: ['servers', 'kill'],
@@ -377,18 +390,24 @@ export const EXPOSURES: readonly Exposure[] = [
     acts: false,
     lede: previewLede,
   },
-  { name: 'servers_prune', path: ['servers', 'prune'], hides: [PREVIEW], acts: true },
+  {
+    name: 'servers_prune',
+    path: ['servers', 'prune'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
   { name: 'reload', path: ['reload'], hides: [PREVIEW], acts: true },
   { name: 'install', path: ['install'], hides: [PREVIEW], acts: true },
   /*
-   * `acts: true` here is a boundary rather than a copy of `install`'s row, and the difference is
-   * what it blesses. `install` runs the commands `repo.install[]` DECLARES -- a fixed list in a
-   * config file. `allow` approves whatever is in an `.envrc` right now, and `.envrc` is tracked,
-   * so a clone session can author the file its own next `cd` will execute. The `ask` rule in
-   * `.claude/modes/ops.settings.json` is where that gets a human; nothing about the schema can.
+   * Pre-approved by the user's choice, and what that blesses is worth knowing: `install` runs
+   * the commands `repo.install[]` DECLARES, a fixed list in a config file, while `allow`
+   * approves whatever is in a clone's `.envrc` right now -- and `.envrc` is tracked, so a clone
+   * session can author the file its own next `cd` will execute. Moving this back to `ask` is
+   * the one-line change if that ever matters more than the prompt.
    */
-  { name: 'allow', path: ['allow'], hides: [PREVIEW], acts: true },
-  { name: 'add_clone', path: ['add-clone'], shows: ['--remote'], acts: true },
+  { name: 'allow', path: ['allow'], hides: [PREVIEW], acts: true, preapproved: true },
+  { name: 'add_clone', path: ['add-clone'], shows: ['--remote'], acts: true, preapproved: true },
   /*
    * `--force` is the one flag in this CLI whose own help says the loss is NOT recoverable, and
    * `remove-clone` asks no question a tool's missing tty could decline -- its guards are
@@ -397,34 +416,71 @@ export const EXPOSURES: readonly Exposure[] = [
    * thing a person types.
    */
   { name: 'remove_clone', path: ['remove-clone'], hides: ['--force'], acts: true },
-  { name: 'colours_change', path: ['colours', 'change'], acts: true },
-  { name: 'colours_sync', path: ['colours', 'sync'], hides: [PREVIEW, '--check'], acts: true },
+  { name: 'colours_change', path: ['colours', 'change'], acts: true, preapproved: true },
+  {
+    name: 'colours_sync',
+    path: ['colours', 'sync'],
+    hides: [PREVIEW, '--check'],
+    acts: true,
+    preapproved: true,
+  },
   {
     name: 'doctor_fix',
     path: ['doctor'],
     fixed: ['--fix'],
     acts: true,
+    preapproved: true,
     lede: "Writes into every clone's working directory. `doctor` is the report.",
   },
-  { name: 'tmp_merge', path: ['tmp', 'merge'], hides: [PREVIEW], acts: true },
-  { name: 'plans_collect', path: ['plans', 'collect'], hides: [PREVIEW], acts: true },
-  { name: 'plans_stamp', path: ['plans', 'stamp'], hides: [PREVIEW], acts: true },
+  { name: 'tmp_merge', path: ['tmp', 'merge'], hides: [PREVIEW], acts: true, preapproved: true },
+  {
+    name: 'plans_collect',
+    path: ['plans', 'collect'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
+  {
+    name: 'plans_stamp',
+    path: ['plans', 'stamp'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
   /*
    * All three move what every command derives for a clone's ports, and `unpin` and `take` are the
    * first half of moving a clone's dev servers -- which is a human's decision about a clone that may be busy.
    */
-  { name: 'ports_pin', path: ['ports', 'pin'], hides: [PREVIEW], acts: true },
-  { name: 'ports_unpin', path: ['ports', 'unpin'], hides: [PREVIEW], acts: true },
-  { name: 'ports_take', path: ['ports', 'take'], hides: [PREVIEW], acts: true },
+  { name: 'ports_pin', path: ['ports', 'pin'], hides: [PREVIEW], acts: true, preapproved: true },
+  {
+    name: 'ports_unpin',
+    path: ['ports', 'unpin'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
+  { name: 'ports_take', path: ['ports', 'take'], hides: [PREVIEW], acts: true, preapproved: true },
   /*
    * `skills sync` writes OUTSIDE the hangar, into `~/.claude/skills` -- the one place a hangar
    * touches that it cannot namespace, since a skill's directory name is what makes it shadow.
    * It refuses a link belonging to another hangar rather than replacing it, but what it changes
-   * is which skills every session on this machine loads, in every repo. That is worth a human.
+   * is which skills every session on this machine loads, in every repo.
    */
-  { name: 'skills_sync', path: ['skills', 'sync'], hides: [PREVIEW], acts: true },
-  { name: 'bookmarks_sync', path: ['bookmarks', 'sync'], hides: [PREVIEW], acts: true },
-  { name: 'teach_rg', path: ['teach-rg'], hides: [PREVIEW], acts: true },
+  {
+    name: 'skills_sync',
+    path: ['skills', 'sync'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
+  {
+    name: 'bookmarks_sync',
+    path: ['bookmarks', 'sync'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
+  { name: 'teach_rg', path: ['teach-rg'], hides: [PREVIEW], acts: true, preapproved: true },
   /*
    * `--no-describe` is FIXED on both, which is a limit on the tool rather than on the command.
    *
@@ -455,16 +511,16 @@ export const EXPOSURES: readonly Exposure[] = [
     name: 'pr_target_set',
     path: ['pr', 'target'],
     acts: true,
+    preapproved: true,
     lede: "Sets (`set`) or clears (`clear`) the PR target stored in the clone's own git config. Local only; `pr_target` is the report.",
   },
   // Publishes, like the two above -- and both of them now push too, before they write.
   { name: 'push', path: ['push'], hides: [PREVIEW], acts: true },
-  { name: 'browse', path: ['browse'], hides: [PREVIEW], acts: true },
+  { name: 'browse', path: ['browse'], hides: [PREVIEW], acts: true, preapproved: true },
   /*
-   * `setup` is exposed rather than left out, and that CLOSES a gap rather than opening one.
-   * `modes.md` records it as escalation-adjacent and unlisted: operator mode denies
-   * `Bash(hangar up)` and `Bash(hangar dev)` but has never named `hangar setup`, so
-   * `setup --force` sits behind one generic prompt today. As a tool it has a rule of its own.
+   * `setup` is exposed rather than left out, so it has a rule of its own, and it asks: it
+   * rewrites the hangar's config and root files, which is the one acting tool whose mistake
+   * changes what every other command derives.
    */
   { name: 'setup', path: ['setup'], hides: [PREVIEW], acts: true },
   {
@@ -472,6 +528,7 @@ export const EXPOSURES: readonly Exposure[] = [
     path: ['config', 'schema'],
     hides: ['--check'],
     acts: true,
+    preapproved: true,
     lede: 'Rewrites the tracked `hangar.schema.json` from the zod schema.',
   },
   ...ideExposures,
@@ -665,10 +722,8 @@ export const argvFor = (
  * The bar is high: everything else in this CLI is a tool, `setup` included -- exposed precisely
  * BECAUSE it was escalation-adjacent and unnamed. None of these is an omission.
  *
- * - **`up`** refuses whenever `$CLAUDECODE` is set,
- *   which is every tool call there will ever be, so the tool could only ever fail -- and it is
- *   the escalation boundary the mode pair exists for. A tool that cannot work, on the one
- *   command that must not, is worse than none.
+ * - **`up`** refuses whenever `$CLAUDECODE` is set, which is every tool call there will ever be,
+ *   so the tool could only ever fail.
  * - **`down`** refuses under `$CLAUDECODE` for the same reason, and would end the session that
  *   called it along with every other one in the hangar.
  * - **`dev golden`** writes a capture to `-o <dir>`, and the gate is `pnpm golden`, a script that
@@ -685,7 +740,7 @@ export const argvFor = (
  * `mcp` is this server, which has no business calling itself.
  *
  * - **`catch-up`** rebases the clone the CALLING session is in and hands the conflicts back to
- *   that session, which resolves them with its own repo's tooling. Operator mode is in no clone,
+ *   that session, which resolves them with its own repo's tooling. A hangar-root session is in no clone,
  *   so a tool would be a command that can only refuse, and a clone session reaches it through
  *   Bash, from the skill the developer invoked.
  * - **`key …`** is the far end of a tmux key in a clone's session: it reports onto the bar of
@@ -721,7 +776,7 @@ export const NOT_EXPOSED: readonly string[] = [
  * differently: an exposure with no permission rule is silently classifier-approved, which is a
  * security consequence and gets a test; a command with no exposure is a tool that is merely
  * missing, which is visible the moment somebody looks for it. Refusing to start would take
- * operator mode's whole tool surface away over a developer's omission in the other tab.
+ * every hangar session's whole tool surface away over one omission.
  */
 export const unexposedCommands = (program: CommandUnknownOpts): string[] => {
   const exposed = new Set(EXPOSURES.map((e) => e.path.join(' ')));
