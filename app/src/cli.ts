@@ -1069,6 +1069,8 @@ pr.command('update')
   .option('--keep-body', 'leave the description as it is')
   .option('--draft', 'mark it a draft')
   .option('--ready', 'mark it ready for review')
+  .option('--add-reviewers', 'add forge.readyReviewers to its reviewers')
+  .option('--move-ticket', "move the branch's ticket to tracker.reviewStatus afterwards")
   .option('--no-describe', 'refuse instead of writing a missing or out-of-date description')
   .option('--include-busy', 'write a description in a clone that has a live session')
   .option('-y, --yes', 'do not ask before rewriting it')
@@ -1423,8 +1425,12 @@ key
   .command('pr')
   .description("Rewrite the branch's pull request, or open one when it has none -- no confirmation")
   .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .option(
+    '--ready',
+    'only for a branch that has a pull request: also mark it ready, add the reviewers, move the ticket',
+  )
   .option('-n, --dry-run', 'say what would be opened or changed, change nothing')
-  .action(async (clone: string, options: { dryRun?: boolean }) => {
+  .action(async (clone: string, options: { dryRun?: boolean; ready?: boolean }) => {
     await holdOnFailure(() => keyPr(requireHangar(), clone, options));
   });
 

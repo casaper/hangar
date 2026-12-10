@@ -76,6 +76,14 @@
         "prDescriptionPrompt": {
           "type": "string",
           "minLength": 1
+        },
+        "readyReviewers": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\{[0-9a-fA-F-]+\\}$"
+          }
         }
       },
       "required": [
@@ -114,6 +122,11 @@
         "branchConfigKey": {
           "type": "string",
           "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+        },
+        "reviewStatus": {
+          "default": "In Review",
+          "type": "string",
+          "minLength": 1
         },
         "cache": {
           "default": {

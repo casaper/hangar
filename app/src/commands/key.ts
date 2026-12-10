@@ -526,7 +526,7 @@ export const keyBg = async (
 export const keyPr = async (
   hangar: Hangar,
   ref: string,
-  opts: { readonly dryRun?: boolean | undefined } = {},
+  opts: { readonly dryRun?: boolean | undefined; readonly ready?: boolean | undefined } = {},
 ): Promise<void> => {
   const clone = requireClone(hangar, ref);
   const branch = currentBranch(clone.path);
@@ -538,6 +538,21 @@ export const keyPr = async (
     );
   }
   const asked = { yes: true, dryRun: opts.dryRun };
+  if (opts.ready === true) {
+    if (lookup.pullRequests.length === 0) {
+      throw new CliError(
+        `${clone.name}: ${branch} has no pull request to mark ready`,
+        'Open it with update-pr first.',
+      );
+    }
+    await prUpdate(hangar, clone.name, {
+      ...asked,
+      ready: true,
+      addReviewers: true,
+      moveTicket: true,
+    });
+    return;
+  }
   if (lookup.pullRequests.length > 0) await prUpdate(hangar, clone.name, asked);
   else await prCreate(hangar, clone.name, asked);
 };

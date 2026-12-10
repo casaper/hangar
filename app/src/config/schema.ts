@@ -118,6 +118,17 @@ const forgeSchema = z.strictObject({
    * for a hangar whose agent writes descriptions some other way to stop.
    */
   prDescriptionPrompt: z.string().min(1).optional(),
+  /**
+   * The Bitbucket account UUIDs (`{...}`, braces included) that the pull-request update command's
+   * `--add-reviewers` adds as reviewers; they are listed at
+   * `https://api.bitbucket.org/2.0/workspaces/<workspace>/members`. Empty means the flag refuses
+   * and names this key.
+   */
+  readyReviewers: z
+    .array(
+      z.string().regex(/^\{[0-9a-fA-F-]+\}$/, 'must be a Bitbucket UUID like {…}, braces included'),
+    )
+    .default([]),
 });
 
 const envKey = z
@@ -174,6 +185,8 @@ const trackerSchema = z.strictObject({
       'must be a git config variable name: a letter, then letters, digits or -',
     )
     .optional(),
+  /** The Jira status the pull-request update command's `--move-ticket` moves a ticket to. */
+  reviewStatus: z.string().min(1).default('In Review'),
   cache: z
     .strictObject({
       ttlMinutes: z.int().min(0).default(60),

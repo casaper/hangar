@@ -326,6 +326,15 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
     vscode: 'output',
   },
   {
+    name: 'update-pr-ready',
+    does: "update-pr, and mark the pull request ready, add the configured reviewers, move its ticket to 'In Review' (no confirmation)",
+    argv: ['key', 'pr', '--ready'],
+    clone: true,
+    waits: true,
+    acts: true,
+    vscode: 'output',
+  },
+  {
     name: 'push',
     does: 'push this branch when origin lacks it or its latest commits, never forced (no confirmation)',
     argv: ['push', '-y'],

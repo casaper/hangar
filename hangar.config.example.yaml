@@ -199,6 +199,10 @@ forge:
   # a `pr…<KEY>….md` in the shared tmp/ store, or the ticket's own directory in it.
   prDescriptionPrompt: /pr-description
 
+  # Default: []. The Bitbucket account UUIDs (braces included) that the palette's `update-pr-ready`
+  # adds as reviewers; they are listed at https://api.bitbucket.org/2.0/workspaces/<workspace>/members.
+  # readyReviewers: ["{00000000-0000-0000-0000-000000000000}"]
+
 # --------------------------------------------------------------------------------------------
 # The CI server -- what `hangar ci` reads build logs from. Optional, with no default.
 # --------------------------------------------------------------------------------------------
@@ -234,6 +238,9 @@ tracker:
   # better fix. `hangar setup` derives this from the repo's own branch names.
   keyPrefixes: [DN]
   # keyPrefixes: [PROJ, OPS]
+
+  # Default: "In Review". The status `update-pr-ready` moves a branch's ticket to.
+  # reviewStatus: In Review
 
   # The git config variable that binds a branch to its ticket: `git config
   # branch.<branch>.<this>` holds a key, or `none` for work that belongs to no ticket. It
@@ -784,6 +791,7 @@ keys:
     - commit-gate
     - granular-commits
     - update-pr
+    - update-pr-ready
     - sync-branch
     - catch-up-default
     - shorten-ide-selection
