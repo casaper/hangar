@@ -212,14 +212,15 @@ expanded back as it is there.
 
 **A palette row acts only through an args prompt, because its line is read first.** `open`, `close`,
 `jira-plan`, `sync`, `catch-up`, `checkout` and `exec` carry `takes: { hint, required, asks }`;
-`doctor` and `resume` carry it with nothing to confirm. Choosing one opens fzf's own input box
+`resume` carries it with nothing to confirm. `doctor` is the one acting row that takes nothing: it
+runs `hangar doctor --fix` for every clone, because that is the line used every time. Choosing one opens fzf's own input box
 (`askLine`, so Esc cancels like it does in a picker; a plain `read` cannot), and `splitArgs` turns
 the typed line into argv: words, quotes grouping one, and everything after a bare `--` kept as ONE
 raw token so `exec`'s snippet arrives as typed. The palette prints `hangar close 3 5` and runs it
 WITHOUT `-y`. `asks` says who stands in front of it: a command that asks itself (`open`, `close`,
 `jira-plan`, `checkout`, naming the live sessions it would end) is left to, and one that never asks
 (`sync`, `catch-up`, `exec`, whose own tool paths have no terminal) gets the palette's `Run it?`.
-`required` false (`doctor`) lets an empty line run the command as it is; otherwise empty cancels.
+`required` false would let an empty line run the command as it is; today every row needs one.
 
 ## The shell window, and why running the command from inside it is normal
 
@@ -743,3 +744,25 @@ would have done it.
 One consequence of that last item is a design fact rather than a probe failure: **sessions here
 start in `auto`, not manual.** A mode that wants an acting command to stop and ask has to say so
 with an `ask` rule, which is why the risky commands and tools carry one.
+
+### The file picker connects Claude Code to the window it starts
+
+A clone's `C-b C-e` picker (`openPicked`) used to hand the path to a window and stop. When the
+window was NOT open, two things follow now:
+
+- **No restored tabs.** The extension reads the pending request at activation (`answerRequest(…,
+  true)`), and a request found there means the picker started this window, so it runs
+  `workbench.action.closeAllEditors` before opening the one file. A window that was already open
+  keeps its tabs.
+- **`/ide`, typed for the person** (`commands/ide-connect.ts`, `hangar key ide-connect`, started
+  detached because a cold VS Code takes tens of seconds). Claude Code connects an external-terminal
+  session to an IDE only at startup or on `/ide`, and the docs name no argument for it. It waits
+  for a lock file under `~/.claude/ide/` whose `workspaceFolders` hold the clone and whose pid
+  lives, then pastes `/ide`, Enter, and Enter again to choose the window.
+  **Nothing is typed unless the pane is at an empty prompt** (`claudeAtPrompt`): the second Enter
+  would also answer a permission dialog, whose default is yes. A busy session is told so on the bar
+  and left alone. An `[⧉ …]` marker beside the prompt (an IDE already connected) counts as empty,
+  and a numbered list in the reply above does not look like a dialog because only a `❯`-cursor
+  line counts; both were found by running the check against live panes.
+  The Enter that chooses the window is unverified against a real menu: the docs say "select VS
+  Code" and no more.

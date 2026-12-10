@@ -731,6 +731,7 @@ export const NOT_EXPOSED: readonly string[] = [
   'dev golden',
   'jira hook',
   'key bg',
+  'key ide-connect',
   'key edit',
   'key fetch',
   'key gate',

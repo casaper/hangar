@@ -76,7 +76,7 @@ import { prCreate, prUpdate } from './pr.ts';
  * developer who pressed the key. A clone with no session, or no server, gets stdout only: the
  * command was run by hand.
  */
-const say = (hangar: Hangar, clone: Clone, line: string): void => {
+export const say = (hangar: Hangar, clone: Clone, line: string): void => {
   console.log(line);
   run(tmuxBinary(), tmuxArgv(hangar, ['display-message', '-t', tmuxTarget(clone), line]), {
     env: scrubbedEnv(process.env),
@@ -625,6 +625,8 @@ const openPicked = (hangar: Hangar, clone: Clone, path: string): string => {
     postIdeRequest(clone, path);
     const raised = driver.launch(clone);
     if (raised?.note !== undefined) throw new CliError(raised.note);
+    // A window that was not open has no Claude Code connected to it yet; connect it once it is up.
+    if (!open) startIdeConnect(hangar, clone);
     const did = isDir ? 'revealed' : 'opened';
     return open
       ? `${clone.name}: ${did} ${path} in ${driver.label}`
@@ -639,6 +641,26 @@ const openPicked = (hangar: Hangar, clone: Clone, path: string): string => {
   const result = driver.openFile(clone, join(clone.path, path));
   if (result?.note !== undefined) throw new CliError(result.note);
   return `${clone.name}: opened ${path} in ${driver.label}`;
+};
+
+/**
+ * `key ide-connect`, detached: it waits for the window, which a picker must not sit through. Its
+ * output goes to the clone's background log, and it says how it ended on the bar.
+ */
+const startIdeConnect = (hangar: Hangar, clone: Clone): void => {
+  const dir = join(clone.path, 'tmp', BACKGROUND_LOGS);
+  mkdirSync(dir, { recursive: true });
+  const fd = openSync(join(dir, 'ide-connect.log'), 'a');
+  try {
+    spawn(hangar.paths.bin, ['--hangar', hangar.root, 'key', 'ide-connect', clone.name], {
+      cwd: clone.path,
+      env: childEnv(),
+      detached: true,
+      stdio: ['ignore', fd, fd],
+    }).unref();
+  } finally {
+    closeSync(fd);
+  }
 };
 
 /** The rows a picker offers, or the sentence that says why there are none. */

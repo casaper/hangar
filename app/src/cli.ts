@@ -62,6 +62,7 @@ import {
 } from './commands/servers.ts';
 import { status } from './commands/status.ts';
 import { teachRg } from './commands/teach-rg.ts';
+import { keyIdeConnect } from './commands/ide-connect.ts';
 import { sync } from './commands/sync.ts';
 import { catchUp } from './commands/catch-up.ts';
 import { rebranch } from './commands/rebranch.ts';
@@ -1390,6 +1391,16 @@ key
   .argument('<prompt>', 'the prompt, its tokens already filled in')
   .action(async (clone: string, entry: string, prompt: string) => {
     await keyBg(requireHangar(), clone, entry, prompt);
+  });
+
+key
+  .command('ide-connect')
+  .description(
+    "Connect the clone's Claude Code to the VS Code window the file picker just started, started by the picker",
+  )
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .action((clone: string) => {
+    keyIdeConnect(requireHangar(), clone);
   });
 
 key

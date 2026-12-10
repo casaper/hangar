@@ -133,7 +133,7 @@ const mailbox = (where) => path.join(where.clonePath, 'tmp', '.hangar-ide');
  */
 const REQUEST_TTL_MS = 2 * 60 * 1000;
 
-const answerRequest = async (where) => {
+const answerRequest = async (where, fresh = false) => {
   const file = path.join(mailbox(where), 'request.json');
   let request;
   try {
@@ -147,7 +147,12 @@ const answerRequest = async (where) => {
     await answerSelection(where, request.id);
     return;
   }
-  if (typeof request.path === 'string') await openHere(where, request.path);
+  if (typeof request.path === 'string') {
+    // A window the picker just STARTED has restored the tabs it had last time, and the person
+    // asked for one file, not the old session. A window that was already open keeps its own.
+    if (fresh) await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    await openHere(where, request.path);
+  }
 };
 
 /**
@@ -167,7 +172,7 @@ const watchMailbox = (context, where) => {
   fs.mkdirSync(dir, { recursive: true });
   const presence = path.join(dir, 'window.json');
   fs.writeFileSync(presence, `${JSON.stringify({ pid: process.pid })}\n`);
-  void answerRequest(where);
+  void answerRequest(where, true);
   const watcher = fs.watch(dir, (_event, name) => {
     if (name === 'request.json') void answerRequest(where);
   });

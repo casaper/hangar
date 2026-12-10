@@ -443,6 +443,8 @@ export type TmuxServer = {
    * answered by a character inside it.
    */
   readonly pasteInto: (paneId: string, text: string) => boolean;
+  /** What one pane shows right now, or undefined when tmux would not say. */
+  readonly capturePane: (paneId: string) => string | undefined;
   readonly killSession: (clone: Clone) => boolean;
 };
 
@@ -916,6 +918,10 @@ export const tmuxServer = (hangar: Hangar): TmuxServer => {
       tmux(['send-keys', '-t', paneId, 'Enter']).ok,
     sendKey: (paneId, key) => tmux(['send-keys', '-t', paneId, key]).ok,
     killWindow: (windowId) => tmux(['kill-window', '-t', windowId]).ok,
+    capturePane: (paneId) => {
+      const shown = tmux(['capture-pane', '-p', '-t', paneId]);
+      return shown.ok ? shown.out : undefined;
+    },
     pasteInto: (paneId, text) =>
       tmux(['set-buffer', '-b', 'hangar-paste', '--', text]).ok &&
       tmux(['paste-buffer', '-p', '-d', '-b', 'hangar-paste', '-t', paneId]).ok,
