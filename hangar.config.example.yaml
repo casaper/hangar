@@ -763,6 +763,7 @@ keys:
       prompt: /implement-pr
     - name: granular-commits
       run: session
+      releaseGate: true
       prompt: /granular-commits
     - name: catch-up-default
       run: session
@@ -787,6 +788,7 @@ keys:
     - shorten-changed-comments
     - ticket-dir-pick
     - finder-ticket-dir
+    - finder-any-dir
     - web-ticket
     - pr-web
     - servers

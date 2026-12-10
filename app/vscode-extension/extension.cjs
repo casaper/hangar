@@ -315,6 +315,7 @@ const paletteCommand = (row, output) => async (clicked, selected) => {
   const where = here();
   if (where === undefined) return outside();
   if (row.waypoint !== undefined) return pickWaypoint(where, row);
+  if (row.finderDir) return pickDirectory(where, row);
   const args = ['key', 'palette', where.clone, '--entry', row.name];
   if (row.takes !== undefined) {
     // The input box is the prompt tmux's palette draws: a suggestion arrives pre-filled and
@@ -370,6 +371,18 @@ const pickWaypoint = async (where, row) => {
   if (chosen === undefined) return;
   const n = chosen.trim().split(/\s+/)[0];
   report(await hangar(where, ['key', 'waypoint', row.waypoint, where.clone, '--choose', n]));
+};
+
+/** finder-any-dir: a QuickPick of directories, which the CLI then shows in the file manager. */
+const pickDirectory = async (where, row) => {
+  const rows = await listRows(where, ['key', 'finder-dir', where.clone, '--list']);
+  if (rows === undefined) return;
+  const chosen = await vscode.window.showQuickPick(rows, {
+    title: `Hangar: ${row.name}`,
+    placeHolder: 'a directory of this clone, or @tmp/ for the hangar’s tmp',
+  });
+  if (chosen === undefined) return;
+  report(await hangar(where, ['key', 'finder-dir', where.clone, '--choose', chosen]));
 };
 
 /** `C-k C-k` and `C-b C-s`: hand the refs to the clone's Claude Code, never pressing Enter. */

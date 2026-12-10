@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { changedRows, editRows, planRows, ticketRows, WORKSPACE_ROW } from '../src/commands/key.ts';
+import { lastPlanPath } from '../src/claude-sessions.ts';
+import {
+  ACTIVE_PLAN_MARK,
+  changedRows,
+  editRows,
+  markPlan,
+  planRows,
+  unmarkPlan,
+  ticketRows,
+  WORKSPACE_ROW,
+} from '../src/commands/key.ts';
 
 /**
  * What the pickers behind `C-b C-e`, `C-b C-t` and `C-b C-p` offer. Properties, not snapshots:
@@ -53,4 +63,26 @@ test('C-b C-p lists the newest session plan first, and the ticket plan last', ()
     'tmp/ABC-1323/plan_ABC-1323.md',
   ]);
   assert.deepEqual(planRows([], undefined), [], 'nothing to open is an empty list, not a picker');
+});
+
+test('C-b C-p leads with the session plan, marks it, and gives the plain path back', () => {
+  const plans = [
+    { path: '.claude/plans/old.md', mtimeMs: 1 },
+    { path: '.claude/plans/new.md', mtimeMs: 2 },
+  ];
+  const rows = planRows(plans, undefined, '.claude/plans/old.md');
+  assert.deepEqual(rows, ['.claude/plans/old.md', '.claude/plans/new.md']);
+  assert.deepEqual(planRows(plans, undefined, 'elsewhere.md'), planRows(plans, undefined));
+  const shown = markPlan('.claude/plans/old.md', '.claude/plans/old.md');
+  assert.ok(shown.endsWith(ACTIVE_PLAN_MARK));
+  assert.equal(unmarkPlan(shown), '.claude/plans/old.md');
+  assert.equal(markPlan('.claude/plans/new.md', '.claude/plans/old.md'), '.claude/plans/new.md');
+});
+
+test('the last planFilePath in a transcript is the active plan, and only this clone counts', () => {
+  const line = (path: string): string => `{"planFilePath":"${path}"}\n`;
+  const text = line('/h/clone_01/.claude/plans/a.md') + line('/h/clone_01/.claude/plans/b.md');
+  assert.equal(lastPlanPath(text, '/h/clone_01'), '.claude/plans/b.md');
+  assert.equal(lastPlanPath(line('/h/clone_02/.claude/plans/a.md'), '/h/clone_01'), undefined);
+  assert.equal(lastPlanPath('no plan here', '/h/clone_01'), undefined);
 });

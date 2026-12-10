@@ -257,6 +257,15 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
   report('tmp-merge', "merge the clones' shared tmp/ entries", ['tmp', 'merge'], false),
   report('doctor', 'check this clone, changing nothing', ['doctor'], true),
   {
+    name: 'finder-any-dir',
+    does: "pick any directory of this clone or of the hangar's tmp/ and show it in the file manager",
+    argv: ['key', 'finder-dir'],
+    clone: true,
+    waits: false,
+    acts: false,
+    vscode: 'line',
+  },
+  {
     name: 'pick-any-file',
     does: 'pick any file of this clone to open in VS Code, even while it has changes',
     argv: ['key', 'edit', '--all'],
@@ -323,6 +332,8 @@ export type PaletteEntry = {
   readonly prompt: string;
   readonly allowedTools?: readonly string[] | undefined;
   readonly timeoutMinutes?: number | undefined;
+  /** A session entry only: release this branch's commit gate first, when it is active. */
+  readonly releaseGate?: boolean | undefined;
 };
 
 /** The tools a `background` entry may use unasked when it names none. */

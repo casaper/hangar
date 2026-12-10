@@ -28,6 +28,7 @@ import {
   keyPr,
   keyPaste,
   keyPlan,
+  keyFinderDir,
   keyWaypoint,
   keyRun,
   keyTicket,
@@ -1286,6 +1287,20 @@ key
   .action(async (clone: string, opts: { all?: boolean }) => {
     await holdOnFailure(() => {
       keyEdit(requireHangar(), clone, { all: opts.all === true });
+    });
+  });
+
+key
+  .command('finder-dir')
+  .description(
+    "Pick any directory of a clone or of the hangar's tmp/ and show it in the file manager (palette: finder-any-dir)",
+  )
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .option('--list', "print the directories as JSON, for VS Code's QuickPick")
+  .option('--choose <row>', 'show this row without asking')
+  .action(async (clone: string, options: { list?: boolean; choose?: string }) => {
+    await holdOnFailure(() => {
+      keyFinderDir(requireHangar(), clone, options);
     });
   });
 

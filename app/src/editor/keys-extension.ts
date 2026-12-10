@@ -60,6 +60,8 @@ export type VscodePaletteCommand = {
   readonly takes?: { readonly hint: string; readonly suggest: boolean } | undefined;
   /** The row picks a waypoint in a QuickPick and opens its changes in this window. */
   readonly waypoint?: 'show' | 'diff' | undefined;
+  /** The row picks a directory in a QuickPick and shows it in the file manager. */
+  readonly finderDir?: boolean | undefined;
 };
 
 /** `show` or `diff` for the two rows that open a waypoint's changes, else undefined. PURE. */
@@ -93,6 +95,7 @@ export const vscodePaletteCommands = (
                 ? undefined
                 : { hint: c.takes.hint, suggest: c.takes.suggest !== undefined },
             waypoint: waypointModeOf(c),
+            finderDir: c.argv[0] === 'key' && c.argv[1] === 'finder-dir',
           },
         ],
   ),

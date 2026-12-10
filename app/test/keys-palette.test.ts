@@ -10,7 +10,13 @@ import {
   promptFor,
   RETIRED_KEYS,
 } from '../src/keys.ts';
-import { changedPaths, waypointRows } from '../src/commands/key.ts';
+import {
+  changedPaths,
+  dirOfRow,
+  dirRows,
+  gateIsActive,
+  waypointRows,
+} from '../src/commands/key.ts';
 import { EXPOSURES } from '../src/mcp/tools.ts';
 
 /**
@@ -88,7 +94,7 @@ test('a built-in palette command is a report, or one of the three that act on pu
     // a file, which is what its key already does.
     if (command.vscode === 'none' && command.argv[0] === 'key') continue;
     // The waypoint viewers pick one and open its diff; they change nothing either.
-    if (command.argv.slice(0, 2).join(' ') === 'key waypoint') continue;
+    if (['key waypoint', 'key finder-dir'].includes(command.argv.slice(0, 2).join(' '))) continue;
     // `browse pr`: the second word is browse's argument, not a subcommand. A flag is not part of
     // the command's name either: `servers list --all` is `servers list`.
     const name =
@@ -181,4 +187,18 @@ test('keys.paletteOrder puts its slugs first, in order, and leaves the rest wher
     ordered.slice(2),
     natural.filter((slug) => slug !== 'ship-it' && slug !== 'push'),
   );
+});
+
+test('the gate counts as active only when it locks the branch that is checked out', () => {
+  assert.equal(gateIsActive('Commit gate: ACTIVE on ABC-1 (branch x).\n  State: /h'), true);
+  assert.equal(gateIsActive('Commit gate: not active (clone_01, on x).'), false);
+  assert.equal(gateIsActive('Commit gate: locked on y, but x is checked out here.'), false);
+  assert.equal(gateIsActive('Commit gate: ARMED for ABC-1 since 2026-12-10.'), false);
+});
+
+test("finder-any-dir offers the clone's directories, then the hangar tmp ones, and resolves both", () => {
+  const rows = dirRows(['a/b/c.ts', 'a/d.ts', 'e.ts'], ['ABC-1/', 'ABC-1/attachments/']);
+  assert.deepEqual(rows, ['a/', 'a/b/', '@tmp/ABC-1/', '@tmp/ABC-1/attachments/']);
+  assert.equal(dirOfRow('a/b/', '/h/clone_01', '/h/tmp'), '/h/clone_01/a/b/');
+  assert.equal(dirOfRow('@tmp/ABC-1/', '/h/clone_01', '/h/tmp'), '/h/tmp/ABC-1/');
 });

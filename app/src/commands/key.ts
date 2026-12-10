@@ -14,10 +14,12 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { openPullRequests, repoRef } from '../bitbucket.ts';
+import { activePlanOf } from '../claude-sessions.ts';
 import { claudeBinary, runHeadlessClaude } from '../claude-headless.ts';
 import { discoverClones, requireClone, type Clone } from '../fleet.ts';
 import { CliError, run, sleepSync } from '../exec.ts';
 import { pick, pickMany } from '../fuzzy.ts';
+import { platform } from '../platform/index.ts';
 import { changedFiles, currentBranch, fetchArgs, git, gitTry, remotes } from '../git.ts';
 import type { Hangar } from '../hangar.ts';
 import { inferTicket, ticketKeyOf } from '../jira.ts';
@@ -148,6 +150,23 @@ export const gateReport = (
   clone: string,
   result: { readonly ok: boolean; readonly stdout: string; readonly stderr: string },
 ): string => `${clone}: ${firstLine(result.ok ? result.stdout : result.stderr || result.stdout)}`;
+
+/** Whether `hangar-commit-gate status` says the gate is locking THIS branch right now. PURE. */
+export const gateIsActive = (statusOutput: string): boolean =>
+  /^Commit gate: ACTIVE on /m.test(statusOutput);
+
+/**
+ * Release the clone's gate when it is active, for a palette entry that commits on the user's
+ * behalf (`releaseGate`). The press is the user's own, which is what the gate asks for; an agent
+ * running `key palette --entry` is refused by the same guard as `key gate`. Returns what it said.
+ */
+const releaseGateIfActive = (hangar: Hangar, clone: Clone): string | undefined => {
+  const gate = join(hangar.root, 'bin', 'hangar-commit-gate');
+  const status = run(gate, ['status'], { cwd: clone.path, env: childEnv() });
+  if (!status.ok || !gateIsActive(status.stdout)) return undefined;
+  const released = run(gate, ['unlock'], { cwd: clone.path, env: childEnv() });
+  return gateReport(clone.name, released);
+};
 
 /**
  * `C-b C-g`: `hangar-commit-gate toggle`, run IN the clone -- the gate finds its repository from
@@ -403,6 +422,10 @@ const runPaletteEntry = (
   const prompt = promptFor(entry.prompt, selection);
   if ('refuse' in prompt) throw new CliError(`${clone.name}: ${prompt.refuse}`);
   if (entry.run === 'session') {
+    if (entry.releaseGate === true) {
+      const said = releaseGateIfActive(hangar, clone);
+      if (said !== undefined) say(hangar, clone, said);
+    }
     keyPaste(hangar, clone.name, prompt.text, { submit: true, raw: true });
     return;
   }
@@ -567,10 +590,28 @@ export const ticketRows = (key: string, files: readonly string[]): string[] => [
 export const planRows = (
   plans: readonly { readonly path: string; readonly mtimeMs: number }[],
   ticketPlan: string | undefined,
-): string[] => [
-  ...[...plans].sort((a, b) => b.mtimeMs - a.mtimeMs).map((p) => p.path),
-  ...(ticketPlan === undefined ? [] : [ticketPlan]),
-];
+  active?: string,
+): string[] => {
+  const rows = [
+    ...[...plans].sort((a, b) => b.mtimeMs - a.mtimeMs).map((p) => p.path),
+    ...(ticketPlan === undefined ? [] : [ticketPlan]),
+  ];
+  // The plan the session is working on leads, whatever its file's age.
+  return active !== undefined && rows.includes(active)
+    ? [active, ...rows.filter((row) => row !== active)]
+    : rows;
+};
+
+/** What the plan picker shows beside the active plan; `unmarkPlan` takes it off a choice. */
+export const ACTIVE_PLAN_MARK = '   ◀ the session’s active plan';
+
+/** A plan row as the picker shows it. PURE. */
+export const markPlan = (row: string, active: string | undefined): string =>
+  row === active ? `${row}${ACTIVE_PLAN_MARK}` : row;
+
+/** The row back out of what the picker returned. PURE. */
+export const unmarkPlan = (choice: string): string =>
+  choice.endsWith(ACTIVE_PLAN_MARK) ? choice.slice(0, -ACTIVE_PLAN_MARK.length) : choice;
 
 /** Every file under `dir`, relative to it: links followed, dotfiles left out, `depth` levels. */
 const filesUnder = (dir: string, depth = 4): string[] => {
@@ -917,7 +958,7 @@ const planRowsOf = (clone: Clone): Rows => {
     key !== undefined && existsSync(join(clone.path, 'tmp', key, `plan_${key}.md`))
       ? `tmp/${key}/plan_${key}.md`
       : undefined;
-  const rows = planRows(plans, ticketPlan);
+  const rows = planRows(plans, ticketPlan, activePlanOf(clone));
   return rows.length === 0
     ? { none: `${clone.name}: no plan here -- none in .claude/plans, none for the ticket` }
     : { rows };
@@ -930,11 +971,15 @@ export const keyPlan = (
   opts: { readonly list?: boolean | undefined } = {},
 ): void => {
   const clone = requireClone(hangar, ref);
-  listOrPick(hangar, clone, planRowsOf(clone), opts, (rows) =>
-    rows.length === 1
-      ? rows[0]
-      : pick(rows, { prompt: `${clone.name} plan > `, header: 'Enter opens it · Esc cancels' }),
-  );
+  const active = activePlanOf(clone);
+  listOrPick(hangar, clone, planRowsOf(clone), opts, (rows) => {
+    if (rows.length === 1) return rows[0];
+    const chosen = pick(
+      rows.map((row) => markPlan(row, active)),
+      { prompt: `${clone.name} plan > `, header: 'Enter opens it · Esc cancels' },
+    );
+    return chosen === undefined ? undefined : unmarkPlan(chosen);
+  });
 };
 
 // ---- the runner: C-b C-n --------------------------------------------------------------------
@@ -1180,4 +1225,96 @@ export const keyPaste = (
     throw new CliError(`pasted into ${clone.name}'s Claude Code, but could not press Enter`);
   }
   say(hangar, clone, `${clone.name}: handed to Claude Code and submitted`);
+};
+
+// ---- finder-any-dir ---------------------------------------------------------------------------
+
+/** How a directory row names the hangar's shared `tmp/`, which is not inside the clone. */
+export const HANGAR_TMP_ROW = '@tmp/';
+
+/**
+ * `finder-any-dir`'s rows: every directory of the clone (git's, so no `node_modules`), then every
+ * directory under the hangar's shared `tmp/`, which holds the ticket records. PURE.
+ *
+ * A clone row is the clone-relative path with a trailing `/`; a hangar-tmp row starts `@tmp/`, so
+ * one list carries both without a second picker.
+ */
+export const dirRows = (files: readonly string[], tmpDirs: readonly string[]): string[] => {
+  const dirs = new Set<string>();
+  for (const file of files) {
+    const parts = file.split('/');
+    for (let i = 1; i < parts.length; i += 1) dirs.add(`${parts.slice(0, i).join('/')}/`);
+  }
+  return [...[...dirs].sort(), ...tmpDirs.map((dir) => `${HANGAR_TMP_ROW}${dir}`)];
+};
+
+/** The absolute directory a `dirRows` row names. PURE. */
+export const dirOfRow = (row: string, cloneRoot: string, hangarTmp: string): string =>
+  row.startsWith(HANGAR_TMP_ROW)
+    ? join(hangarTmp, row.slice(HANGAR_TMP_ROW.length))
+    : join(cloneRoot, row);
+
+/** Every directory under `dir`, relative with a trailing `/`: links followed, dotfiles left out. */
+const dirsUnder = (dir: string, depth = 3): string[] => {
+  const out: string[] = [];
+  const walk = (at: string, left: number): void => {
+    let names: string[];
+    try {
+      names = readdirSync(at).sort();
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (name.startsWith('.') || name === 'node_modules') continue;
+      const full = join(at, name);
+      try {
+        if (!statSync(full).isDirectory()) continue;
+      } catch {
+        continue; // a dangling link
+      }
+      out.push(`${relative(dir, full)}/`);
+      if (left > 0) walk(full, left - 1);
+    }
+  };
+  walk(dir, depth);
+  return out;
+};
+
+/**
+ * `finder-any-dir`: pick any directory of the clone or of the hangar's `tmp/` and show it in the
+ * file manager. `--list` prints the rows for VS Code's QuickPick and `--choose` takes one back.
+ */
+export const keyFinderDir = (
+  hangar: Hangar,
+  ref: string,
+  opts: { readonly list?: boolean | undefined; readonly choose?: string | undefined } = {},
+): void => {
+  const clone = requireClone(hangar, ref);
+  const hangarTmp = join(hangar.root, 'tmp');
+  const rows = dirRows(allFiles(clone), dirsUnder(hangarTmp));
+  if (opts.list === true) {
+    console.log(JSON.stringify(rows));
+    return;
+  }
+  const chosen =
+    opts.choose ??
+    pick(rows, {
+      prompt: `${clone.name} directory > `,
+      header: 'Enter shows it in the file manager · @tmp/ is the hangar’s tmp · Esc cancels',
+    });
+  if (chosen === undefined) return;
+  const dir = dirOfRow(chosen, clone.path, hangarTmp);
+  if (!isDir(dir)) throw new CliError(`${clone.name}: ${chosen} is not a directory`);
+  if (!platform().capabilities.openExternally || !platform().openExternally(dir)) {
+    throw new CliError(`${clone.name}: could not show ${dir}`);
+  }
+  say(hangar, clone, `${clone.name}: showing ${chosen}`);
+};
+
+const isDir = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 };

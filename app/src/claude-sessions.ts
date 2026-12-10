@@ -1,5 +1,5 @@
 import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 
 import type { Clone } from './fleet.ts';
 import { projectsDir } from './user-paths.ts';
@@ -336,4 +336,52 @@ const transcriptsFrom = (files: readonly string[]): ClaudeTranscript[] => {
     );
   }
   return found.sort((a, b) => b.modifiedAtMs - a.modifiedAtMs);
+};
+
+/**
+ * The last plan file a transcript's text names, as a path relative to `cloneRoot`, or undefined.
+ * PURE.
+ *
+ * Claude Code writes `"planFilePath":"<abs>"` into the session each time plan mode is entered or
+ * its plan is read back, so the LAST one is the plan the session is working on. A path outside
+ * the clone (another clone's plan, quoted in a prompt) is not this clone's.
+ */
+export const lastPlanPath = (text: string, cloneRoot: string): string | undefined => {
+  const found = [...text.matchAll(/"planFilePath":"([^"]+)"/g)].at(-1)?.[1];
+  if (found === undefined) return undefined;
+  const rel = relative(cloneRoot, found);
+  return rel.startsWith('..') || rel === '' ? undefined : rel;
+};
+
+/**
+ * The plan the clone's newest Claude Code session works on: read from the last 4 MB of its most
+ * recently written transcript, never the whole file (they reach 15 MB).
+ */
+export const activePlanOf = (clone: Clone): string | undefined => {
+  let newest: { file: string; mtimeMs: number } | undefined;
+  for (const dir of transcriptDirsForClone(clone)) {
+    for (const file of transcriptFilesIn(dir)) {
+      try {
+        const mtimeMs = statSync(file).mtimeMs;
+        if (newest === undefined || mtimeMs > newest.mtimeMs) newest = { file, mtimeMs };
+      } catch {
+        continue;
+      }
+    }
+  }
+  if (newest === undefined) return undefined;
+  const WINDOW = 4 * 1024 * 1024;
+  let fd: number | undefined;
+  try {
+    fd = openSync(newest.file, 'r');
+    const size = statSync(newest.file).size;
+    const start = Math.max(0, size - WINDOW);
+    const buffer = Buffer.alloc(size - start);
+    readSync(fd, buffer, 0, buffer.length, start);
+    return lastPlanPath(buffer.toString('utf8'), clone.path);
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
 };

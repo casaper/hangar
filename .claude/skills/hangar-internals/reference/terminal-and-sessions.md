@@ -1146,7 +1146,17 @@ line it runs: a chord as the first column read as noise and matched nothing a pe
 with every other row after them as it comes, so a row added later appears at the end and a slug no
 row has is ignored. It is config rather than code because the rows it interleaves include the
 hangar's own `keys.palette` entries, whose names are one repo's business. The slug of a key is
-`HangarKey.slug`, of a built-in command its `name`, of an entry its `name`. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
+`HangarKey.slug`, of a built-in command its `name`, of an entry its `name`.
+**Three palette behaviours with a reason each.** `open-plan` leads with, and marks in the picker,
+the plan the clone's newest session works on: `activePlanOf` reads the last `planFilePath` out of
+the final 4 MB of that transcript (a clone holds several unfinished plans, and the newest FILE is
+not always the session's). A `keys.palette` entry with `releaseGate: true` (session entries only)
+runs `hangar-commit-gate unlock` first when `status` says the gate is ACTIVE on this branch, which
+the `granular-commits` skill needs in order to commit at all; the press is the user's, and the
+gate's own guard still refuses an agent running `key palette --entry`. `finder-any-dir` is
+`key finder-dir`: one list of the clone's directories (git's) and the hangar `tmp/` ones
+(`@tmp/` rows), shown in the file manager; VS Code gets it as a QuickPick over `--list`/`--choose`.
+VS Code lacks only `pick-any-file` and `help-keys`, which its own Cmd+P and command palette are. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
 
 - **Command never reaches a pty.** iTerm2, Terminal.app and every macOS emulator keep it for their
   own menus, and `extended-keys` encodes Shift, Ctrl and Meta only. No tmux binding can name it.
