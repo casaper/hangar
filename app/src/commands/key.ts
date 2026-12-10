@@ -23,6 +23,7 @@ import {
   type AgentResponse,
 } from '../agent-responses.ts';
 import { requireDefaultBranch } from '../config/default-branch.ts';
+import { prTarget } from './pr-target.ts';
 import { activePlanOf, newestTranscriptFiles } from '../claude-sessions.ts';
 import { claudeBinary, runHeadlessClaude } from '../claude-headless.ts';
 import { discoverClones, requireClone, type Clone } from '../fleet.ts';
@@ -1333,6 +1334,64 @@ export const keyFinderDir = (
     throw new CliError(`${clone.name}: could not show ${dir}`);
   }
   say(hangar, clone, `${clone.name}: showing ${chosen}`);
+};
+
+// ---- target-pr-master / target-pr-to ---------------------------------------------------------
+
+/**
+ * `target-pr-to`'s rows: the default branch first, so Enter with nothing typed takes it, then
+ * every other branch origin has. The branch itself is left out: it cannot target itself. PURE.
+ */
+export const targetRows = (
+  branches: readonly string[],
+  defaultBranch: string,
+  current: string,
+): string[] => [
+  defaultBranch,
+  ...[...new Set(branches)]
+    .filter((b) => b !== defaultBranch && b !== current && b !== 'HEAD')
+    .sort(),
+];
+
+/**
+ * `key target default` stores the default branch as this branch's PR target; `key target pick`
+ * asks which branch, with the default first. Local only, as `pr target --set` is.
+ */
+export const keyTarget = (
+  hangar: Hangar,
+  ref: string,
+  mode: 'default' | 'pick',
+  opts: { readonly list?: boolean | undefined; readonly choose?: string | undefined } = {},
+): void => {
+  const clone = requireClone(hangar, ref);
+  const defaultBranch = requireDefaultBranch(hangar, { persist: true });
+  const listed = git(clone.path, [
+    'for-each-ref',
+    '--format=%(refname:short)',
+    'refs/remotes/origin',
+  ]);
+  const branches = listed.ok
+    ? listed.stdout
+        .split('\n')
+        .filter((line) => line.startsWith('origin/'))
+        .map((line) => line.slice('origin/'.length))
+    : [];
+  const rows = targetRows(branches, defaultBranch, currentBranch(clone.path));
+  if (opts.list === true) {
+    console.log(JSON.stringify(rows));
+    return;
+  }
+  const chosen =
+    mode === 'default'
+      ? defaultBranch
+      : (opts.choose ??
+        pick(rows, {
+          prompt: `${clone.name} PR target > `,
+          header: `Enter sets the target (${defaultBranch} is preselected) · Esc cancels`,
+        }));
+  if (chosen === undefined) return;
+  prTarget(hangar, clone.name, { set: chosen });
+  say(hangar, clone, `${clone.name}: PR target is ${chosen}`);
 };
 
 const isDir = (path: string): boolean => {

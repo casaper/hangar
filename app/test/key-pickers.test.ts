@@ -11,6 +11,7 @@ import {
   unmarkPlan,
   ticketRows,
   WORKSPACE_ROW,
+  targetRows,
 } from '../src/commands/key.ts';
 
 /**
@@ -85,4 +86,11 @@ test('the last planFilePath in a transcript is the active plan, and only this cl
   assert.equal(lastPlanPath(text, '/h/clone_01'), '.claude/plans/b.md');
   assert.equal(lastPlanPath(line('/h/clone_02/.claude/plans/a.md'), '/h/clone_01'), undefined);
   assert.equal(lastPlanPath('no plan here', '/h/clone_01'), undefined);
+});
+
+test('targetRows puts the default branch first and leaves the branch itself out', () => {
+  assert.deepEqual(
+    targetRows(['HEAD', 'feature-b', 'master', 'feature-a', 'feature-b', 'mine'], 'master', 'mine'),
+    ['master', 'feature-a', 'feature-b'],
+  );
 });

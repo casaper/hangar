@@ -792,6 +792,8 @@ keys:
     - granular-commits
     - update-pr
     - update-pr-ready
+    - target-pr-master
+    - target-pr-to
     - sync-branch
     - catch-up-default
     - shorten-ide-selection

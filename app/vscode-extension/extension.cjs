@@ -352,6 +352,7 @@ const paletteCommand = (row, output) => async (clicked, selected) => {
   if (where === undefined) return outside();
   if (row.waypoint !== undefined) return pickWaypoint(where, row);
   if (row.finderDir) return pickDirectory(where, row);
+  if (row.targetPick) return pickTarget(where, row);
   if (row.response !== undefined) {
     // An earlier reply of this clone's Claude Code: a QuickPick of them, then the CLI answers with
     // the text (the Hangar output channel) or opens it as markdown in this window.
@@ -435,6 +436,18 @@ const pickDirectory = async (where, row) => {
   });
   if (chosen === undefined) return;
   report(await hangar(where, ['key', 'finder-dir', where.clone, '--choose', chosen]));
+};
+
+/** target-pr-to: a QuickPick of branches, the default branch first and so preselected. */
+const pickTarget = async (where, row) => {
+  const rows = await listRows(where, ['key', 'target', 'pick', where.clone, '--list']);
+  if (rows === undefined) return;
+  const chosen = await vscode.window.showQuickPick(rows, {
+    title: `Hangar: ${row.name}`,
+    placeHolder: 'the branch to store as this branch’s PR target',
+  });
+  if (chosen === undefined) return;
+  report(await hangar(where, ['key', 'target', 'pick', where.clone, '--choose', chosen]));
 };
 
 /** `C-k C-k` and `C-b C-s`: hand the refs to the clone's Claude Code, never pressing Enter. */

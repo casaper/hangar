@@ -95,7 +95,7 @@ test('a built-in palette command is a report, or one of those that act on purpos
     if (command.vscode === 'none' && command.argv[0] === 'key') continue;
     // The waypoint viewers pick one and open its diff; they change nothing either.
     if (
-      ['key waypoint', 'key finder-dir', 'key response', 'key compare'].includes(
+      ['key waypoint', 'key finder-dir', 'key response', 'key compare', 'key target'].includes(
         command.argv.slice(0, 2).join(' '),
       )
     )

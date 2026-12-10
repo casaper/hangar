@@ -1174,6 +1174,10 @@ fetches `origin/<default branch>` (so the base is current, not as of the last sy
 references given the command asks nothing and opens the view, and an empty `ref1` means the working
 tree. **Unverified in a live window**, as is the command's behaviour on a GitLens other than 19.6;
 a window without GitLens says so instead of failing silently.
+**`target-pr-master` and `target-pr-to` write `pr target --set`'s local value** (`key target
+default|pick`): the first stores the default branch, the second is fzf over the branches origin has,
+the default branch first so Enter takes it, the branch itself left out. VS Code gets the same list as
+a QuickPick over `--list` and `--choose`. Nothing is written to the forge.
 **`update-pr-ready` is `update-pr`'s twin for a branch that already has a pull request**: `key pr
 --ready` runs the same rewrite with `--ready --add-reviewers --move-ticket`. The reviewers are
 `forge.readyReviewers` (Bitbucket UUIDs, merged into the ones the pull request has), and the ticket

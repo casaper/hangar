@@ -31,6 +31,7 @@ import {
   keyFinderDir,
   keyCompare,
   keyResponse,
+  keyTarget,
   keyWaypoint,
   keyRun,
   keyTicket,
@@ -1305,6 +1306,24 @@ key
   .action(async (clone: string, options: { list?: boolean; choose?: string }) => {
     await holdOnFailure(() => {
       keyFinderDir(requireHangar(), clone, options);
+    });
+  });
+
+key
+  .command('target')
+  .description(
+    "Store the default branch (default) or a picked branch (pick) as this branch's PR target (palette: target-pr-master, target-pr-to)",
+  )
+  .argument('<mode>', 'default or pick')
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .option('--list', "print the candidate branches as JSON, for VS Code's QuickPick")
+  .option('--choose <branch>', 'use this branch without asking')
+  .action(async (mode: string, clone: string, options: { list?: boolean; choose?: string }) => {
+    await holdOnFailure(() => {
+      if (mode !== 'default' && mode !== 'pick') {
+        throw new CliError('mode must be default or pick');
+      }
+      keyTarget(requireHangar(), clone, mode, options);
     });
   });
 
