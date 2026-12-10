@@ -99,6 +99,10 @@ hangar ports >/dev/null && hangar config validate  # a runtime smoke; dotenv, ya
 
 `pnpm test`'s summary lines start with `ℹ` (`ℹ pass 451`), not `#`.
 
+`pnpm audit` exits non-zero while any advisory's fix is still inside the floor, which is the normal
+state: read its table rather than its exit code, and keep it out of an `&&` chain that has gates
+after it.
+
 **A red gate**: find the package responsible (usually obvious from the error, else bisect the
 TAKE list), put it back with `git checkout package.json pnpm-lock.yaml`, re-apply the others,
 and `pnpm install`. Then re-gate. Report the one that failed and why. Do not change `src/` to
