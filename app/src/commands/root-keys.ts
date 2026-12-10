@@ -1,11 +1,12 @@
 import { join } from 'node:path';
 
 import { CliError, run } from '../exec.ts';
-import { askLine, pick } from '../fuzzy.ts';
+import { pick } from '../fuzzy.ts';
 import { changedFiles, git } from '../git.ts';
 import type { Hangar } from '../hangar.ts';
 import { VSCODE_FAMILY } from '../editor/kinds.ts';
 import { paletteRows, type PaletteArgs, type PaletteCommand } from '../keys.ts';
+import { askRowArgs } from '../palette-args.ts';
 import { confirm } from '../ui.ts';
 import { waitForKey, WORKSPACE_ROW } from './key.ts';
 
@@ -133,44 +134,6 @@ export const ROOT_PALETTE: readonly PaletteCommand[] = [
 export const rootPaletteRows = (): ReturnType<typeof paletteRows> =>
   paletteRows([], ROOT_PALETTE, []);
 
-/**
- * A typed line as argv: words, with single or double quotes grouping one. PURE.
- *
- * A bare `--` ends the words, and everything after it stays ONE raw token, so `exec`'s snippet
- * reaches it as typed with its own quotes intact. Undefined for an unterminated quote, so a
- * mistyped line runs nothing.
- */
-export const splitArgs = (line: string): string[] | undefined => {
-  const out: string[] = [];
-  let word = '';
-  let inWord = false;
-  let quote: string | undefined;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line.charAt(i);
-    if (quote !== undefined) {
-      if (ch === quote) quote = undefined;
-      else word += ch;
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
-      inWord = true;
-    } else if (/\s/.test(ch)) {
-      if (inWord && word === '--') {
-        const rest = line.slice(i).trim();
-        return rest === '' ? [...out, '--'] : [...out, '--', rest];
-      }
-      if (inWord) out.push(word);
-      word = '';
-      inWord = false;
-    } else {
-      word += ch;
-      inWord = true;
-    }
-  }
-  if (quote !== undefined) return undefined;
-  if (inWord) out.push(word);
-  return out;
-};
-
 /** `C-b P` in the hangar session: one report, chosen from a list, run at the hangar root. */
 export const keyRootPalette = (hangar: Hangar): void => {
   const rows = rootPaletteRows();
@@ -185,13 +148,8 @@ export const keyRootPalette = (hangar: Hangar): void => {
   if (row?.kind !== 'command') return;
   let argv = row.argv;
   if (row.takes !== undefined) {
-    const answer = askLine(
-      `${row.name ?? 'hangar'} > `,
-      `${row.takes.hint} · Enter runs it · Esc cancels`,
-    );
-    if (answer === undefined || (answer === '' && row.takes.required)) return;
-    const typed = splitArgs(answer);
-    if (typed === undefined) throw new CliError(`unterminated quote: ${answer}`);
+    const typed = askRowArgs(row.name ?? 'hangar', row.takes, undefined);
+    if (typed === undefined) return;
     argv = [...argv, ...typed];
     if (typed.length > 0) {
       console.log(`\nhangar ${argv.join(' ')}\n`);

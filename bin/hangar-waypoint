@@ -3,7 +3,8 @@
  * Snapshots the working tree into `refs/hangar-waypoints/<branch>` without touching the working
  * tree or the real index.
  *
- *   hangar-waypoint save "<what>"            # record a waypoint
+ *   hangar-waypoint save ["<what>"]          # record a waypoint; no text gets a default one
+ *   hangar-waypoint suggest                  # print that default text
  *   hangar-waypoint list                     # the waypoints for this branch
  *   hangar-waypoint show <n>                 # the snapshot commit
  *   hangar-waypoint diff <n>                 # snapshot -> working tree
@@ -85,10 +86,56 @@ const buildSnapshot = (message) => {
   }
 };
 
-const save = (message) => {
-  if (!message) {
-    fail('waypoint save needs a message: hangar-waypoint save "<what>"');
+/**
+ * The ticket key a branch belongs to: the binding hangar keeps in the branch's own git config (a
+ * `branch.<b>.<tracker>Ticket` variable holding a key or `none`) first, then a key spelled in the
+ * branch name. Generic on purpose -- this script knows no tracker and no project's prefix.
+ */
+const ticketKey = (branch) => {
+  try {
+    const rows = git(['config', '--get-regexp', `^branch\\.${branch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.[a-z]*ticket$`], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const bound = rows.split('\n')[0]?.split(' ')[1]?.trim();
+    if (bound === 'none') return undefined;
+    if (bound) return bound;
+  } catch {
+    // no binding: fall through to the name
   }
+  return /[A-Z][A-Z0-9]+-\d+/.exec(branch)?.[0];
+};
+
+/** `10 Dec 13:21`: short, readable, and enough to tell today's waypoints apart. PURE. */
+const stamp = (date) =>
+  `${date.getDate()} ${date.toLocaleString('en-GB', { month: 'short' })} ` +
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+/**
+ * The text a waypoint gets when none is typed: where the work is and when, so `list` reads as a
+ * trail rather than a column of identical lines. PURE, given its facts.
+ *
+ *   ABC-123 · feature/grid-tags · a1b2c3d · 3 changed · 10 Dec 13:21
+ */
+const defaultMessage = ({ key, branch, sha, changed, date }) =>
+  [key, branch, sha, changed > 0 ? `${changed} changed` : undefined, stamp(date)]
+    .filter((part) => part !== undefined && part !== '')
+    .join(' · ');
+
+const suggestion = () => {
+  const branch = currentBranch();
+  return defaultMessage({
+    key: ticketKey(branch),
+    branch,
+    sha: git(['rev-parse', '--short', 'HEAD'], { cwd: repoRoot() }),
+    changed: git(['status', '--porcelain'], { cwd: repoRoot() })
+      .split('\n')
+      .filter((line) => line !== '').length,
+    date: new Date(),
+  });
+};
+
+const save = (typed) => {
+  const message = typed || suggestion();
 
   const snapshot = buildSnapshot(message);
   const ref = refForBranch();
@@ -301,7 +348,8 @@ const usage = () => {
   console.log(
     [
       'Usage:',
-      '  hangar-waypoint save "<what>"',
+      '  hangar-waypoint save ["<what>"]     (no text: a default with ticket, branch, commit, time)',
+      '  hangar-waypoint suggest',
       '  hangar-waypoint list',
       '  hangar-waypoint show <n> [git show args...]',
       '  hangar-waypoint diff <n> [git diff args...]',
@@ -316,6 +364,10 @@ const main = () => {
 
   if (command === 'save') {
     return save(rest.join(' ').trim());
+  }
+
+  if (command === 'suggest') {
+    return console.log(suggestion());
   }
 
   if (command === 'list') {
@@ -342,4 +394,8 @@ const main = () => {
   process.exit(command === undefined || command === '--help' ? 0 : 1);
 };
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { defaultMessage, stamp, ticketKey };

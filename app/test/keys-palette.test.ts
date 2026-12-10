@@ -50,7 +50,9 @@ test('a row shows its chord, its command or its name first, so a search for eith
     );
   }
   for (const command of PALETTE_ONLY) {
-    const short = command.acts ? command.name : `hangar ${command.argv.join(' ')}`;
+    const short = command.acts
+      ? command.name
+      : `${command.tool ?? 'hangar'} ${command.argv.join(' ')}`;
     assert.ok(
       rows.some((r) => r.label.startsWith(`${short} `)),
       short,
@@ -72,6 +74,9 @@ test('a built-in palette command is a report, or one of the three that act on pu
   for (const command of PALETTE_ONLY) {
     assert.equal(command.acts, ACTING_ON_PURPOSE.has(command.name), command.name);
     if (command.acts) continue;
+    // A waypoint writes one ref under refs/hangar-waypoints and can never lose work: `restore`,
+    // the verb that writes the tree, is not offered.
+    if (command.tool === 'hangar-waypoint' && command.argv.join(' ') === 'save') continue;
     // A picker is a key's popup with another argument: it changes nothing until a choice opens
     // a file, which is what its key already does.
     if (command.vscode === 'none' && command.argv[0] === 'key') continue;

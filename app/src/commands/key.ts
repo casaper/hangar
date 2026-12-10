@@ -12,7 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { openPullRequests, repoRef } from '../bitbucket.ts';
 import { claudeBinary, runHeadlessClaude } from '../claude-headless.ts';
 import { discoverClones, requireClone, type Clone } from '../fleet.ts';
@@ -33,6 +33,8 @@ import {
   promptFor,
 } from '../keys.ts';
 import { defaultExtensionsDir, keysExtensionState } from '../editor/keys-extension.ts';
+import { askRowArgs } from '../palette-args.ts';
+import { confirm } from '../ui.ts';
 import { home } from '../user-paths.ts';
 import {
   ALL_ROW,
@@ -291,10 +293,30 @@ export const keyPalette = (hangar: Hangar, ref: string, opts: KeyPaletteOptions 
     runPaletteEntry(hangar, clone, row.entry, opts.selection);
     return;
   }
+  const binary =
+    row.tool === undefined ? hangar.paths.bin : join(dirname(hangar.paths.bin), row.tool);
+  let argv = row.argv;
+  if (row.takes !== undefined) {
+    // A row's own default answer, asked of the tool that will use it, in the clone's root.
+    let suggestion: string | undefined;
+    if (row.takes.suggest !== undefined) {
+      const offered = run(binary, [...row.takes.suggest], { cwd: clone.path, env: childEnv() });
+      if (!offered.ok) throw new CliError(`${row.name ?? 'row'}: ${offered.stderr.trim()}`);
+      suggestion = offered.stdout.trim();
+    }
+    const typed = askRowArgs(row.name ?? 'hangar', row.takes, suggestion);
+    if (typed === undefined) return;
+    argv = [...argv, ...typed];
+    if (typed.length > 0 && !row.takes.asks && !confirm('Run it?')) return;
+  }
   const result = run(
-    hangar.paths.bin,
+    binary,
     // `--hangar` for the binding's reason (`boundHangar`): the popup runs in the pane's directory.
-    ['--hangar', hangar.root, ...row.argv, ...(row.clone ? [clone.name] : [])],
+    [
+      ...(row.tool === undefined ? ['--hangar', hangar.root] : []),
+      ...argv,
+      ...(row.clone ? [clone.name] : []),
+    ],
     { inherit: true, cwd: clone.path, env: childEnv() },
   );
   const line = result.ok ? row.ok : row.fail;

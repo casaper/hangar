@@ -2,12 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { WORKSPACE_ROW } from '../src/commands/key.ts';
-import {
-  splitArgs,
-  ROOT_PALETTE,
-  rootEditRows,
-  rootPaletteRows,
-} from '../src/commands/root-keys.ts';
+import { ROOT_PALETTE, rootEditRows, rootPaletteRows } from '../src/commands/root-keys.ts';
 import { claudeTmuxConfArtifact, keyBindings } from '../src/generate/claude-tmux-conf.ts';
 import { syntheticHangar } from './fixture.ts';
 
@@ -58,18 +53,4 @@ test('C-b P and C-b C-e are bound in the hangar session, by absolute path and --
     assert.ok(command.includes(`${hangar.root}/bin/hangar --hangar ${hangar.root} key ${action}`));
     assert.ok(conf.includes(command), `C-b ${key} is not in the conf`);
   }
-});
-
-test('the typed line becomes argv; a snippet after -- stays one raw token', () => {
-  assert.deepEqual(splitArgs('3 5'), ['3', '5']);
-  assert.deepEqual(splitArgs('  2  -c --onto "release 9" '), ['2', '-c', '--onto', 'release 9']);
-  assert.deepEqual(splitArgs('1 3 -n -- git commit -m "a b"'), [
-    '1',
-    '3',
-    '-n',
-    '--',
-    'git commit -m "a b"',
-  ]);
-  assert.deepEqual(splitArgs(''), []);
-  assert.equal(splitArgs('3 "oops'), undefined);
 });

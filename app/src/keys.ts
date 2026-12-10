@@ -172,6 +172,11 @@ export type PaletteCommand = {
    * to `argv`. Only the hangar session's palette does this.
    */
   readonly takes?: PaletteArgs | undefined;
+  /**
+   * A script in the hangar's `bin/` that runs in place of `hangar` itself, in the clone's root and
+   * without `--hangar`: `hangar-waypoint`, which is deliberately not a subcommand.
+   */
+  readonly tool?: string | undefined;
 };
 
 export type PaletteArgs = {
@@ -185,6 +190,13 @@ export type PaletteArgs = {
    * confirmed by the palette instead, once the line is shown.
    */
   readonly asks: boolean;
+  /** The answer is ONE argument, as typed, rather than words (a waypoint's text). */
+  readonly text?: boolean | undefined;
+  /**
+   * The tool's own argv that prints a default answer, which the prompt offers: Enter takes it,
+   * any other key clears it and types. Implies `text`.
+   */
+  readonly suggest?: readonly string[] | undefined;
 };
 
 const report = (
@@ -224,6 +236,17 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
     waits: false,
     acts: false,
     vscode: 'none',
+  },
+  {
+    name: 'waypoint',
+    does: 'snapshot this tree to a waypoint: Enter takes the suggested text, any other key types over it',
+    argv: ['save'],
+    tool: 'hangar-waypoint',
+    clone: false,
+    waits: true,
+    acts: false,
+    vscode: 'none',
+    takes: { hint: 'waypoint text', required: true, asks: true, suggest: ['suggest'] },
   },
   {
     name: 'update-pr',
@@ -331,6 +354,7 @@ export type PaletteRow =
       readonly clone: boolean;
       readonly waits: boolean;
       readonly takes?: PaletteArgs | undefined;
+      readonly tool?: string | undefined;
       /** A `report` key's own bar lines, which the palette prints from the exit status. */
       readonly ok?: string | undefined;
       readonly fail?: string | undefined;
@@ -370,7 +394,7 @@ export const paletteRows = (
         }),
       })),
     ...only.map((c) => ({
-      short: c.acts ? c.name : `hangar ${c.argv.join(' ')}`,
+      short: c.acts ? c.name : `${c.tool ?? 'hangar'} ${c.argv.join(' ')}`,
       does: c.does,
       row: (label: string): PaletteRow => ({
         kind: 'command',
@@ -379,6 +403,7 @@ export const paletteRows = (
         clone: c.clone,
         waits: c.waits,
         takes: c.takes,
+        tool: c.tool,
         name: c.name,
       }),
     })),
