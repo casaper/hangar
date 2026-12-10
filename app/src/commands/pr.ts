@@ -28,7 +28,6 @@ import {
   type Clone,
 } from '../fleet.ts';
 import { inferTicket, ticketKeyOf } from '../jira.ts';
-import { moveTicket } from '../jira-transition.ts';
 import {
   descriptionState,
   descriptionsIn,
@@ -459,8 +458,6 @@ export type PrUpdateOptions = {
   ready?: boolean | undefined;
   /** Add `forge.readyReviewers` to the reviewers the pull request has. */
   addReviewers?: boolean | undefined;
-  /** Move the branch's ticket to `tracker.reviewStatus` once the pull request is written. */
-  moveTicket?: boolean | undefined;
   describe?: boolean | undefined;
   includeBusy?: boolean | undefined;
   yes?: boolean | undefined;
@@ -904,10 +901,6 @@ export const prUpdate = async (
       'List the reviewers’ Bitbucket UUIDs under forge.readyReviewers in hangar.config.yaml.',
     );
   }
-  const ticket = opts.moveTicket === true ? ticketKeyOf(inferTicket(clone, branch)) : undefined;
-  if (opts.moveTicket === true && ticket === undefined) {
-    throw new CliError(`${clone.name}: ${branch} names no ticket, so there is none to move`);
-  }
   // Read before anything is asked of Bitbucket, and fetched on the dry run too. A branch that is
   // behind or has diverged is no reason to refuse a rewrite of the text: it is said, not pushed.
   const origin = originState(clone, branch);
@@ -915,10 +908,10 @@ export const prUpdate = async (
   const keepTitle = opts.keepTitle === true;
   const keepBody = opts.keepBody === true;
   const wantDraft = opts.draft === true ? true : opts.ready === true ? false : undefined;
-  if (keepTitle && keepBody && wantDraft === undefined) {
+  if (keepTitle && keepBody && wantDraft === undefined && opts.addReviewers !== true) {
     throw new CliError(
       `${clone.name}: --keep-title and --keep-body together leave nothing to update`,
-      'Drop one of them, or pass --draft/--ready to change only that.',
+      'Drop one of them, or pass --draft/--ready/--add-reviewers to change only that.',
     );
   }
 
@@ -1022,9 +1015,6 @@ export const prUpdate = async (
     const added = edit.reviewerUuids.length - current.reviewerUuids.length;
     note(`reviewers:   ${String(added)} added from forge.readyReviewers`);
   }
-  if (ticket !== undefined) {
-    note(`ticket:      ${ticket} → ${hangar.config.tracker.reviewStatus}`);
-  }
   if (text !== undefined && !text.trusted) {
     warn(
       'that description file is not named after this branch — the shared tmp/ store is written by every clone, so check the title above is this branch’s',
@@ -1060,14 +1050,6 @@ export const prUpdate = async (
       warn(`${clone.name}: Bitbucket did not add ${missing.join(', ')} as reviewers`);
     }
   }
-  if (ticket !== undefined) {
-    const status = hangar.config.tracker.reviewStatus;
-    const moved = await moveTicket(hangar, ticket, status);
-    if (moved.kind === 'moved') ok(`${clone.name}: ${ticket} moved to ${status}`);
-    else if (moved.kind === 'already') note(`${clone.name}: ${ticket} is already ${status}`);
-    else warn(`${clone.name}: ${ticket} was not moved to ${status}: ${moved.reason}`);
-  }
-
   if (now.pr.title !== edit.title) {
     warn(`${clone.name}: Bitbucket kept the title as ${now.pr.title}`);
   }

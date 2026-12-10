@@ -79,6 +79,8 @@ const HARMLESS_ACTING = new Set(['browse', 'tmp merge']);
 const ACTING_ON_PURPOSE = new Set([
   'update-pr',
   'update-pr-ready',
+  'add-pr-reviewers',
+  'shift-ticket-review',
   'checkout',
   'push',
   'hangar-reload',

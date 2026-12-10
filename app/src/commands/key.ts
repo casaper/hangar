@@ -47,7 +47,8 @@ import {
 } from '../keys.ts';
 import { defaultExtensionsDir, keysExtensionState } from '../editor/keys-extension.ts';
 import { argsFromTyped, askRowArgs } from '../palette-args.ts';
-import { confirm, note } from '../ui.ts';
+import { moveTicket } from '../jira-transition.ts';
+import { confirm, note, ok, warn } from '../ui.ts';
 import { home } from '../user-paths.ts';
 import {
   ALL_ROW,
@@ -551,16 +552,63 @@ export const keyPr = async (
     );
     return;
   }
-  // The second pass touches the state, the reviewers and the ticket and holds the text back, so
-  // the description is written once, by the pass above.
+  // Each step on its own and each allowed to fail, so a reviewer the forge refuses cannot keep the
+  // ticket from moving. The text is held back: the description is written once, above.
+  const failed: string[] = [];
+  const step = async (name: string, run: () => Promise<void>): Promise<void> => {
+    try {
+      await run();
+    } catch (error) {
+      failed.push(name);
+      warn(error instanceof Error ? error.message : String(error));
+    }
+  };
+  await step('mark ready', () =>
+    prUpdate(hangar, clone.name, { ...asked, keepTitle: true, keepBody: true, ready: true }),
+  );
+  await step('add reviewers', () => keyReviewers(hangar, clone.name, opts));
+  await step('shift ticket', () => keyTicketReview(hangar, clone.name, opts));
+  if (failed.length > 0) throw new CliError(`${clone.name}: did not finish: ${failed.join(', ')}`);
+};
+
+/** `add-pr-reviewers`: `forge.readyReviewers` onto the open pull request, the text held back. */
+export const keyReviewers = async (
+  hangar: Hangar,
+  ref: string,
+  opts: { readonly dryRun?: boolean | undefined } = {},
+): Promise<void> => {
+  const clone = requireClone(hangar, ref);
   await prUpdate(hangar, clone.name, {
-    ...asked,
+    yes: true,
+    dryRun: opts.dryRun,
     keepTitle: true,
     keepBody: true,
-    ready: true,
     addReviewers: true,
-    moveTicket: true,
   });
+};
+
+/** `shift-ticket-review`: the branch's ticket to `tracker.reviewStatus`. A ticket-less branch refuses. */
+export const keyTicketReview = async (
+  hangar: Hangar,
+  ref: string,
+  opts: { readonly dryRun?: boolean | undefined } = {},
+): Promise<void> => {
+  const clone = requireClone(hangar, ref);
+  const branch = currentBranch(clone.path);
+  const ticket = ticketKeyOf(inferTicket(clone, branch));
+  if (ticket === undefined) {
+    throw new CliError(`${clone.name}: ${branch} names no ticket, so there is none to move`);
+  }
+  const status = hangar.config.tracker.reviewStatus;
+  if (opts.dryRun === true) {
+    note(`${clone.name}: would move ${ticket} to ${status}`);
+    return;
+  }
+  const moved = await moveTicket(hangar, ticket, status);
+  if (moved.kind === 'failed') {
+    throw new CliError(`${clone.name}: ${ticket} was not moved to ${status}: ${moved.reason}`);
+  }
+  ok(`${clone.name}: ${ticket} ${moved.kind === 'moved' ? 'moved to' : 'is already'} ${status}`);
 };
 
 // ---- the pickers: C-b C-e, C-b C-t, C-b C-p -------------------------------------------------

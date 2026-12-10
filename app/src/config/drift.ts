@@ -52,6 +52,7 @@ const SITE_LOCAL_PATHS: readonly string[] = [
   'forge.webBaseUrl',
   'tracker.baseUrl',
   'ci.baseUrl',
+  'forge.readyReviewers',
 ];
 
 export type ConfigDrift = {

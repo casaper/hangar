@@ -792,6 +792,8 @@ keys:
     - granular-commits
     - update-pr
     - update-pr-ready
+    - add-pr-reviewers
+    - shift-ticket-review
     - target-pr-master
     - target-pr-to
     - checkout

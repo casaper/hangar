@@ -32,6 +32,8 @@ import {
   keyCompare,
   keyResponse,
   keyCheckout,
+  keyReviewers,
+  keyTicketReview,
   keyTarget,
   keyWaypoint,
   keyRun,
@@ -1073,7 +1075,6 @@ pr.command('update')
   .option('--draft', 'mark it a draft')
   .option('--ready', 'mark it ready for review')
   .option('--add-reviewers', 'add forge.readyReviewers to its reviewers')
-  .option('--move-ticket', "move the branch's ticket to tracker.reviewStatus afterwards")
   .option('--no-describe', 'refuse instead of writing a missing or out-of-date description')
   .option('--include-busy', 'write a description in a clone that has a live session')
   .option('-y, --yes', 'do not ask before rewriting it')
@@ -1341,6 +1342,28 @@ key
     await holdOnFailure(() => {
       keyCheckout(requireHangar(), clone, options);
     });
+  });
+
+key
+  .command('reviewers')
+  .description(
+    "Add forge.readyReviewers to the branch's pull request, leaving its text alone -- no confirmation (palette: add-pr-reviewers)",
+  )
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .option('-n, --dry-run', 'say what would change, change nothing')
+  .action(async (clone: string, options: { dryRun?: boolean }) => {
+    await holdOnFailure(() => keyReviewers(requireHangar(), clone, options));
+  });
+
+key
+  .command('ticket-review')
+  .description(
+    "Move the branch's ticket to tracker.reviewStatus -- no confirmation (palette: shift-ticket-review)",
+  )
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .option('-n, --dry-run', 'say what would change, change nothing')
+  .action(async (clone: string, options: { dryRun?: boolean }) => {
+    await holdOnFailure(() => keyTicketReview(requireHangar(), clone, options));
   });
 
 key

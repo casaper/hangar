@@ -1183,15 +1183,18 @@ and origin's, the default first, the current one left out), then `landOnBranch` 
 runs it -- fetched, refused over modified files, fast-forwarded or rebased. The pick counts as the
 person's say-so, so it passes `includeBusy`: the clone's own session is the one asking. The root
 palette's `checkout` is the other command, the default branch in several clones.
-**`update-pr-ready` is `update-pr` run first, then a second pass over the same pull request**:
-`key pr --ready` pushes, creates or rewrites exactly as `update-pr` does, then runs
-`pr update --keep-title --keep-body --ready --add-reviewers --move-ticket`, which holds the text back
-so the description is written once. The reviewers are `forge.readyReviewers` (Bitbucket UUIDs, merged
-into the ones the pull request has), and the ticket move is Jira REST (`jira-transition.ts`, basic
-auth from the Atlassian pair): the transition is found by the status it ends in,
-`tracker.reviewStatus`. The move comes after the write and only warns, since the pull request is
-already published. A dry run of a branch with no pull request says so and stops after the create's
-own dry run, because the second pass has nothing to find yet.
+**`update-pr-ready` is `update-pr` run first, then three steps that each stand alone**: `key pr
+--ready` pushes, creates or rewrites exactly as `update-pr` does, then marks the pull request ready
+(`pr update --keep-title --keep-body --ready`), then runs `add-pr-reviewers` (`key reviewers`) and
+`shift-ticket-review` (`key ticket-review`), which are palette commands of their own. Each step is
+allowed to fail without stopping the next, and the run fails at the end naming those that did: a
+reviewer Bitbucket refuses must not keep the ticket from moving. The reviewers are
+`forge.readyReviewers` (Bitbucket UUIDs, merged into the ones the pull request has; the token
+cannot list workspace members, so they come from the participants of existing pull requests). The
+ticket move is Jira REST (`jira-transition.ts`, basic auth from the Atlassian pair): the transition
+is found by the status it ends in, `tracker.reviewStatus`. A dry run of a branch with no pull
+request stops after the create's own dry run, because the later steps have nothing to find yet.
+`forge.readyReviewers` is one of the keys `configDrift` leaves out of the example comparison.
 
 The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
 
