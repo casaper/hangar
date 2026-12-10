@@ -288,7 +288,7 @@ test('both sockets bind the tab click, and each one reaches a LIVE server too', 
   assert.match(fleetConf, /bind-key -T root MouseDown1Status 'select-window -t ='/);
   // A command LIST goes in braces: single quotes would close at a shell-quoted path's own `'`.
   assert.ok(fleetConf.includes(`bind-key -T prefix C { ${newClaudeWindow(hangar)} }`));
-  assert.equal(claudeKeyBindings(hangar).length, 2, 'the tab click and C-b C');
+  assert.equal(claudeKeyBindings(hangar).length, 4, 'the tab click, C-b C, C-b P and C-b C-e');
 });
 
 test('C-b C opens a Claude window in the mode, at the root, and tags it', () => {

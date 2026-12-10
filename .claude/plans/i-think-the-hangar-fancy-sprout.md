@@ -6,7 +6,7 @@
 - [x] [One mode, root only](#one-mode-root-only)
 - [x] [Remove the plan archive](#remove-the-plan-archive)
 - [x] [hangar up and hangar down](#hangar-up-and-hangar-down)
-- [ ] [Hangar palette and VS Code picker](#hangar-palette-and-vs-code-picker)
+- [x] [Hangar palette and VS Code picker](#hangar-palette-and-vs-code-picker)
 - [ ] [Docs sweep](#docs-sweep)
 - [ ] Finalise: `git rm .claude/plans/<this plan>`, alone in its own commit
 
@@ -129,6 +129,11 @@ Commit straight to `main`; pushing is the user's. Run every gate before each com
 - Generalise `keyEdit`/`openPicked`/`changedFiles` from a clone to a directory, so `C-b C-e`
   opens the hangar repo, changed files first, in one VS Code window on the root. Add tests for
   the pure row builders.
+
+- Done as `key root-palette` and `key root-edit` in `src/commands/root-keys.ts`. Deviations: no
+  `ci` row, since `hangar ci` needs a clone; `status --all` added. The picker offers files only,
+  with no directory rows, because revealing a folder needs the keys extension's mailbox, which
+  lives in a clone's `tmp/`.
 
 ## Docs sweep
 

@@ -5,7 +5,12 @@ import { MODE_COLOUR, STATUS_BAR_BG, STATUS_BAR_DIM, STATUS_BAR_FG } from '../pa
 import { shellQuote } from '../shell-quote.ts';
 import { claudeSocketName } from '../tmux.ts';
 import { type Artifact, artifactHeader } from './index.ts';
-import { type BarOption, claudeCodeSettingLines, quoteTmuxValue } from './tmux-conf.ts';
+import {
+  type BarOption,
+  boundHangar,
+  claudeCodeSettingLines,
+  quoteTmuxValue,
+} from './tmux-conf.ts';
 
 /**
  * `.hangar/claude-tmux.conf` -- the config the hangar-ROOT session server starts under.
@@ -99,6 +104,24 @@ export const BAR_OPTIONS: readonly BarOption[] = [
 export const keyBindings = (hangar: Hangar): readonly (readonly string[])[] => [
   ['bind-key', '-T', 'root', 'MouseDown1Status', 'select-window -t ='],
   ['bind-key', '-T', 'prefix', 'C', newClaudeWindow(hangar)],
+  rootPopup(hangar, 'P', 'root-palette'),
+  rootPopup(hangar, 'C-e', 'root-edit'),
+];
+
+/**
+ * `C-b P` and `C-b C-e` in the hangar session: the root's own palette and VS Code picker, in a
+ * popup. The same `run-shell -C 'display-popup …'` shape as a clone's popup key (`keyBinding` in
+ * `tmux-conf.ts`), so `boundHangar`'s doubled `#` is expanded back exactly as it is there; the
+ * command names the hangar with `--hangar`, because a popup runs in the pane's directory.
+ */
+const rootPopup = (hangar: Hangar, key: string, action: string): readonly string[] => [
+  'bind-key',
+  '-T',
+  'prefix',
+  key,
+  'run-shell',
+  '-C',
+  `display-popup -E -w 80% -h 70% -T " hangar " "${boundHangar(hangar)} key ${action}"`,
 ];
 
 /** The shim a Claude window runs, by absolute path: `.local/bin/claude` gives it the mode. */
@@ -197,7 +220,8 @@ export const claudeTmuxConfArtifact = (hangar: Hangar): Artifact => {
       '# ---- the keys ----------------------------------------------------------------------',
       '# A click on a tab switches to it. tmux does NOT do this by default: its own binding for',
       '# this key changes the session and selects no window, and this socket has one session.',
-      '# C-b C opens another Claude window in the hangar mode.',
+      '# C-b C opens another Claude window in the hangar mode; C-b P is a palette of fleet-wide',
+      '# reports and C-b C-e a VS Code picker over the hangar repo, changed files first.',
       ...keyBindings(hangar).map(bindingLine),
       '',
       '# Which hangar, in the TERMINAL WINDOW title -- the bar has no width to spare for it.',

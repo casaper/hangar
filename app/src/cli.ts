@@ -32,6 +32,7 @@ import {
   keyTicket,
   type KeyRunOptions,
 } from './commands/key.ts';
+import { keyRootEdit, keyRootPalette } from './commands/root-keys.ts';
 import { jiraPlan } from './commands/jira-plan.ts';
 import { golden } from './commands/dev.ts';
 import { list } from './commands/list.ts';
@@ -1291,6 +1292,27 @@ key
   .action(async (clone: string, opts: { all?: boolean }) => {
     await holdOnFailure(() => {
       keyEdit(requireHangar(), clone, { all: opts.all === true });
+    });
+  });
+
+key
+  .command('root-edit')
+  .description(
+    'Pick one of the hangar repo’s changed files and open it in VS Code -- or, with none changed, any file, or the hangar root itself (C-b C-e in the hangar session)',
+  )
+  .option('--all', 'offer every file even when the tree has changes')
+  .action(async (opts: { all?: boolean }) => {
+    await holdOnFailure(() => {
+      keyRootEdit(requireHangar(), { all: opts.all === true });
+    });
+  });
+
+key
+  .command('root-palette')
+  .description('Pick a fleet-wide report and run it (C-b P in the hangar session)')
+  .action(async () => {
+    await holdOnFailure(() => {
+      keyRootPalette(requireHangar());
     });
   });
 

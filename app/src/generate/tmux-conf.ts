@@ -402,7 +402,7 @@ const statusJob =
  * worse: the walk would find THAT one. The flag outranks the walk, so the key acts on the hangar
  * whose conf bound it, from any pane.
  */
-const boundHangar = (hangar: Hangar): string =>
+export const boundHangar = (hangar: Hangar): string =>
   `${tmuxShellWord(hangar.paths.bin)} --hangar ${tmuxShellWord(hangar.root)}`;
 
 /**

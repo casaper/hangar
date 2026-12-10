@@ -175,7 +175,7 @@ export const keyHelp = (): void => {
 };
 
 /** Wait for one key, on a terminal only: a pipe has nobody to press anything. */
-const waitForKey = (): void => {
+export const waitForKey = (): void => {
   if (!process.stdin.isTTY) return;
   console.log('\n(any key closes this)');
   process.stdin.setRawMode(true);
