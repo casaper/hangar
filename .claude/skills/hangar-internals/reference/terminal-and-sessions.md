@@ -1166,7 +1166,14 @@ text that is kept). `term` is fzf with a preview pane over scratch files (a `cat
 where `bin/hangar` per move would cost a node start each) and then `less -R` over the markdown;
 `ide` writes it under `tmp/.hangar-ide/responses/` (a dot-directory `tmp merge` never touches,
 pruned after a week) and opens it like any picked file. VS Code gets both as a QuickPick over
-`key response <mode> --list` and `--choose <id>`; `term` there prints to the `Hangar` channel. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
+`key response <mode> --list` and `--choose <id>`; `term` there prints to the `Hangar` channel.
+**`compare-default` is GitLens's own Search & Compare view, driven rather than imitated.** It
+fetches `origin/<default branch>` (so the base is current, not as of the last sync), then posts a
+`compare` request to the window's mailbox; the extension runs `gitlens.compareWith` with
+`{repoPath, ref1: '', ref2: 'origin/<default>'}`. Read out of GitLens 19.6's bundle: with both
+references given the command asks nothing and opens the view, and an empty `ref1` means the working
+tree. **Unverified in a live window**, as is the command's behaviour on a GitLens other than 19.6;
+a window without GitLens says so instead of failing silently. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
 
 - **Command never reaches a pty.** iTerm2, Terminal.app and every macOS emulator keep it for their
   own menus, and `extended-keys` encodes Shift, Ctrl and Meta only. No tmux binding can name it.

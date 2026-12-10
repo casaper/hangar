@@ -112,6 +112,27 @@ const openChanges = async (where, request) => {
   await vscode.commands.executeCommand('vscode.changes', request.title, resources);
 };
 
+/**
+ * GitLens's compared references for the clone: its `gitlens.compareWith` takes both references
+ * (an empty `ref1` is the working tree) and opens the Search & Compare view on them, asking
+ * nothing. Without GitLens there is nothing to open, and the person is told so.
+ */
+const compareReferences = async (where, request) => {
+  if (vscode.extensions.getExtension('eamodio.gitlens') === undefined) {
+    void vscode.window.showWarningMessage('Hangar: compare-default needs the GitLens extension.');
+    return;
+  }
+  try {
+    await vscode.commands.executeCommand('gitlens.compareWith', {
+      repoPath: where.clonePath,
+      ref1: typeof request.ref1 === 'string' ? request.ref1 : '',
+      ref2: request.ref2,
+    });
+  } catch (error) {
+    void vscode.window.showErrorMessage(`Hangar: GitLens could not compare: ${error}`);
+  }
+};
+
 /** A `hangar key … --list` call, parsed: the rows a picker offers. */
 const listRows = async (where, args) => {
   const result = await hangar(where, args);
@@ -168,6 +189,10 @@ const answerRequest = async (where, fresh = false) => {
   if (typeof request?.at !== 'number' || Date.now() - request.at > REQUEST_TTL_MS) return;
   if (request.kind === 'selection' && typeof request.id === 'string') {
     await answerSelection(where, request.id);
+    return;
+  }
+  if (request.kind === 'compare' && typeof request.ref2 === 'string') {
+    await compareReferences(where, request);
     return;
   }
   if (request.kind === 'changes' && Array.isArray(request.files)) {

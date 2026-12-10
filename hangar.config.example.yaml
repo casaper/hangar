@@ -797,6 +797,7 @@ keys:
     - agent-response-ide
     - web-ticket
     - pr-web
+    - compare-default
     - servers
     - servers-all
     - hangar-waypoint-save

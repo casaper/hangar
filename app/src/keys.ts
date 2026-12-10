@@ -257,6 +257,15 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
   report('tmp-merge', "merge the clones' shared tmp/ entries", ['tmp', 'merge'], false),
   report('doctor', 'check this clone, changing nothing', ['doctor'], true),
   {
+    name: 'compare-default',
+    does: "fetch origin's default branch, then open GitLens's compared references: this tree against it",
+    argv: ['key', 'compare'],
+    clone: true,
+    waits: false,
+    acts: false,
+    vscode: 'line',
+  },
+  {
     name: 'agent-response-term',
     does: "recall one of Claude Code's earlier long replies here, previewed, and read it in a pager",
     argv: ['key', 'response', 'term'],

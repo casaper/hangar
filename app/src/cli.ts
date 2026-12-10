@@ -29,6 +29,7 @@ import {
   keyPaste,
   keyPlan,
   keyFinderDir,
+  keyCompare,
   keyResponse,
   keyWaypoint,
   keyRun,
@@ -1302,6 +1303,18 @@ key
   .action(async (clone: string, options: { list?: boolean; choose?: string }) => {
     await holdOnFailure(() => {
       keyFinderDir(requireHangar(), clone, options);
+    });
+  });
+
+key
+  .command('compare')
+  .description(
+    "Fetch origin's default branch, then open GitLens's compared references in the clone's VS Code with the working tree against it (palette: compare-default)",
+  )
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .action(async (clone: string) => {
+    await holdOnFailure(() => {
+      keyCompare(requireHangar(), clone);
     });
   });
 

@@ -22,6 +22,7 @@ import {
   responseMarkdown,
   type AgentResponse,
 } from '../agent-responses.ts';
+import { requireDefaultBranch } from '../config/default-branch.ts';
 import { activePlanOf, newestTranscriptFiles } from '../claude-sessions.ts';
 import { claudeBinary, runHeadlessClaude } from '../claude-headless.ts';
 import { discoverClones, requireClone, type Clone } from '../fleet.ts';
@@ -1436,4 +1437,37 @@ export const keyResponse = (
     if (Date.now() - statSync(at).mtimeMs > RESPONSE_KEEP_MS) rmSync(at, { force: true });
   }
   say(hangar, clone, openPicked(hangar, clone, file));
+};
+
+// ---- compare-default --------------------------------------------------------------------------
+
+/**
+ * `compare-default`: fetch the default branch from origin, then have the clone's VS Code window
+ * open GitLens's compared references with the working tree against it.
+ *
+ * The comparison is GitLens's own `gitlens.compareWith` run with both references given, which it
+ * takes without asking anything (an empty `ref1` is the working tree); the window's mailbox
+ * watcher runs it, because only code inside VS Code can call a command there. Fetching first is
+ * what makes `origin/<default>` the branch as it is now rather than as it was at the last sync.
+ */
+export const keyCompare = (hangar: Hangar, ref: string): void => {
+  const clone = requireClone(hangar, ref);
+  const branch = requireDefaultBranch(hangar, { persist: true });
+  const base = `origin/${branch}`;
+  const driver = editorsToOpen(hangar).find((d) => d.openFile !== undefined);
+  if (driver === undefined) throw new CliError(`no configured editor can open ${clone.name}`);
+  const fetched = git(clone.path, ['fetch', '--prune', 'origin', branch]);
+  if (!fetched.ok)
+    throw new CliError(`${clone.name}: could not fetch ${base}`, fetched.stderr.trim());
+  const open = ideWindowOpen(clone);
+  postIdeMessage(clone, { kind: 'compare', ref1: '', ref2: base, at: Date.now() });
+  const raised = driver.launch(clone);
+  if (raised?.note !== undefined) throw new CliError(raised.note);
+  say(
+    hangar,
+    clone,
+    open
+      ? `${clone.name}: comparing the working tree with ${base} in ${driver.label}`
+      : `${clone.name}: starting ${driver.label} -- it opens the comparison with ${base} once it is up`,
+  );
 };
