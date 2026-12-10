@@ -86,7 +86,18 @@ const openHere = async (where, row) => {
     await vscode.commands.executeCommand('revealInExplorer', uri);
     return;
   }
-  await vscode.window.showTextDocument(uri, { preview: false });
+  if (!row.endsWith('.md')) {
+    await vscode.window.showTextDocument(uri, { preview: false });
+    return;
+  }
+  // Markdown goes to the left-most pane when there are several, with its rendered preview beside
+  // it. The preview takes the workbench's colour theme, so a dark theme gives the dark preview.
+  const several = vscode.window.tabGroups.all.length > 1;
+  await vscode.window.showTextDocument(uri, {
+    preview: false,
+    ...(several ? { viewColumn: vscode.ViewColumn.One } : {}),
+  });
+  await vscode.commands.executeCommand('markdown.showPreviewToSide', uri);
 };
 
 /**

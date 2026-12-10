@@ -397,3 +397,8 @@ validate, with nothing connecting the two. `editor/index.ts` already warns about
 Code opened at it and no hint as to why"); `doctor` is where the hint belongs, because it is the
 command you run when something is wrong and it was the one confirming the wrong answer.
 `editorChoice.fellBack` was already returned and unused.
+
+**A markdown file opened through the mailbox (`openHere`) goes to the left-most pane when the window
+has more than one, and `markdown.showPreviewToSide` opens its rendered preview beside it.** The
+preview follows the workbench colour theme: VS Code has no per-preview dark switch, so "dark" means
+the user's theme is dark. Unverified in a live window.
