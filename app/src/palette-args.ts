@@ -128,6 +128,17 @@ export const askWithSuggestion = (prompt: string, suggestion: string): string | 
   }
 };
 
+/** A typed answer as argv, by the row's rules: one argument, or words. PURE. */
+export const argsFromTyped = (
+  takes: PaletteArgs,
+  answer: string,
+  suggested: boolean,
+): string[] | undefined => {
+  const text = answer.trim();
+  if (text === '') return takes.required ? undefined : [];
+  return suggested || takes.text === true ? [text] : splitArgs(text);
+};
+
 /**
  * What the person typed for a row that takes arguments, as argv: undefined when they cancelled or
  * left a required answer empty, an empty list when an optional answer was.
@@ -145,8 +156,5 @@ export const askRowArgs = (
     suggestion === undefined
       ? askLine(`${name} > `, `${takes.hint} · Enter runs it · Esc cancels`)
       : askWithSuggestion(`${name} > `, suggestion);
-  if (answer === undefined || (answer === '' && takes.required)) return undefined;
-  if (answer === '') return [];
-  if (suggestion !== undefined || takes.text === true) return [answer];
-  return splitArgs(answer);
+  return answer === undefined ? undefined : argsFromTyped(takes, answer, suggestion !== undefined);
 };

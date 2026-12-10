@@ -56,7 +56,17 @@ export type VscodePaletteCommand = {
   readonly show: 'output' | 'line';
   /** What it needs from the editor, so the script sends the selection only where it counts. */
   readonly needs: 'lines' | 'files' | 'nothing';
+  /** The row asks for text first: an input box, pre-filled when the tool can suggest one. */
+  readonly takes?: { readonly hint: string; readonly suggest: boolean } | undefined;
+  /** The row picks a waypoint in a QuickPick and opens its changes in this window. */
+  readonly waypoint?: 'show' | 'diff' | undefined;
 };
+
+/** `show` or `diff` for the two rows that open a waypoint's changes, else undefined. PURE. */
+const waypointModeOf = (c: PaletteCommand): 'show' | 'diff' | undefined =>
+  c.argv[0] === 'key' && c.argv[1] === 'waypoint' && (c.argv[2] === 'show' || c.argv[2] === 'diff')
+    ? c.argv[2]
+    : undefined;
 
 /**
  * Every palette row VS Code gets: the built-in commands and the config's entries. PURE.
@@ -78,6 +88,11 @@ export const vscodePaletteCommands = (
             title: `${c.name} — ${c.does}`,
             show: c.vscode,
             needs: 'nothing' as const,
+            takes:
+              c.takes === undefined
+                ? undefined
+                : { hint: c.takes.hint, suggest: c.takes.suggest !== undefined },
+            waypoint: waypointModeOf(c),
           },
         ],
   ),
@@ -97,8 +112,13 @@ const commandsOf = (
   palette: readonly VscodePaletteCommand[],
 ): { command: string; title: string; category: string }[] => {
   const seen = new Map<string, string>();
-  for (const entry of table) if (entry.vscode !== undefined) seen.set(entry.vscode, entry.does);
-  for (const key of only) if (!seen.has(key.command)) seen.set(key.command, key.does);
+  // `Hangar: <slug> — what it does`, the same slug tmux's palette leads with.
+  for (const entry of table) {
+    if (entry.vscode !== undefined) seen.set(entry.vscode, `${entry.slug} — ${entry.does}`);
+  }
+  for (const key of only) {
+    if (!seen.has(key.command)) seen.set(key.command, `${key.slug} — ${key.does}`);
+  }
   for (const row of palette) seen.set(row.command, row.title);
   return [...seen].map(([command, title]) => ({ command, title, category: 'Hangar' }));
 };

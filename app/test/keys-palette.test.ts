@@ -87,6 +87,8 @@ test('a built-in palette command is a report, or one of the three that act on pu
     // A picker is a key's popup with another argument: it changes nothing until a choice opens
     // a file, which is what its key already does.
     if (command.vscode === 'none' && command.argv[0] === 'key') continue;
+    // The waypoint viewers pick one and open its diff; they change nothing either.
+    if (command.argv.slice(0, 2).join(' ') === 'key waypoint') continue;
     // `browse pr`: the second word is browse's argument, not a subcommand.
     const name = command.argv[0] === 'browse' ? 'browse' : command.argv.join(' ');
     if (HARMLESS_ACTING.has(name)) continue;
@@ -145,7 +147,7 @@ test('the waypoint rows are named as typed, and the viewer ones are key pickers'
   for (const name of ['hangar-waypoint-show', 'hangar-waypoint-diff']) {
     const row = PALETTE_ONLY.find((c) => c.name === name);
     assert.equal(row?.argv[0], 'key');
-    assert.equal(row.vscode, 'none');
+    assert.equal(row.vscode, 'line', 'VS Code picks the waypoint in a QuickPick');
   }
 });
 

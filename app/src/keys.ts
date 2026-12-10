@@ -61,7 +61,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-f',
-    slug: 'open-ticket-folder',
+    slug: 'finder-ticket-folder',
     does: "open the ticket's folder under tmp/ in the file manager",
     argv: ['browse', 'tmp'],
     run: 'report',
@@ -237,7 +237,7 @@ const waypointDiff = (name: string, does: string, mode: 'show' | 'diff'): Palett
   clone: true,
   waits: false,
   acts: false,
-  vscode: 'none',
+  vscode: 'line',
 });
 
 export const PALETTE_ONLY: readonly PaletteCommand[] = [
@@ -278,7 +278,7 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
     clone: false,
     waits: true,
     acts: false,
-    vscode: 'none',
+    vscode: 'output',
     takes: { hint: 'waypoint text', required: true, asks: true, suggest: ['suggest'] },
   },
   waypointRead('hangar-waypoint-list', "this branch's waypoints, newest first", ['list']),
@@ -462,6 +462,8 @@ export const paletteRows = (
  * to the clone's Claude Code, which only an editor has to give.
  */
 export type VscodeOnlyKey = {
+  /** What the command palette calls it, as for a tmux key. */
+  readonly slug: string;
   readonly chord: string;
   readonly command: string;
   readonly when: string;
@@ -470,18 +472,21 @@ export type VscodeOnlyKey = {
 
 export const VSCODE_ONLY_KEYS: readonly VscodeOnlyKey[] = [
   {
+    slug: 'paste-selection-ref',
     chord: 'ctrl+k ctrl+k',
     command: 'hangar.ref',
     when: 'editorTextFocus',
     does: "paste @<file>#<lines> of the selection into the clone's Claude Code",
   },
   {
+    slug: 'paste-file-refs',
     chord: 'ctrl+k ctrl+k',
     command: 'hangar.refExplorer',
     when: 'filesExplorerFocus && !inputFocus',
     does: "paste @<file> of each selected file into the clone's Claude Code",
   },
   {
+    slug: 'selection-command',
     chord: 'ctrl+b ctrl+s',
     command: 'hangar.selectionCommand',
     when: 'editorTextFocus',

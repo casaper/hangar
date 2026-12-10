@@ -314,7 +314,27 @@ const currentSelection = async (clicked, selected) => {
 const paletteCommand = (row, output) => async (clicked, selected) => {
   const where = here();
   if (where === undefined) return outside();
+  if (row.waypoint !== undefined) return pickWaypoint(where, row);
   const args = ['key', 'palette', where.clone, '--entry', row.name];
+  if (row.takes !== undefined) {
+    // The input box is the prompt tmux's palette draws: a suggestion arrives pre-filled and
+    // selected, so Enter takes it and any other key replaces it, which is the same rule.
+    let value;
+    if (row.takes.suggest) {
+      const suggested = await hangar(where, [...args, '--suggest']);
+      if (!suggested.ok) return report(suggested);
+      value = suggested.stdout.trim();
+    }
+    const typed = await vscode.window.showInputBox({
+      title: `Hangar: ${row.name}`,
+      prompt: row.takes.hint,
+      value,
+      valueSelection: value === undefined ? undefined : [0, value.length],
+      ignoreFocusOut: true,
+    });
+    if (typed === undefined) return undefined;
+    args.push('--typed', typed);
+  }
   if (row.needs !== 'nothing') {
     args.push('--selection', JSON.stringify(await currentSelection(clicked, selected)));
   }
@@ -334,6 +354,22 @@ const paletteCommand = (row, output) => async (clicked, selected) => {
   if (!result.ok) {
     void vscode.window.showErrorMessage(firstLine(result.stderr) || `${row.name} failed`);
   }
+};
+
+/**
+ * hangar-waypoint-show and -diff: a QuickPick of the branch's waypoints, then the CLI posts the
+ * changes request that this window's own watcher opens as a multi-file diff.
+ */
+const pickWaypoint = async (where, row) => {
+  const rows = await listRows(where, ['key', 'waypoint', row.waypoint, where.clone, '--list']);
+  if (rows === undefined) return;
+  const chosen = await vscode.window.showQuickPick(rows, {
+    title: `Hangar: ${row.name}`,
+    placeHolder: 'a waypoint, newest first',
+  });
+  if (chosen === undefined) return;
+  const n = chosen.trim().split(/\s+/)[0];
+  report(await hangar(where, ['key', 'waypoint', row.waypoint, where.clone, '--choose', n]));
 };
 
 /** `C-k C-k` and `C-b C-s`: hand the refs to the clone's Claude Code, never pressing Enter. */

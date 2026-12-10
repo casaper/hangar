@@ -91,6 +91,20 @@ test('VS Code lists every palette command and entry under Hangar, and none of th
   // The title leads with the name, so `Hangar: ship` finds it.
   const ship = manifest.contributes.commands.find((c) => c.command === paletteCommandId('ship-it'));
   assert.match(ship?.title ?? '', /^ship-it /);
+  // Every command reads `Hangar: <slug> — …` with the slug tmux's palette leads with.
+  for (const key of KEY_TABLE.filter((k) => k.vscode !== undefined)) {
+    const title = manifest.contributes.commands.find((c) => c.command === key.vscode)?.title;
+    assert.ok(title?.startsWith(`${key.slug} — `), `${key.vscode}: ${title ?? 'missing'}`);
+  }
+  // The rows with arguments reach VS Code: an input box, a suggestion, a waypoint picker.
+  const rows = manifest.hangarPalette as unknown as {
+    name: string;
+    takes?: { suggest: boolean };
+    waypoint?: string;
+  }[];
+  assert.equal(rows.find((r) => r.name === 'hangar-waypoint-save')?.takes?.suggest, true);
+  assert.equal(rows.find((r) => r.name === 'hangar-waypoint-show')?.waypoint, 'show');
+  assert.equal(rows.find((r) => r.name === 'hangar-waypoint-diff')?.waypoint, 'diff');
   // Only an entry that takes files is offered on a right-click in the Explorer.
   assert.deepEqual(
     manifest.contributes.menus['explorer/context'].map((m) => m.command),

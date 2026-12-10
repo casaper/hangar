@@ -1367,6 +1367,8 @@ key
   .option('--entry <name>', 'run this command or `keys.palette` entry without asking')
   .option('--selection <json>', "with --entry: VS Code's selection, {editor, explorer}")
   .option('--list', 'print the names --entry takes, as JSON')
+  .option('--typed <text>', 'with --entry: the text a row that takes one was given, in VS Code')
+  .option('--suggest', 'with --entry: print the text a row would suggest, and run nothing')
   .action(async (clone: string, options: KeyPaletteOptions) => {
     await holdOnFailure(() => {
       keyPalette(requireHangar(), clone, options);
@@ -1401,9 +1403,11 @@ key
   )
   .argument('<mode>', 'show (against its own commit) or diff (against the tree as it is now)')
   .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
-  .action(async (mode: string, clone: string) => {
+  .option('--list', "print the waypoints' rows as JSON, for VS Code's QuickPick")
+  .option('--choose <n>', 'open waypoint <n> without asking')
+  .action(async (mode: string, clone: string, options: { list?: boolean; choose?: string }) => {
     await holdOnFailure(() => {
-      keyWaypoint(requireHangar(), clone, mode);
+      keyWaypoint(requireHangar(), clone, mode, options);
     });
   });
 

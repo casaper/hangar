@@ -33,7 +33,7 @@ import {
   promptFor,
 } from '../keys.ts';
 import { defaultExtensionsDir, keysExtensionState } from '../editor/keys-extension.ts';
-import { askRowArgs } from '../palette-args.ts';
+import { argsFromTyped, askRowArgs } from '../palette-args.ts';
 import { confirm } from '../ui.ts';
 import { home } from '../user-paths.ts';
 import {
@@ -240,6 +240,10 @@ export type KeyPaletteOptions = {
   readonly selection?: string | undefined;
   /** Print the names `--entry` takes, as JSON. */
   readonly list?: boolean | undefined;
+  /** With --entry on a row that takes text: the text, typed in VS Code's input box. */
+  readonly typed?: string | undefined;
+  /** With --entry on a row that suggests text: print the suggestion and run nothing. */
+  readonly suggest?: boolean | undefined;
 };
 
 /**
@@ -296,18 +300,32 @@ export const keyPalette = (hangar: Hangar, ref: string, opts: KeyPaletteOptions 
   const binary =
     row.tool === undefined ? hangar.paths.bin : join(dirname(hangar.paths.bin), row.tool);
   let argv = row.argv;
+  if (opts.suggest === true) {
+    if (row.takes?.suggest === undefined)
+      throw new CliError(`${row.name ?? 'row'} suggests nothing`);
+    const offered = run(binary, [...row.takes.suggest], { cwd: clone.path, env: childEnv() });
+    if (!offered.ok) throw new CliError(`${row.name ?? 'row'}: ${offered.stderr.trim()}`);
+    console.log(offered.stdout.trim());
+    return;
+  }
   if (row.takes !== undefined) {
     // A row's own default answer, asked of the tool that will use it, in the clone's root.
     let suggestion: string | undefined;
-    if (row.takes.suggest !== undefined) {
+    if (row.takes.suggest !== undefined && opts.typed === undefined) {
       const offered = run(binary, [...row.takes.suggest], { cwd: clone.path, env: childEnv() });
       if (!offered.ok) throw new CliError(`${row.name ?? 'row'}: ${offered.stderr.trim()}`);
       suggestion = offered.stdout.trim();
     }
-    const typed = askRowArgs(row.name ?? 'hangar', row.takes, suggestion);
+    // VS Code typed it in its own input box, which is the prompt and the confirmation both.
+    const typed =
+      opts.typed === undefined
+        ? askRowArgs(row.name ?? 'hangar', row.takes, suggestion)
+        : argsFromTyped(row.takes, opts.typed, row.takes.suggest !== undefined);
     if (typed === undefined) return;
     argv = [...argv, ...typed];
-    if (typed.length > 0 && !row.takes.asks && !confirm('Run it?')) return;
+    if (opts.typed === undefined && typed.length > 0 && !row.takes.asks && !confirm('Run it?')) {
+      return;
+    }
   }
   const result = run(
     binary,
@@ -720,7 +738,12 @@ export const changedPaths = (
  * built-in git extension's `git:` URIs and the working tree is never touched. Without the keys
  * extension there is no viewer to open, so the script's own text output is shown instead.
  */
-export const keyWaypoint = (hangar: Hangar, ref: string, mode: string): void => {
+export const keyWaypoint = (
+  hangar: Hangar,
+  ref: string,
+  mode: string,
+  opts: { readonly list?: boolean | undefined; readonly choose?: string | undefined } = {},
+): void => {
   const clone = requireClone(hangar, ref);
   if (mode !== 'show' && mode !== 'diff') throw new CliError(`waypoint mode: show or diff`);
   const tool = join(dirname(hangar.paths.bin), 'hangar-waypoint');
@@ -734,12 +757,21 @@ export const keyWaypoint = (hangar: Hangar, ref: string, mode: string): void => 
   if (reflog === undefined || reflog === '') {
     throw new CliError(`${clone.name}: no waypoints on ${branch ?? 'this branch'} yet`);
   }
-  const chosen = pick(waypointRows(reflog), {
-    prompt: `${clone.name} waypoint ${mode} > `,
-    header: 'Enter opens it · the newest is first · Esc cancels',
-  });
-  const n = chosen?.trim().split(/\s+/)[0];
+  if (opts.list === true) {
+    console.log(JSON.stringify(waypointRows(reflog)));
+    return;
+  }
+  const chosen =
+    opts.choose ??
+    pick(waypointRows(reflog), {
+      prompt: `${clone.name} waypoint ${mode} > `,
+      header: 'Enter opens it · the newest is first · Esc cancels',
+    })
+      ?.trim()
+      .split(/\s+/)[0];
+  const n = chosen;
   if (n === undefined) return;
+  if (!/^\d+$/.test(n)) throw new CliError(`waypoint number, not "${n}"`);
   const withExtension = keysExtensionState(hangar, defaultExtensionsDir(home)).installed.length > 0;
   if (!withExtension) {
     run(tool, [mode, n], { inherit: true, cwd: clone.path, env: childEnv() });

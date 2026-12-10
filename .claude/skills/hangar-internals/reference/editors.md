@@ -277,6 +277,18 @@ caveat:
   entries replaces these with its own. Accepted: one machine with two hangars of different
   palettes is not a case anybody has, and a per-hangar extension id would be one install per
   hangar to keep current.
+- **Every VS Code command reads `Hangar: <slug> — what it does`, with the slug tmux's palette
+  leads with** (`HangarKey.slug`, `VscodeOnlyKey.slug`, `PaletteCommand.name`), so a word learned in
+  one finds the row in the other; `keys-vscode.test.ts` holds each key's title to its slug.
+  **The rows with arguments reach VS Code too, as native prompts instead of fzf.** A row with
+  `takes` is an input box (`showInputBox`): when the tool can suggest a text
+  (`hangar-waypoint-save`, `key palette --entry <name> --suggest`) it arrives pre-filled and
+  selected, so Enter takes it and any other key replaces it -- the same rule as tmux's prompt --
+  and the typed text goes back as `--typed`. `hangar-waypoint-show` and `-diff` are a QuickPick
+  over `key waypoint <mode> --list`, then `--choose <n>`, which posts a `changes` request to the
+  window's own mailbox; the watcher opens it with `vscode.changes` and `git:` URIs. Rows with a
+  tty-only picker (`open-any-file`) stay out. **Unverified in a live window**: the input box and
+  the diff viewer; the rest is covered by `keys-vscode.test.ts`.
 - **`openFile` is optional, and only the VS Code family has it.** A picker that chose one file
   takes the first configured driver offering it; with none, the key says so rather than opening
   the file in some other window. It is the fallback for a machine without the hangar keys
