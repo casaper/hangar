@@ -173,23 +173,3 @@ export const confirm = (question: string): boolean => {
   if (res.status !== 0 || typeof res.stdout !== 'string') return false;
   return /^y(es)?$/i.test(res.stdout.trim());
 };
-
-/**
- * Ask for one line on the controlling terminal, or undefined when there is none or it is empty.
- *
- * `confirm`'s way of reading, for a value rather than a yes: /dev/tty so a popup's pipes do not
- * matter, and nothing at all when there is no terminal.
- */
-export const ask = (question: string): string | undefined => {
-  const res = spawnSync(
-    'bash',
-    ['-c', 'exec </dev/tty; read -r -p "$1" answer; printf %s "$answer"', 'bash', question],
-    {
-      encoding: 'utf8',
-      stdio: ['inherit', 'pipe', 'inherit'],
-    },
-  );
-  if (res.status !== 0 || typeof res.stdout !== 'string') return undefined;
-  const answer = res.stdout.trim();
-  return answer === '' ? undefined : answer;
-};

@@ -1,12 +1,11 @@
 import { join } from 'node:path';
 
 import { CliError, run } from '../exec.ts';
-import { pick } from '../fuzzy.ts';
+import { askLine, pick } from '../fuzzy.ts';
 import { changedFiles, git } from '../git.ts';
 import type { Hangar } from '../hangar.ts';
 import { VSCODE_FAMILY } from '../editor/kinds.ts';
 import { paletteRows, type PaletteCommand } from '../keys.ts';
-import { ask } from '../ui.ts';
 import { waitForKey, WORKSPACE_ROW } from './key.ts';
 
 /**
@@ -95,7 +94,10 @@ export const keyRootPalette = (hangar: Hangar): void => {
   if (row?.kind !== 'command') return;
   let argv = row.argv;
   if (row.takes === 'clones') {
-    const answer = ask('clones (numbers or "all", e.g. 3 5): ');
+    const answer = askLine(
+      'close clones > ',
+      'numbers or "all", e.g. 3 5 · Enter runs it · Esc cancels',
+    );
     if (answer === undefined) return;
     const clones = parseCloneWords(answer);
     if (clones === undefined) throw new CliError(`not clone numbers: ${answer}`);

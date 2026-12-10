@@ -73,3 +73,28 @@ export const pickMany = (rows: readonly string[], opts: PickOptions): string[] =
   if (!res.ok) return [];
   return res.stdout.split('\n').filter((row) => row !== '');
 };
+
+/**
+ * Ask for one line in fzf's own input box, so Esc and C-c leave it the way they leave a picker.
+ *
+ * The list is empty and the query is the answer: `--print-query` writes it on Enter even though
+ * nothing matched, which fzf reports as exit 1, while Esc is 130 and prints nothing. Returns
+ * undefined for Esc or an empty line.
+ */
+export const askLine = (prompt: string, header: string): string | undefined => {
+  const fzf = fzfBinary();
+  if (fzf === undefined) {
+    throw new CliError(
+      'fzf is not installed',
+      '`brew install fzf` gives the hangar keys a picker.',
+    );
+  }
+  const res = run(
+    fzf,
+    ['--layout=reverse', '--print-query', '--no-info', `--prompt=${prompt}`, `--header=${header}`],
+    { input: '' },
+  );
+  if (res.code === 130 || res.code > 1) return undefined;
+  const line = res.stdout.split('\n')[0]?.trim() ?? '';
+  return line === '' ? undefined : line;
+};

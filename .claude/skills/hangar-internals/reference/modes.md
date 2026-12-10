@@ -211,7 +211,8 @@ the clone popups' `run-shell -C 'display-popup …'` shape, so `boundHangar`'s d
 expanded back as it is there.
 
 **`close` is the palette's one acting row at the root, because its line is read first.** A row with
-`takes: 'clones'` prompts for numbers, `clone_NN` names or `all` (`parseCloneWords`; anything else runs
+`takes: 'clones'` prompts in fzf's own input box (`askLine`, so Esc cancels like it does in a picker; a
+plain `read` cannot) for numbers, `clone_NN` names or `all` (`parseCloneWords`; anything else runs
 nothing), prints `hangar close 3 5`, and runs it WITHOUT `-y`, so `close`'s own confirmation, which
 names every live Claude session and dev server it ends, still stands.
 
