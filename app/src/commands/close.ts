@@ -6,7 +6,6 @@ import { editors, type EditorDriver } from '../editor/index.ts';
 import { CliError, run } from '../exec.ts';
 import { discoverClones, knownClonesHint, requireClone, type Clone } from '../fleet.ts';
 import type { Hangar } from '../hangar.ts';
-import { plansCollect } from './plans.ts';
 import { platform } from '../platform/index.ts';
 import { allClaudeSessions, claudeSessionsIn } from '../procs.ts';
 import { killPlan, scanFleet, stopServer, type ServerRecord } from './servers.ts';
@@ -35,15 +34,12 @@ import { syncVscodeBookmarks } from '../editor/vscode-bookmarks-sync.ts';
  * exits when its last session closes. That is also what makes the next `hangar open` read a
  * freshly generated conf, with nothing here needing to arrange it.
  *
- * ## The plans are collected AFTER the kill, and that ordering is the point
+ * ## `tmp/` is merged AFTER the kill, and that ordering is the point
  *
- * Each clone runs `plans collect` and `tmp merge` from a `SessionEnd` hook, and a killed Claude
- * Code process does not run its hooks -- so this command does that work itself, or a session's
- * plan stays in the clone it was written in and never reaches the shared archive.
- *
- * It runs after `kill-session` and never before. The root `CLAUDE.md` is explicit that session
- * end is *also the first moment a plan is safe to move, because nothing can rewrite it any more*;
- * collecting first races the very session being closed, which can still be writing.
+ * Each clone runs `tmp merge` from a `SessionEnd` hook, and a killed Claude Code process does
+ * not run its hooks -- so this command does that work itself, or what the session cached stays
+ * in its own clone until the next merge. It runs after `kill-session` and never before, so the
+ * session being closed is no longer writing into what is merged.
  *
  * ## What it refuses, and what it merely warns about
  *
@@ -132,7 +128,7 @@ export type CloseAction =
       readonly servers: readonly ServerRecord[];
     }
   | { readonly kind: 'kill-session'; readonly clone: string; readonly roles: readonly string[] }
-  | { readonly kind: 'collect'; readonly clone: string };
+  | { readonly kind: 'merge-tmp'; readonly clone: string };
 
 /**
  * The facts turned into a list of actions, and nothing else.
@@ -159,7 +155,7 @@ export const closePlan = (facts: CloseFacts, opts: CloseOptions): CloseAction[] 
     actions.push({ kind: 'kill-session', clone, roles: facts.roles });
     // Only when there was a session to kill: with nothing running there was no SessionEnd hook
     // skipped, so there is nothing here that the clone's own hook has not already done.
-    actions.push({ kind: 'collect', clone });
+    actions.push({ kind: 'merge-tmp', clone });
   } else if (actions.length === 0) {
     actions.push({ kind: 'nothing-open', clone });
   }
@@ -181,8 +177,8 @@ export const describeCloseAction = (action: CloseAction): string => {
         .join(', ')}`;
     case 'kill-session':
       return `${action.clone}: kill the tmux session (${action.roles.length} window(s): ${action.roles.join(', ')})`;
-    case 'collect':
-      return `${action.clone}: collect its plans and merge its tmp, which the killed session cannot`;
+    case 'merge-tmp':
+      return `${action.clone}: merge its tmp, which the killed session cannot`;
   }
 };
 
@@ -542,7 +538,7 @@ export const executeCloses = (hangar: Hangar, plans: ClonePlans): CloseResult =>
             problems.push(`${facts.clone.name}: its tmux session is still there`);
           }
           break;
-        case 'collect':
+        case 'merge-tmp':
           break;
       }
     }
@@ -553,8 +549,7 @@ export const executeCloses = (hangar: Hangar, plans: ClonePlans): CloseResult =>
    * Once, after every session is down, rather than once per clone: both of these scan the whole
    * fleet, so calling them per clone would do the same walk N times for one extra plan each.
    */
-  if (plans.some(({ actions }) => actions.some((a) => a.kind === 'collect'))) {
-    plansCollect(hangar, { quiet: true });
+  if (plans.some(({ actions }) => actions.some((a) => a.kind === 'merge-tmp'))) {
     tmpMerge(hangar, { quiet: true });
   }
 

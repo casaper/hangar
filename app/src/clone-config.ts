@@ -831,29 +831,28 @@ const invokesOurCli = (hangar: Hangar, command: string | undefined, subcommand: 
     MOVED_ROOT_INVOCATION.test(command));
 
 /**
- * The `SessionEnd` hook that keeps the shared plan archive current.
- *
- * Claude Code will not write plans outside the project root -- it resolves `plansDirectory`
- * against the root and rejects anything that escapes it, symlinks followed -- so a clone
- * cannot write into `<fleet>/plans` however the setting is spelled. The clone writes to its
- * own `.claude/plans`, and this hook sweeps a session's plan into the shared archive the
- * moment that session ends, which is also the first moment it is safe to move: nothing can
- * rewrite it any more.
- *
- * It lives in the untracked per-clone settings, not in the repo: it names an absolute path in
- * this fleet, and a teammate with a single checkout has nothing to collect into.
+ * The retired `SessionEnd` hook that ran `hangar plans collect`, in any spelling this hangar ever
+ * wrote. There is no plan archive any more: a clone's plans are committed with its work and
+ * removed by a last commit, in the clone's own `.claude/plans`. `doctor` reports a hook still in
+ * place and `--fix` removes it; `plans collect` itself stays a hidden no-op meanwhile, for a
+ * session that was started with the hook and runs it on exit.
  */
-export const plansHookCommand = (hangar: Hangar): string =>
-  `${ourCli(hangar)} plans collect --quiet`;
+const isPlansHook = (hangar: Hangar, command: string | undefined): boolean =>
+  invokesOurCli(hangar, command, 'plans collect');
 
-const plansHook = (hangar: Hangar): HookMatcher => ({
-  hooks: [{ type: 'command', command: plansHookCommand(hangar), timeout: 60 }],
-});
-
-export const hasPlansHook = (hangar: Hangar, settings: SettingsJson | undefined): boolean =>
+export const hasRetiredPlansHook = (hangar: Hangar, settings: SettingsJson | undefined): boolean =>
   (settings?.hooks?.['SessionEnd'] ?? []).some((matcher) =>
-    matcher.hooks.some((hook) => hook.command === plansHookCommand(hangar)),
+    matcher.hooks.some((hook) => isPlansHook(hangar, hook.command)),
   );
+
+/** Settings without the retired plans hook, and `plansDirectory` left as it was. */
+export const withoutPlansHook = (hangar: Hangar, settings: SettingsJson): SettingsJson => {
+  const hooks = { ...settings.hooks };
+  const kept = withoutOurs(hooks['SessionEnd'] ?? [], (command) => isPlansHook(hangar, command));
+  if (kept.length === 0) delete hooks['SessionEnd'];
+  else hooks['SessionEnd'] = kept;
+  return { ...settings, hooks };
+};
 
 /**
  * The `PreToolUse` hook that serves a Jira ticket from the shared record store.
@@ -1121,23 +1120,6 @@ export const withScrubHook = (hangar: Hangar, settings: SettingsJson): SettingsJ
 };
 
 /**
- * Settings with the plan-collecting hook in place, and `plansDirectory` left as it was.
- *
- * Left, not dropped. The repo's own tracked `.claude/settings.json` normally says `.claude/plans`
- * and a clone needs no copy, but `doctor` has a repair that WRITES one for the case where the
- * tracked value resolves outside the clone, and repairs a missing hook through this writer in the
- * same `--fix`. A writer that dropped the key would undo the first repair with the second.
- */
-export const withPlansHook = (hangar: Hangar, settings: SettingsJson): SettingsJson => {
-  const hooks = { ...settings.hooks };
-  const existing = withoutOurs(hooks['SessionEnd'] ?? [], (command) =>
-    invokesOurCli(hangar, command, 'plans collect'),
-  );
-  hooks['SessionEnd'] = [...existing, plansHook(hangar)];
-  return { ...settings, hooks };
-};
-
-/**
  * The per-clone Claude Code settings a hangar can DERIVE, with no sibling to copy from.
  *
  * This is what unblocked clone #1. `add-clone` used to copy an existing sibling's
@@ -1243,7 +1225,7 @@ export const defaultSettings = (clone: Clone): SettingsJson => {
     hangar,
     withExecGuardHook(
       hangar,
-      withScrubHook(hangar, withTmpHook(hangar, withPlansHook(hangar, withJiraHook(hangar, base)))),
+      withScrubHook(hangar, withTmpHook(hangar, withJiraHook(hangar, base))),
     ),
   );
 };
@@ -1315,7 +1297,7 @@ export const settingsContentFor = (clone: Clone, template: SettingsJson): string
       hangar,
       withScrubHook(
         hangar,
-        withTmpHook(hangar, withPlansHook(hangar, withJiraHook(hangar, settings))),
+        withTmpHook(hangar, withoutPlansHook(hangar, withJiraHook(hangar, settings))),
       ),
     ),
   );

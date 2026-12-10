@@ -14,7 +14,6 @@ which hangar this is, and every value in it comes from `hangar.config.yaml`.
 | clone directories    | `checkout_<NN>`, at least 4 digits — e.g. `checkout_0001` |
 | app subdirectory     | `web/` |
 | secrets              | `%HANGAR%/.env.vsfix-shared` (mode 400) |
-| shared plans         | `%HANGAR%/plans` |
 | shared tmp           | `%HANGAR%/tmp` |
 | issue keys           | `UI-…`, `PLAT-…` |
 | ticket binding       | _none read — the branch name decides_ |

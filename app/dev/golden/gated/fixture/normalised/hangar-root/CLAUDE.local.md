@@ -14,7 +14,6 @@ which hangar this is, and every value in it comes from `hangar.config.yaml`.
 | clone directories    | `wt-<NN>`, at least 3 digits — e.g. `wt-001` |
 | app subdirectory     | _none — the repo builds at its root_ |
 | secrets              | `%HANGAR%/.env.fixture-shared` (mode 640) |
-| shared plans         | `%HANGAR%/plans` |
 | shared tmp           | `%HANGAR%/tmp` |
 | issue keys           | `BE-…` |
 | ticket binding       | `git config branch.<branch>.ticket` — a key, or `none` |

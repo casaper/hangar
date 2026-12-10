@@ -4,7 +4,10 @@ import { basename, join } from 'node:path';
 import type { Clone } from './fleet.ts';
 import { projectsDir } from './user-paths.ts';
 import { allClaudeSessions } from './procs.ts';
-import { transcriptDirFor } from './sessions.ts';
+
+/** Claude Code's transcript directory for a working directory: `/` and `_` both become `-`. */
+export const transcriptDirFor = (cwd: string): string =>
+  join(projectsDir, cwd.replaceAll('/', '-').replaceAll('_', '-'));
 
 /**
  * The resumable Claude Code sessions of one clone -- what `hangar resume` picks from.

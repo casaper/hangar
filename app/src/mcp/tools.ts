@@ -288,13 +288,6 @@ export const EXPOSURES: readonly Exposure[] = [
     acts: false,
     lede: previewLede,
   },
-  {
-    name: 'plans_collect_preview',
-    path: ['plans', 'collect'],
-    fixed: [PREVIEW],
-    acts: false,
-    lede: previewLede,
-  },
   { name: 'skills_list', path: ['skills', 'list'], acts: false },
   {
     name: 'bookmarks_sync_preview',
@@ -328,13 +321,6 @@ export const EXPOSURES: readonly Exposure[] = [
   {
     name: 'ports_take_preview',
     path: ['ports', 'take'],
-    fixed: [PREVIEW],
-    acts: false,
-    lede: previewLede,
-  },
-  {
-    name: 'plans_stamp_preview',
-    path: ['plans', 'stamp'],
     fixed: [PREVIEW],
     acts: false,
     lede: previewLede,
@@ -433,20 +419,6 @@ export const EXPOSURES: readonly Exposure[] = [
     lede: "Writes into every clone's working directory. `doctor` is the report.",
   },
   { name: 'tmp_merge', path: ['tmp', 'merge'], hides: [PREVIEW], acts: true, preapproved: true },
-  {
-    name: 'plans_collect',
-    path: ['plans', 'collect'],
-    hides: [PREVIEW],
-    acts: true,
-    preapproved: true,
-  },
-  {
-    name: 'plans_stamp',
-    path: ['plans', 'stamp'],
-    hides: [PREVIEW],
-    acts: true,
-    preapproved: true,
-  },
   /*
    * All three move what every command derives for a clone's ports, and `unpin` and `take` are the
    * first half of moving a clone's dev servers -- which is a human's decision about a clone that may be busy.
@@ -739,6 +711,9 @@ export const argvFor = (
  *
  * `mcp` is this server, which has no business calling itself.
  *
+ * `plans collect` is a hidden no-op, kept only so a clone's retired `SessionEnd` hook exits
+ * cleanly.
+ *
  * - **`catch-up`** rebases the clone the CALLING session is in and hands the conflicts back to
  *   that session, which resolves them with its own repo's tooling. A hangar-root session is in no clone,
  *   so a tool would be a command that can only refuse, and a clone session reaches it through
@@ -767,6 +742,7 @@ export const NOT_EXPOSED: readonly string[] = [
   'key run',
   'key ticket',
   'mcp',
+  'plans collect',
 ];
 
 /**

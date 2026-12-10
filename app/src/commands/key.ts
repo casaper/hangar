@@ -519,9 +519,9 @@ export const ticketRows = (key: string, files: readonly string[]): string[] => [
 /**
  * `C-b C-p`'s rows: the clone's own plans, newest first, then the ticket's `plan_<KEY>.md`. PURE.
  *
- * `<clone>/.claude/plans/` holds only the plans of sessions still alive in this clone --
- * `plans collect` moves a plan out at its session's end -- so the newest file there is the plan
- * being worked on, however long ago it was last written. A transcript scan would miss a session
+ * `<clone>/.claude/plans/` holds only unfinished plans -- a plan is `git rm`'d by the last commit
+ * of its work -- so the newest file there is the plan being worked on, however long ago it was
+ * last written. A transcript scan would miss a session
  * that has been quiet for half an hour.
  */
 export const planRows = (

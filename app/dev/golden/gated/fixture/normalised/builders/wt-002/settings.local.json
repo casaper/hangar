@@ -19,35 +19,6 @@
   },
   "plansDirectory": ".claude/plans",
   "hooks": {
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "%HANGAR%/bin/hangar --hangar %HANGAR% plans collect --quiet",
-            "timeout": 60
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "%HANGAR%/bin/hangar --hangar %HANGAR% tmp merge --quiet",
-            "timeout": 120
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "%HANGAR%/bin/hangar --hangar %HANGAR% scrub --quiet --recent",
-            "timeout": 60
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -76,6 +47,26 @@
             "type": "command",
             "command": "%HANGAR%/bin/hangar-commit-gate",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "%HANGAR%/bin/hangar --hangar %HANGAR% tmp merge --quiet",
+            "timeout": 120
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "%HANGAR%/bin/hangar --hangar %HANGAR% scrub --quiet --recent",
+            "timeout": 60
           }
         ]
       }

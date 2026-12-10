@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import {
   envLocalContent,
   execGuardHookCommand,
-  hasPlansHook,
-  plansHookCommand,
+  hasTmpHook,
+  tmpHookCommand,
   withExecGuardHook,
-  withPlansHook,
+  withTmpHook,
 } from '../src/clone-config.ts';
 import { cloneAt } from '../src/fleet.ts';
 import { firstShellWord, shellQuote, singleQuoted, tmuxShellWord } from '../src/shell-quote.ts';
@@ -49,12 +49,12 @@ test('the first word of a command is read back unquoted', () => {
 
 test('a root with a space still has its hooks recognised, replaced and never duplicated', () => {
   const hangar = syntheticHangar({ root: AWKWARD });
-  const command = plansHookCommand(hangar);
+  const command = tmpHookCommand(hangar);
   assert.ok(command.startsWith(`'${AWKWARD.replace(/'/g, `'\\''`)}/bin/hangar' --hangar `));
 
-  const once = withPlansHook(hangar, {});
-  const twice = withPlansHook(hangar, once);
-  assert.equal(hasPlansHook(hangar, twice), true);
+  const once = withTmpHook(hangar, {});
+  const twice = withTmpHook(hangar, once);
+  assert.equal(hasTmpHook(hangar, twice), true);
   assert.equal((twice.hooks?.['SessionEnd'] ?? []).length, 1, 'a second writer pass duplicated it');
 
   const guarded = withExecGuardHook(hangar, withExecGuardHook(hangar, {}));

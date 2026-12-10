@@ -29,7 +29,7 @@ import type { CommandUnknownOpts } from '@commander-js/extra-typings';
  *   `merge-default` / `rebase-default` before it reaches `sync`; commander parses none of it into
  *   options. A direct call would always take the auto-decide branch, silently.
  * - **About twenty `console.log` / `process.stdout.write` calls bypass `ui.ts`'s `emit`**, in
- *   `doctor`, `sync`, `status`, `plans`, `colours` and `config`. Every one of them would land in
+ *   `doctor`, `sync`, `status`, `colours` and `config`. Every one of them would land in
  *   the middle of a JSON-RPC frame.
  * - **`captureOutput()` is a module-level global** with no isolation between concurrent calls.
  *

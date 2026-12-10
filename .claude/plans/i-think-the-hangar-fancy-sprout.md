@@ -4,7 +4,7 @@
 
 - [x] [Move this plan to the root and commit it](#move-this-plan-to-the-root-and-commit-it)
 - [x] [One mode, root only](#one-mode-root-only)
-- [ ] [Remove the plan archive](#remove-the-plan-archive)
+- [x] [Remove the plan archive](#remove-the-plan-archive)
 - [ ] [hangar up and hangar down](#hangar-up-and-hangar-down)
 - [ ] [Hangar palette and VS Code picker](#hangar-palette-and-vs-code-picker)
 - [ ] [Docs sweep](#docs-sweep)

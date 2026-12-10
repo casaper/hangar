@@ -25,14 +25,12 @@ node_modules/
 # stays TRACKED -- it is generated from the zod schema and both YAML files reference it.
 hangar.config.yaml
 
-# The two shared directories the clones cannot share by symlink or by setting:
-#   plans/ -- the plan archive. `plansDirectory` must resolve INSIDE the project root (Claude
-#             Code follows symlinks and rejects an escape), so each clone keeps its own real
-#             .claude/plans and `hangar plans collect` moves finished plans in here.
-#   tmp/   -- the shared store: the per-ticket Jira cache and whatever else the clones cache.
-#             Each clone keeps a real `tmp/` with one symlink per shared entry, and its PID
-#             files stay there. Holds Jira attachments; never committable.
+# plans/ -- written by no command: whatever plan files a developer keeps there are their own,
+#           and stay out of git.
 /plans/
+# tmp/   -- the shared store: the per-ticket Jira cache and whatever else the clones cache.
+#           Each clone keeps a real `tmp/` with one symlink per shared entry, and its PID
+#           files stay there. Holds Jira attachments; never committable.
 # `/tmp/*` rather than `/tmp/`: git will not descend into an excluded DIRECTORY, so a `!` line
 # for one file inside it matches nothing. The `*` form ignores every entry just as before and
 # is the only form a negation can override -- see the one exception at the bottom of this file.

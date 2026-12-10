@@ -69,12 +69,12 @@ const closeFacts = (over: Partial<CloseFacts> = {}): CloseFacts => {
 test('close kills the session and only then collects what the dead session cannot', () => {
   const actions = closePlan(closeFacts(), {});
   const kinds = actions.map((a) => a.kind);
-  assert.deepEqual(kinds, ['kill-session', 'collect']);
+  assert.deepEqual(kinds, ['kill-session', 'merge-tmp']);
   // The ordering is the assertion, not the presence. A killed Claude Code process skips its
   // SessionEnd hook, so this command has to collect -- and the root CLAUDE.md's reason for the
   // hook's timing is that session end is the first moment nothing can rewrite the plan. Collect
   // first and it races the session being closed.
-  assert.ok(kinds.indexOf('collect') > kinds.indexOf('kill-session'));
+  assert.ok(kinds.indexOf('merge-tmp') > kinds.indexOf('kill-session'));
 });
 
 test('close refuses from inside the clone it would close, and --force is the way past', () => {
@@ -87,7 +87,7 @@ test('close refuses from inside the clone it would close, and --force is the way
   // the developer with the terminal they are typing in and no editor.
   assert.deepEqual(
     closePlan(inside, { force: true }).map((a) => a.kind),
-    ['kill-session', 'collect'],
+    ['kill-session', 'merge-tmp'],
   );
 });
 
@@ -131,7 +131,7 @@ test('the dev servers are stopped, and stopped BEFORE the session they may not b
   const kinds = closePlan(closeFacts({ servers: [devServer('ng_serve', 4242)] }), {}).map(
     (a) => a.kind,
   );
-  assert.deepEqual(kinds, ['stop-servers', 'kill-session', 'collect']);
+  assert.deepEqual(kinds, ['stop-servers', 'kill-session', 'merge-tmp']);
 
   /*
    * And with no session at all, which is the case that makes the ordering more than tidiness: a

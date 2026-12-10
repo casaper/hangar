@@ -128,7 +128,6 @@ export const hangarClaudeLocalMdContent = (hangar: Hangar): string => {
       cfg.repo.appDir === '' ? '_none — the repo builds at its root_' : `\`${cfg.repo.appDir}/\``,
     ),
     row('secrets', `\`${hangar.paths.envShared}\` (mode ${cfg.secrets.mode})`),
-    row('shared plans', `\`${hangar.paths.plans}\``),
     row('shared tmp', `\`${hangar.paths.tmp}\``),
     row(
       'issue keys',

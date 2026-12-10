@@ -61,7 +61,6 @@ export type HangarPaths = {
    * directory for the one other reader, the clone footer in `generate/tmux-status-sh.ts`.
    */
   readonly commitGateState: string;
-  readonly plans: string;
   readonly tmp: string;
   /**
    * One record per tracker ticket, linked into every clone like the other store entries. The
@@ -212,7 +211,6 @@ export const pathsFor = (
     waypoint: join(root, 'bin', 'hangar-waypoint'),
     commitGate: join(root, 'bin', 'hangar-commit-gate'),
     commitGateState: join(root, '.hangar', 'commit-gate'),
-    plans: join(root, 'plans'),
     tmp,
     jiraTickets: join(tmp, 'jira-tickets'),
     envShared: join(root, secretsFile),

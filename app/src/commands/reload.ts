@@ -8,7 +8,6 @@ import { discoverClones, knownClonesHint, requireClone, type Clone } from '../fl
 import type { Hangar } from '../hangar.ts';
 import { claudeTranscripts } from '../claude-sessions.ts';
 import { CLAUDE_ROLE, claudeResuming, tabsFor } from './open.ts';
-import { plansCollect } from './plans.ts';
 import { tmpMerge } from './tmp.ts';
 import { tmuxServer, tmuxSessionName, type TmuxPane, type TmuxServer } from '../tmux.ts';
 import { tildify } from '../user-paths.ts';
@@ -48,14 +47,11 @@ import { syncVscodeBookmarks } from '../editor/vscode-bookmarks-sync.ts';
  * recent live transcript gives a session id, the pane is respawned as `claude --resume <id>`
  * (measured: `--resume` with an id skips the picker), and the conversation continues.
  *
- * ## And it deliberately does NOT collect the plans, where `close` must
+ * ## And it deliberately does NOT merge `tmp/`, where `close` must
  *
- * `close` runs `plans collect` and `tmp merge` itself because a killed Claude Code process skips
- * its `SessionEnd` hook, and that session is over -- so nothing else would ever move its plan to
- * the shared archive. Here the session is not over: the same conversation comes back under the
- * same id, and it runs that hook when it genuinely ends. Collecting anyway would move a plan out
- * from under a session still working on it, which is the exact race the root `CLAUDE.md` states
- * the hook's timing to avoid.
+ * `close` runs `tmp merge` itself because a killed Claude Code process skips its `SessionEnd`
+ * hook, and that session is over. Here the session is not over: the same conversation comes back
+ * under the same id, and it runs that hook when it genuinely ends.
  *
  * ## `--close-claude` is the exception, because there the session IS over
  *
@@ -63,7 +59,7 @@ import { syncVscodeBookmarks } from '../editor/vscode-bookmarks-sync.ts';
  * back -- the clean slate `hangar jira-plan` types a new `claude` into. A pane respawned with a
  * command runs it under `sh -lc` and closes when it exits, so the shell here is respawned with
  * none, which keeps the property `open` gives every window: `/exit` leaves a shell behind. And
- * since nothing comes back to run the `SessionEnd` hook, the collection `close` does runs here.
+ * since nothing comes back to run the `SessionEnd` hook, the merge `close` does runs here.
  */
 export type ReloadOptions = {
   all?: boolean | undefined;
@@ -281,10 +277,9 @@ export const closeClaudePane = (server: TmuxServer, clone: Clone, paneId: string
 
 /**
  * What an ended session's `SessionEnd` hook would have done. `respawn-pane -k` kills Claude Code
- * without running it, so this is `close`'s collection, once for the whole run.
+ * without running it, so this is `close`'s merge, once for the whole run.
  */
 export const collectEndedSessions = (hangar: Hangar): void => {
-  plansCollect(hangar, { quiet: true });
   tmpMerge(hangar, { quiet: true });
 };
 

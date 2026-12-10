@@ -56,15 +56,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "%HANGAR%/bin/hangar --hangar %HANGAR% plans collect --quiet",
-            "timeout": 60
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "%HANGAR%/bin/hangar --hangar %HANGAR% tmp merge --quiet",
             "timeout": 120
           }

@@ -22,7 +22,7 @@ import { syncVscodeBookmarks } from '../editor/vscode-bookmarks-sync.ts';
  * and `hangar open` already makes it. `down` has no such decision to make -- "take the hangar
  * down" means all of it -- so it closes every clone through `close`'s own planner and executor,
  * which already stop dev servers before their pane goes, close editor windows, and run the
- * `plans collect` / `tmp merge` that a killed session's `SessionEnd` hook never gets to.
+ * `tmp merge` that a killed session's `SessionEnd` hook never gets to.
  * `--keep-clones` is the root window alone.
  *
  * ## The root server is killed LAST, and that ordering is not cosmetic
@@ -32,9 +32,6 @@ import { syncVscodeBookmarks } from '../editor/vscode-bookmarks-sync.ts';
  * It is a `kill-server` rather than a `kill-session` because the root socket holds one session
  * and nothing else (`claudeSocketName` is its own socket for exactly that reason), so the two are
  * the same act; the server form also leaves no doubt the socket is gone.
- *
- * Root sessions need no plans collect of their own: the root `.claude/settings.json` already
- * writes their plans straight into the archive.
  *
  * ## One confirmation for everything
  *

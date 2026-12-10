@@ -22,13 +22,13 @@ import {
   hasCommitGateHook,
   hasExecGuardHook,
   hasJiraHook,
-  hasPlansHook,
+  hasRetiredPlansHook,
   hasScrubHook,
   hasTmpHook,
   withCommitGateHook,
   withExecGuardHook,
   withJiraHook,
-  withPlansHook,
+  withoutPlansHook,
   withScrubHook,
   withTmpHook,
   claudeLocalMdPath,
@@ -82,7 +82,7 @@ import {
   keysExtensionProblem,
   keysExtensionState,
 } from '../editor/keys-extension.ts';
-import { CliError } from '../exec.ts';
+import { CliError, run } from '../exec.ts';
 import { skillDriftRows } from './skills.ts';
 import { discoverClones, paletteOf, requireClone, type Clone } from '../fleet.ts';
 import { nodeVersionRefreshLine, refreshNodeVersion } from '../node-version.ts';
@@ -101,7 +101,6 @@ import {
 } from '../git.ts';
 
 import { home, themesDir, tildify } from '../user-paths.ts';
-import { planDirsIn } from '../plans.ts';
 import {
   expectedSecretVariables,
   hangarOwnSecretVariables,
@@ -587,9 +586,8 @@ const checksFor = (
 
   // Where this clone's plans land. `plansDirectory` MUST resolve inside the clone: Claude Code
   // resolves it against the project root and rejects anything that escapes, symlinks followed,
-  // then falls back to ~/.claude/plans with only a debug-level log. So the value stays
-  // `.claude/plans` (from the repo's own tracked settings) and the SessionEnd hook below is
-  // what gets the finished plans into the shared archive.
+  // then falls back to ~/.claude/plans with only a debug-level log -- outside the repo, where a
+  // plan cannot be committed with its work. So the value stays `.claude/plans`.
   const plans = effectivePlansDirectory(clone);
   checks.push({
     name: 'plansDirectory',
@@ -612,16 +610,17 @@ const checksFor = (
         : undefined,
   });
 
-  const hookOk = hasPlansHook(hangar, settings);
-  checks.push({
-    name: 'plans SessionEnd hook',
-    ok: hookOk,
-    detail: hookOk
-      ? "collects this clone's finished plans into the shared archive"
-      : 'missing — a finished plan stays in this clone until `hangar plans collect` is run by hand',
-    repair:
-      settings === undefined ? undefined : reconcileHook(clone, (s) => withPlansHook(hangar, s)),
-  });
+  // The retired `plans collect` hook, reported only while it is still there. Harmless meanwhile:
+  // `plans collect` is a hidden no-op, so the hook only costs a node start at each session's end.
+  if (hasRetiredPlansHook(hangar, settings)) {
+    checks.push({
+      name: 'retired plans hook',
+      ok: false,
+      detail:
+        'still runs `hangar plans collect` at session end — there is no plan archive any more',
+      repair: reconcileHook(clone, (s) => withoutPlansHook(hangar, s)),
+    });
+  }
 
   /*
    * The tracker hook is the one check whose CORRECT answer depends on the config, so the row
@@ -729,7 +728,7 @@ const checksFor = (
     checks.push({
       name: 'stray plan dirs',
       ok: false,
-      detail: `${strayPlanDirs.map((d) => relative(clone.path, d)).join(', ')} — a session started in a subdirectory resolved the project root there; \`hangar plans collect\` picks these up too`,
+      detail: `${strayPlanDirs.map((d) => relative(clone.path, d)).join(', ')} — a session started in a subdirectory resolved the project root there; move its plans into .claude/plans`,
     });
   }
 
@@ -916,6 +915,41 @@ const checksFor = (
 
 /** Relative on purpose -- see the plansDirectory check. */
 const PLANS_DIRECTORY = '.claude/plans';
+
+/**
+ * A clone's plan directories. Normally just `.claude/plans`, but a session started in a
+ * subdirectory (`angular/`) can resolve the project root there and create a second one, which
+ * is worth reporting: a plan written there is outside the place its work commits it from.
+ */
+const planDirsIn = (clone: Clone): string[] => {
+  const root = join(clone.path, PLANS_DIRECTORY);
+  // `-prune`, not `-not -path`: the latter filters the OUTPUT and descends the directory
+  // anyway, so this walked every clone's `node_modules` to print nothing -- 6.8s across six
+  // clones. Pruning gives the same answer in 0.3s.
+  const nested = run('find', [
+    clone.path,
+    '-maxdepth',
+    '4',
+    '-name',
+    'node_modules',
+    '-prune',
+    '-o',
+    '-name',
+    '.git',
+    '-prune',
+    '-o',
+    '-type',
+    'd',
+    '-path',
+    '*/.claude/plans',
+    '-print',
+  ]);
+  const found = nested.stdout
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && line !== root);
+  return [...(existsSync(root) ? [root] : []), ...found];
+};
 
 /**
  * The capability names as `doctor` prints them.
@@ -1674,10 +1708,6 @@ export const doctor = (hangar: Hangar, ref: string | undefined, opts: DoctorOpti
     warn(message);
   };
 
-  if (!existsSync(hangar.paths.plans)) {
-    problem(`the shared plan archive ${tildify(hangar.paths.plans)} does not exist yet`);
-    note("`hangar plans collect` creates it and gathers the clones' plans into it.");
-  }
   // Assignments left behind by a clone that no longer exists. Harmless until `add-clone`
   // reuses the index -- `nextFreeIndex(hangar)` fills gaps -- and then it silently hands a brand-new
   // clone the old one's hue. `add-clone` and `remove-clone` both drop it; this catches a

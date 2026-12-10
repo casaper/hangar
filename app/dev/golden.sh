@@ -130,8 +130,6 @@ done
 capture advisory list list --no-refresh
 capture advisory status status --all
 capture advisory doctor doctor --all
-capture advisory plans-collect-dry plans collect -n
-capture advisory plans-stamp-dry plans stamp -n
 capture advisory tmp-merge-dry tmp merge -n
 capture advisory ide-vscode-sync-dry ide vscode sync -n
 
@@ -195,7 +193,7 @@ finding.
 Two different things land here, and only the first is what "advisory" usually means:
 
 - **It moves.** Branches, last commits, how many entries the shared `tmp/` holds. `doctor --all`,
-  `status --all`, `list` and the `tmp`/`plans` dry runs all read live state, so a green diff of
+  `status --all`, `list` and the `tmp` dry run all read live state, so a green diff of
   one proves less than it looks like it does. Shas and dates are scrubbed to keep a diff
   readable.
 - **It is stable but not portable.** `advisory/hangar/{verbatim,normalised}/` is every artifact

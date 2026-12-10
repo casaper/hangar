@@ -39,7 +39,6 @@ import { mcp } from './commands/mcp.ts';
 import { closeClones, type CloseOptions } from './commands/close.ts';
 import { open, opensOnNewBranch, type OpenOptions } from './commands/open.ts';
 import { reloadClones, type ReloadOptions } from './commands/reload.ts';
-import { plansCollect, plansStamp } from './commands/plans.ts';
 import { scrub } from './commands/scrub.ts';
 import { skillsList, skillsSync } from './commands/skills.ts';
 import { bookmarksSync } from './commands/bookmarks.ts';
@@ -888,23 +887,19 @@ jira
     jiraHook(resolved, options);
   });
 
-const plans = program
-  .command('plans')
-  .description("The shared plan archive: gather the clones' plans and date them");
-
-plans
+/*
+ * A retired command, kept as a silent no-op. Clones wired before the plan archive was removed
+ * run `plans collect --quiet` from a `SessionEnd` hook until `doctor --fix` takes it out, and a
+ * session started with the hook keeps it until it ends -- an unknown command would print an
+ * error at every one of those exits. Hidden, so nothing promises it.
+ */
+program
+  .command('plans', { hidden: true })
   .command('collect')
-  .description("Move every clone's finished plans into <fleet>/plans, dated and deduplicated")
-  .option('-n, --dry-run', 'show what would move, change nothing')
-  .option('-q, --quiet', 'say nothing unless a plan actually moved (for the SessionEnd hook)')
-  .option('--no-transcript-scan', 'do not fall back to session transcripts for a missing date')
-  .option(
-    '--in-use-window <minutes>',
-    'treat plans named in transcripts written this recently as in use',
-    '30',
-  )
-  .action((options) => {
-    plansCollect(requireHangar(), options);
+  .allowUnknownOption()
+  .allowExcessArguments()
+  .action(() => {
+    // Nothing to collect: plans are committed with their work.
   });
 
 const skills = program
@@ -1106,20 +1101,6 @@ program
   .option('-n, --dry-run', 'say what would be pushed, push nothing (it still fetches the branch)')
   .action((clone: string | undefined, options) => {
     push(requireHangar(), clone, options);
-  });
-
-plans
-  .command('stamp')
-  .description('Prefix every plan in <fleet>/plans with its ISO creation date')
-  .option('-n, --dry-run', 'show what would be renamed, change nothing')
-  .option('--no-transcript-scan', 'do not fall back to session transcripts for a missing date')
-  .option(
-    '--in-use-window <minutes>',
-    'treat plans named in transcripts written this recently as in use',
-    '30',
-  )
-  .action((options) => {
-    plansStamp(requireHangar(), options);
   });
 
 const tmp = program

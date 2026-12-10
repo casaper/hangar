@@ -12,7 +12,6 @@ import {
   excludePath,
   fleetBinPathLine,
   jiraHookCommand,
-  plansHookCommand,
   scrubHookCommand,
   cloneSymlinks,
   defaultSettings,
@@ -21,7 +20,6 @@ import {
   healthCheckAllows,
   tmpHookCommand,
   withJiraHook,
-  withPlansHook,
   withTmpHook,
   workspacePaths,
   workspaceContent,
@@ -95,8 +93,8 @@ export type GoldenOptions = {
  * `add-clone` copies a sibling's real `settings.local.json`, which carries personal keys and
  * differs per machine. What this net is checking is what `settingsContentFor` DOES to a
  * template (the theme name, and the one health-check allow it rewrites), so a constant
- * template is both sufficient and the only deterministic choice. The three hooks are applied
- * through the same `with*Hook` writers a repair uses, which is what puts the three hook
+ * template is both sufficient and the only deterministic choice. The two hooks are applied
+ * through the same `with*Hook` writers a repair uses, which is what puts the two hook
  * command strings into the capture.
  */
 const TEMPLATE: SettingsJson = {
@@ -108,7 +106,7 @@ const TEMPLATE: SettingsJson = {
 };
 
 const settingsTemplate = (hangar: Hangar): SettingsJson =>
-  withTmpHook(hangar, withJiraHook(hangar, withPlansHook(hangar, structuredClone(TEMPLATE))));
+  withTmpHook(hangar, withJiraHook(hangar, structuredClone(TEMPLATE)));
 
 /** Normalise the two absolute prefixes, longest first -- the hangar root lives under $HOME. */
 const normalise = (hangar: Hangar, text: string): string =>
@@ -228,7 +226,6 @@ export const golden = (hangar: Hangar, opts: GoldenOptions): void => {
     `config-file        ${join(hangar.root, CONFIG_FILENAME)}`,
     `editor-fell-back   ${String(selection.fellBack)}`,
     `editor-kinds       ${selection.drivers.map((d) => d.kind).join(', ') || '(none)'}`,
-    `plans-hook         ${plansHookCommand(hangar)}`,
     `jira-hook          ${jiraHookCommand(hangar)}`,
     `tmp-hook           ${tmpHookCommand(hangar)}`,
     `scrub-hook         ${scrubHookCommand(hangar)}`,

@@ -19,7 +19,6 @@ test('every path is derived from the arguments and nothing else', () => {
   assert.equal(paths.root, '/somewhere/hangar');
   assert.equal(paths.configFile, '/somewhere/hangar/hangar.config.yaml');
   assert.equal(paths.bin, '/somewhere/hangar/bin/hangar');
-  assert.equal(paths.plans, '/somewhere/hangar/plans');
   assert.equal(paths.tmp, '/somewhere/hangar/tmp');
   assert.equal(paths.jiraTickets, '/somewhere/hangar/tmp/jira-tickets');
   assert.equal(paths.envShared, '/somewhere/hangar/.env.secret');
@@ -35,7 +34,7 @@ test('what a hangar writes OUTSIDE its root carries its id; what it writes insid
   assert.equal(paths.statuslineScript, '/somewhere/claude/demo-clone-statusline.sh');
   assert.equal(paths.memory, '/somewhere/claude/demo-memory');
   // Inside the root: no id anywhere in the path segment names.
-  for (const inside of [paths.plans, paths.tmp, paths.cloneColoursScript, paths.terminalHookScript])
+  for (const inside of [paths.tmp, paths.cloneColoursScript, paths.terminalHookScript])
     assert.ok(!inside.slice('/somewhere/hangar'.length).includes('demo'), inside);
 });
 

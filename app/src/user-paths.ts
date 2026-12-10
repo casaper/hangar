@@ -21,9 +21,6 @@ export const themesDir = join(claudeDir, 'themes');
 /** Claude Code's session transcripts, one directory per working directory a session started in. */
 export const projectsDir = join(claudeDir, 'projects');
 
-/** Where plans land when `plansDirectory` is absent or rejected -- shared with other projects. */
-export const userPlans = join(claudeDir, 'plans');
-
 /*
  * `vscodeWindowState` used to live here, and moved to `platform/` at F11.
  *
