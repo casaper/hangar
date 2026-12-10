@@ -515,6 +515,7 @@ program
   .option('-a, --all', 'every clone (skips clones with a live Claude session)')
   .option('-n, --dry-run', 'show what would happen, and fetch and change nothing')
   .option('--include-busy', 'do not ask about, or skip, clones with a live Claude session')
+  .option('--stash', 'stash modified files first and apply them again once it is up to date')
   .action((clone, options) => {
     checkoutDefault(requireHangar(), clone, options);
   });

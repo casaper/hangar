@@ -1397,9 +1397,9 @@ export const keyTarget = (
 
 /**
  * `checkout`: pick the branch to check out in this clone, the default branch first and so
- * preselected, and put the clone on it as `open --branch` would -- fetched, up to date, refused
- * over uncommitted work. The pick is the person's say-so, so the clone's own live session is not
- * asked about again. Local branches count as well as origin's.
+ * preselected, and put the clone on it as `open --branch` would -- fetched, up to date,
+ * with modified files stashed and applied again. The pick is the person's say-so, so the clone's
+ * own live session is not asked about again. Local branches count as well as origin's.
  */
 export const keyCheckout = (
   hangar: Hangar,
@@ -1432,7 +1432,12 @@ export const keyCheckout = (
       header: `Enter checks it out (${defaultBranch} is preselected) · Esc cancels`,
     });
   if (chosen === undefined) return;
-  const outcome = landOnBranch(hangar, clone, { branch: chosen, includeBusy: true }, false);
+  const outcome = landOnBranch(
+    hangar,
+    clone,
+    { branch: chosen, includeBusy: true, stash: true },
+    false,
+  );
   if (outcome === 'done') say(hangar, clone, `${clone.name}: on ${chosen}`);
   else process.exitCode = 1;
 };

@@ -416,3 +416,11 @@ became its second caller.
   minutes and then dies at the caller's timeout mid-run, with none of the stream reaching anybody
   -- and being able to watch it is the whole reason it streams. The tool refuses and names the
   command to type, the same trade `ALWAYS_HIDDEN` already makes for `--quiet`.
+
+**`checkout --stash` stashes tracked modifications only, under the label `hangar-checkout <time>`.**
+Untracked files do not block a switch or a rebase, so they stay put, unlike `sync`'s
+`--include-untracked`. The stash is made after the guards and before the fetch, skips the
+modified-files refusal, and is popped in a `finally` by its label (never `stash@{0}`), so a
+refusal or a thrown error still gives the work back. A half-applied rebase is the one case where it
+is left in the stash and named, since popping into one buries the work under conflict markers. The
+clone palette's `checkout` passes it.

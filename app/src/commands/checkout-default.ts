@@ -11,6 +11,7 @@ import {
   gitTry,
   inProgressOperation,
   refExists,
+  stashRefLabelled,
   syncState,
   type SyncState,
 } from '../git.ts';
@@ -54,6 +55,8 @@ export type CheckoutDefaultOptions = {
   all?: boolean | undefined;
   dryRun?: boolean | undefined;
   includeBusy?: boolean | undefined;
+  /** Stash modified files before the switch and apply them again once it is up to date. */
+  stash?: boolean | undefined;
 };
 
 /**
@@ -69,6 +72,8 @@ export type Landing = {
   branch?: string | undefined;
   dryRun?: boolean | undefined;
   includeBusy?: boolean | undefined;
+  /** As `CheckoutDefaultOptions.stash`. */
+  stash?: boolean | undefined;
 };
 
 export const checkoutDefault = (
@@ -157,7 +162,7 @@ export const landOnBranch = (
    * refusal instant.
    */
   const switching = known !== undefined && branch !== known;
-  if (switching && opts.dryRun !== true) {
+  if (switching && opts.dryRun !== true && opts.stash !== true) {
     requireCleanForSwitch(clone, state, wanted ?? 'the default branch');
   }
 
@@ -191,7 +196,9 @@ export const landOnBranch = (
     if (pending !== undefined) {
       note(pc.yellow(`pending:  a ${pending} is in progress — the run would refuse`));
     }
-    if (state.dirty > 0 && switching) {
+    if (state.dirty > 0 && opts.stash === true) {
+      note(`stash:    ${state.dirty} modified file(s) would be stashed, then applied again`);
+    } else if (state.dirty > 0 && switching) {
       note(
         pc.yellow(
           `blocked:  switching branches would carry ${state.dirty} modified file(s) — the run would refuse`,
@@ -220,6 +227,46 @@ export const landOnBranch = (
     return 'done';
   }
 
+  let stashLabel: string | undefined;
+  if (opts.stash === true && state.dirty > 0) {
+    const label = `hangar-checkout ${new Date().toISOString()}`;
+    const stashed = git(clone.path, ['stash', 'push', '-m', label]);
+    if (!stashed.ok) throw new CliError(`could not stash ${clone.name}`, stashed.stderr.trim());
+    stashLabel = label;
+    ok(`stashed ${state.dirty} modified file(s)`);
+  }
+  try {
+    return landFetched(hangar, clone, opts, state, branch);
+  } finally {
+    if (stashLabel !== undefined) giveBackStash(clone, stashLabel);
+  }
+};
+
+/**
+ * Pop THIS run's stash, found by its label and never by position. Left alone, and said so, when
+ * a rebase is half applied: popping into one buries the work under conflict markers.
+ */
+const giveBackStash = (clone: Clone, label: string): void => {
+  const ref = stashRefLabelled(clone.path, label);
+  if (ref === undefined) return;
+  if (inProgressOperation(clone.path) === undefined && git(clone.path, ['stash', 'pop', ref]).ok) {
+    ok('applied your stashed changes again');
+    return;
+  }
+  warn(
+    `your changes are still in the stash (${ref}) — after resolving, \`git -C ${clone.path} stash pop\``,
+  );
+};
+
+/** The fetch, the switch and the integration: what `landOnBranch` does once any stash is made. */
+const landFetched = (
+  hangar: Hangar,
+  clone: Clone,
+  opts: Landing,
+  state: SyncState,
+  branch: string,
+): Outcome => {
+  const wanted = opts.branch;
   step(`git ${fetchArgs(['origin']).join(' ')}`);
   if (!git(clone.path, fetchArgs(['origin']), { inherit: true }).ok) {
     // Not fatal: the local refs may already be new enough to check out with, and refusing over
@@ -240,7 +287,7 @@ export const landOnBranch = (
     // pre-fetch read of the tree, which a live agent could in principle have made stale during
     // the fetch -- harmless, because a checkout that should have been refused is refused by git
     // itself, with its own message.
-    requireCleanForSwitch(clone, state, target);
+    if (opts.stash !== true) requireCleanForSwitch(clone, state, target);
     if (!checkout(clone, target)) return 'failed';
   }
 
