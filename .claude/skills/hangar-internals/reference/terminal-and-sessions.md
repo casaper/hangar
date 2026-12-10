@@ -1183,12 +1183,17 @@ and origin's, the default first, the current one left out), then `landOnBranch` 
 runs it -- fetched, refused over modified files, fast-forwarded or rebased. The pick counts as the
 person's say-so, so it passes `includeBusy`: the clone's own session is the one asking. The root
 palette's `checkout` is the other command, the default branch in several clones.
-**`update-pr-ready` is `update-pr`'s twin for a branch that already has a pull request**: `key pr
---ready` runs the same rewrite with `--ready --add-reviewers --move-ticket`. The reviewers are
-`forge.readyReviewers` (Bitbucket UUIDs, merged into the ones the pull request has), and the ticket
-move is Jira REST (`jira-transition.ts`, basic auth from the Atlassian pair): the transition is found
-by the status it ends in, `tracker.reviewStatus`. The move comes after the write and only warns, since
-the pull request is already published; a branch with no pull request is refused, not created. The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
+**`update-pr-ready` is `update-pr` run first, then a second pass over the same pull request**:
+`key pr --ready` pushes, creates or rewrites exactly as `update-pr` does, then runs
+`pr update --keep-title --keep-body --ready --add-reviewers --move-ticket`, which holds the text back
+so the description is written once. The reviewers are `forge.readyReviewers` (Bitbucket UUIDs, merged
+into the ones the pull request has), and the ticket move is Jira REST (`jira-transition.ts`, basic
+auth from the Atlassian pair): the transition is found by the status it ends in,
+`tracker.reviewStatus`. The move comes after the write and only warns, since the pull request is
+already published. A dry run of a branch with no pull request says so and stops after the create's
+own dry run, because the second pass has nothing to find yet.
+
+The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
 
 - **Command never reaches a pty.** iTerm2, Terminal.app and every macOS emulator keep it for their
   own menus, and `extended-keys` encodes Shift, Ctrl and Meta only. No tmux binding can name it.

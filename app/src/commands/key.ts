@@ -47,7 +47,7 @@ import {
 } from '../keys.ts';
 import { defaultExtensionsDir, keysExtensionState } from '../editor/keys-extension.ts';
 import { argsFromTyped, askRowArgs } from '../palette-args.ts';
-import { confirm } from '../ui.ts';
+import { confirm, note } from '../ui.ts';
 import { home } from '../user-paths.ts';
 import {
   ALL_ROW,
@@ -520,7 +520,8 @@ export const keyBg = async (
 
 /**
  * `update-pr`: `pr update` when the branch has an open pull request, `pr create` when it has none,
- * each with `-y`. Every refusal is the two commands' own, and lands in the popup.
+ * each with `-y`. With `ready` (`update-pr-ready`) that runs first, then a second `pr update` marks
+ * it ready, adds the reviewers and moves the ticket. Every refusal is the two commands' own, and lands in the popup.
  *
  * The lookup is the one `pr create` makes, and a failed one is an abort: "could not ask" is not
  * "there is none", and creating on it is how a timeout becomes a duplicate pull request.
@@ -540,23 +541,26 @@ export const keyPr = async (
     );
   }
   const asked = { yes: true, dryRun: opts.dryRun };
-  if (opts.ready === true) {
-    if (lookup.pullRequests.length === 0) {
-      throw new CliError(
-        `${clone.name}: ${branch} has no pull request to mark ready`,
-        'Open it with update-pr first.',
-      );
-    }
-    await prUpdate(hangar, clone.name, {
-      ...asked,
-      ready: true,
-      addReviewers: true,
-      moveTicket: true,
-    });
+  const existed = lookup.pullRequests.length > 0;
+  if (existed) await prUpdate(hangar, clone.name, asked);
+  else await prCreate(hangar, clone.name, asked);
+  if (opts.ready !== true) return;
+  if (opts.dryRun === true && !existed) {
+    note(
+      '(dry run — the pull request would be opened, then marked ready, given reviewers and its ticket moved)',
+    );
     return;
   }
-  if (lookup.pullRequests.length > 0) await prUpdate(hangar, clone.name, asked);
-  else await prCreate(hangar, clone.name, asked);
+  // The second pass touches the state, the reviewers and the ticket and holds the text back, so
+  // the description is written once, by the pass above.
+  await prUpdate(hangar, clone.name, {
+    ...asked,
+    keepTitle: true,
+    keepBody: true,
+    ready: true,
+    addReviewers: true,
+    moveTicket: true,
+  });
 };
 
 // ---- the pickers: C-b C-e, C-b C-t, C-b C-p -------------------------------------------------

@@ -1462,7 +1462,7 @@ key
   .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
   .option(
     '--ready',
-    'only for a branch that has a pull request: also mark it ready, add the reviewers, move the ticket',
+    'after that, mark the pull request ready, add forge.readyReviewers and move its ticket',
   )
   .option('-n, --dry-run', 'say what would be opened or changed, change nothing')
   .action(async (clone: string, options: { dryRun?: boolean; ready?: boolean }) => {

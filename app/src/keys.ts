@@ -354,7 +354,7 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
   },
   {
     name: 'update-pr-ready',
-    does: "update-pr, and mark the pull request ready, add the configured reviewers, move its ticket to 'In Review' (no confirmation)",
+    does: "update-pr, then mark the pull request ready, add the configured reviewers, move its ticket to 'In Review' (no confirmation)",
     argv: ['key', 'pr', '--ready'],
     clone: true,
     waits: true,
