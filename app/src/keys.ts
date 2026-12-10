@@ -61,7 +61,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-f',
-    slug: 'finder-ticket-folder',
+    slug: 'finder-ticket-dir',
     does: "open the ticket's folder under tmp/ in the file manager",
     argv: ['browse', 'tmp'],
     run: 'report',
@@ -71,7 +71,7 @@ export const KEY_TABLE: readonly HangarKey[] = [
   },
   {
     key: 'C-t',
-    slug: 'open-ticket-file',
+    slug: 'ticket-file-pick',
     does: "pick a file of the ticket's tmp/<KEY>/ to open in VS Code, or show the folder",
     argv: ['key', 'ticket'],
     run: 'popup',
