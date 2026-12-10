@@ -652,22 +652,23 @@ program
 
 program
   .command('up')
-  .summary('Open the hangar-root window: both Claude sessions and a shell, in one tmux window')
+  .summary(
+    'Open the hangar session: Claude Code in the hangar mode and a shell, in one tmux window',
+  )
   .description(
     [
-      'Start the two sessions a hangar root has — operator, which drives the fleet, and developer, which changes the CLI — as two tabs of one tmux window, with a third tab holding a plain shell at the hangar root, and attach this terminal to them. The shell tab is selected; `--select ops` or `--select dev` lands on a mode tab instead. Each mode tab says in the header what it is for.',
-      'Each mode tab runs the same `claude` you would type yourself: a bare `claude` at the hangar root starts operator mode and one in `app/` starts developer mode, so a tab is nothing more than that launch in a known place. `-r` starts each tab this run creates as its directory’s last session, resumed into its mode; a session that may still be running elsewhere, or none at all, gets a fresh one with a warning.',
-      'The window is a singleton: one operator tab and one developer tab, on a tmux socket of their own so a bare `tmux -L hangar-<id> ls` still lists exactly the clones. A tab whose claude has exited is simply gone and is recreated by the next run. `--restart` ends the claude in a tab that is still running, asks first, and starts a new one — with `-r`, resuming the conversation that tab held. The shell tab is not a mode, carries no permission rules, and is recreated the same way after an `exit`.',
-      'Run from the shell tab it does everything but re-attach — the client is already here, so it selects the tab and says so. It opens no clone — `hangar open` does that, one decision per clone. `hangar down` is the other end, and takes the clones down too.',
+      'Create the hangar’s own tmux session if there is none, and attach this terminal to it. A fresh session has Claude Code in the hangar mode in window 1 and a plain shell at the hangar root in window 2, and lands on the shell. When the session is already running, `hangar up` only attaches to it, from any terminal.',
+      'The session is a singleton, on a tmux socket of its own so a bare `tmux -L hangar-<id> ls` still lists exactly the clones. Inside it there is no limit on Claude Code: `C-b C` opens another Claude window in the hangar mode. Each runs the same `claude` you would type yourself at the hangar root. `-r` starts window 1 of a fresh session as the root’s last session, resumed into the mode; a session that may still be running elsewhere, or none at all, gets a fresh one with a warning.',
+      'Run from the shell window it does everything but re-attach — the client is already here, so it says so. It opens no clone — `hangar open` does that, one decision per clone. `hangar down` is the other end.',
     ].join('\n\n'),
   )
-  .option('-s, --select <tab>', 'the tab to land on: ops, dev or shell', 'shell')
-  .option('-r, --resume-last', 'start each mode tab this run creates as its last session, resumed')
-  .option('--restart <tab>', 'end the claude in a running tab and start a new one: ops, dev or all')
-  .option('-y, --yes', 'do not ask before --restart ends a session')
+  .option(
+    '-r, --resume-last',
+    'start window 1 of a fresh session as the root’s last session, resumed',
+  )
   .option(
     '-n, --dry-run',
-    'report what would be created, restarted and resumed, and change nothing',
+    'report whether the session would be created or attached, and change nothing',
   )
   .action((options: UpOptions) => {
     up(requireHangar(), options);
@@ -675,16 +676,17 @@ program
 
 program
   .command('down')
-  .summary('Take the hangar down: every clone, then the hangar-root window')
+  .summary('Take the hangar session down, and with -k every clone too')
   .description(
     [
-      "The other end of `hangar up`. Every clone is closed exactly as `hangar close --all` closes it — dev servers stopped, editor windows closed, its tmux session killed and the plans that session cannot collect collected — and then the hangar-root window's tmux server is killed, operator, developer and shell tab together. The terminal you started `hangar up` from is left where it was before.",
-      'The root window goes LAST, because the shell tab is on it: typed there, this command ends its own terminal, after everything else is done. Every live Claude Code session and dev server is named in ONE confirmation, which `-y` skips.',
-      "It refuses inside a Claude Code session, and inside a clone's own tmux session, where the clone pass would kill the terminal before the root window was reached — `hangar close` is the command there.",
+      'The other end of `hangar up`: the hangar session’s tmux server is killed, every Claude window and the shell together, whether this is typed inside that session or in any other terminal. The terminal you started `hangar up` from is left where it was before. The clones are left running.',
+      '`-k` (`--kill-clones`) first closes every clone exactly as `hangar close --all` closes it — dev servers stopped, editor windows closed, its tmux session killed and its tmp merged.',
+      'The hangar session goes LAST, because the shell window is on it: typed there, this command ends its own terminal, after everything else is done. Every live Claude Code session and dev server is named in ONE confirmation, which `-y` skips.',
+      "It refuses inside a Claude Code session, and with `-k` inside a clone's own tmux session, where the clone pass would kill the terminal before the hangar session was reached.",
     ].join('\n\n'),
   )
-  .option('--keep-clones', 'stop only the hangar-root window and leave every clone open')
-  .option('--no-editor', 'leave every editor window open')
+  .option('-k, --kill-clones', 'close every clone too, before the hangar session')
+  .option('--no-editor', 'with -k, leave every editor window open')
   .option('-y, --yes', 'do not ask, even when live sessions or dev servers end with it')
   .option('-n, --dry-run', 'print every decision and stop nothing')
   .action((options: DownOptions) => {

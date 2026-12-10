@@ -5,7 +5,7 @@
 - [x] [Move this plan to the root and commit it](#move-this-plan-to-the-root-and-commit-it)
 - [x] [One mode, root only](#one-mode-root-only)
 - [x] [Remove the plan archive](#remove-the-plan-archive)
-- [ ] [hangar up and hangar down](#hangar-up-and-hangar-down)
+- [x] [hangar up and hangar down](#hangar-up-and-hangar-down)
 - [ ] [Hangar palette and VS Code picker](#hangar-palette-and-vs-code-picker)
 - [ ] [Docs sweep](#docs-sweep)
 - [ ] Finalise: `git rm .claude/plans/<this plan>`, alone in its own commit
@@ -129,6 +129,12 @@ Commit straight to `main`; pushing is the user's. Run every gate before each com
   the pure row builders.
 
 ## Docs sweep
+
+- Also grep this plan's own removals, which the terms below miss: `--restart`, `--select`,
+  `--keep-clones`, `MODE_COLOURS`, `modeWindowFormat`, `restartChoice`, `TAB_WINDOWS`, "three
+  windows", "three tabs", "window 3", "operator tab", "developer tab", "both hangar-root".
+- Record in `modes.md` that `C-b C` replaces tmux's default `customize-mode` on the hangar
+  socket, deliberately.
 
 - Grep "operator mode", "developer mode", "ops mode", "dev mode", `HANGAR_MODE`, "plans
   collect", "plan archive" and "shared plans" across both `CLAUDE.md` files, `README.md`,

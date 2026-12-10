@@ -16,7 +16,9 @@ import {
 import { isSessionLeak, leakedInEnvironment, pathWithNode, scrubbedEnv } from '../src/tmux.ts';
 import {
   claudeTmuxConfArtifact,
-  KEY_BINDINGS as CLAUDE_KEY_BINDINGS,
+  BAR_OPTIONS as CLAUDE_BAR_OPTIONS,
+  keyBindings as claudeKeyBindings,
+  newClaudeWindow,
 } from '../src/generate/claude-tmux-conf.ts';
 import {
   colourFor,
@@ -275,7 +277,7 @@ test('both sockets bind the tab click, and each one reaches a LIVE server too', 
    * The property that broke: `-f` is read once when a server starts, so a binding that lives only
    * in a conf works for whoever last restarted and for nobody else. Each server has a list, its
    * conf renders that list, and its live-apply pass issues it -- `TmuxServer.restyle` for the
-   * clones, `applyBar` in `commands/up.ts` for the two root modes.
+   * clones, `applyBar` in `commands/up.ts` for the hangar session.
    */
   const hangar = syntheticHangar();
   const cloneConf = tmuxConfArtifact(hangar).content;
@@ -283,11 +285,29 @@ test('both sockets bind the tab click, and each one reaches a LIVE server too', 
     assert.ok(cloneConf.includes(binding[3] ?? ''), `${String(binding[3])} is not in the conf`);
   }
   const fleetConf = claudeTmuxConfArtifact(hangar).content;
-  assert.equal(CLAUDE_KEY_BINDINGS.length, 1, 'one key on the root socket: the tab click');
-  for (const binding of CLAUDE_KEY_BINDINGS) {
-    assert.match(fleetConf, /bind-key -T root MouseDown1Status/);
-    assert.equal(binding.at(-1), 'select-window -t =');
-  }
+  assert.match(fleetConf, /bind-key -T root MouseDown1Status 'select-window -t ='/);
+  // A command LIST goes in braces: single quotes would close at a shell-quoted path's own `'`.
+  assert.ok(fleetConf.includes(`bind-key -T prefix C { ${newClaudeWindow(hangar)} }`));
+  assert.equal(claudeKeyBindings(hangar).length, 2, 'the tab click and C-b C');
+});
+
+test('C-b C opens a Claude window in the mode, at the root, and tags it', () => {
+  const awkward = syntheticHangar({ root: "/h/it's #1 root" });
+  const command = newClaudeWindow(awkward);
+  assert.ok(command.startsWith('new-window -c "/h/it\'s ##1 root" -e HANGAR_MODE=hangar'));
+  // The shim by absolute path, shell-quoted inside the tmux word -- and `#` NOT doubled there,
+  // since tmux expands formats in `-c` and not in a window's command.
+  // The shell's own `\'` escape reaches tmux doubled, which its double-quoted word undoes.
+  assert.ok(command.includes(`"'/h/it'\\\\''s #1 root/.local/bin/claude'"`), command);
+  assert.ok(command.endsWith(' ; set -w @hangar_mode hangar'));
+});
+
+test('the current tab wears the mode hue only on a Claude window', () => {
+  const format =
+    CLAUDE_BAR_OPTIONS.find((o) => o.name === 'window-status-current-format')?.value ?? '';
+  assert.match(format, /^#\{\?#\{@hangar_mode\},/);
+  // Two arms, so exactly one bare comma: a style with a comma in it would cut the format in half.
+  assert.equal(format.replace(/^#\{\?#\{@hangar_mode\},/, '').split(',').length, 2);
 });
 
 test('the footer renders for the active pane only', () => {

@@ -10,7 +10,7 @@ import {
   CONTRAST_FLOOR,
   deltaE2000,
   INK_FLOOR_LC,
-  MODE_COLOURS,
+  MODE_COLOUR,
   PALETTE,
   PALETTE_MIN_DELTA_E,
   relativeLuminance,
@@ -229,17 +229,15 @@ test('no two hues are near-duplicates', () => {
   assert.equal(new Set(names).size, names.length, 'two palette entries share a name');
 });
 
-test('no hue resembles a mode tab, except the one a fleet already uses', () => {
-  // A clone tab that looks like the ops tab is the same confusion one level up, so the ten picked
-  // hues were searched against both mode colours too. `blue` predates that search and is in use,
-  // so it is the one named exception, at ΔE 14.4 from ops -- close, still well clear of the 9.3
-  // the test below rejects.
+test('no hue resembles the mode tab', () => {
+  // A clone tab that looks like the hangar's own Claude tab is the same confusion one level up,
+  // so the picked hues were searched against the mode colour too.
   for (const entry of PALETTE) {
-    for (const [mode, colour] of Object.entries(MODE_COLOURS)) {
-      const distance = deltaE2000(entry.hex, colour.main);
-      const floor = entry.name === 'blue' ? 14 : PALETTE_MIN_DELTA_E;
-      assert.ok(distance >= floor, `${entry.name} is ΔE ${distance.toFixed(1)} from ${mode} mode`);
-    }
+    const distance = deltaE2000(entry.hex, MODE_COLOUR.main);
+    assert.ok(
+      distance >= PALETTE_MIN_DELTA_E,
+      `${entry.name} is ΔE ${distance.toFixed(1)} from the mode`,
+    );
   }
 });
 

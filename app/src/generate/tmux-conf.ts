@@ -337,7 +337,7 @@ export const barOptions = (hangar: Hangar): readonly BarOption[] => {
  *
  * Written at SESSION scope by `paintSession` with the clone's hue, and globally by `barOptions`
  * without one. The hue has to be baked in rather than read from `@hangar_colour` inside the
- * `#[…]` spec, which is the same call `claude-tmux-conf.ts`'s `modeWindowFormat` makes and for
+ * `#[…]` spec, which is the same call `claude-tmux-conf.ts`'s window format makes and for
  * the same reason: a user option expands inside a format perfectly well, and inside a style
  * specification it is not known to.
  *

@@ -47,7 +47,7 @@ mode="${1:-${HANGAR_MODE:-}}"
 # on a solid ground reads the same everywhere, and the WORD survives a terminal that drops the
 # colour entirely.
 case "$mode" in
-    hangar) badge=" HANGAR "; bg="179;84;0" ;;  # warm amber -- MODE_COLOURS in app/src/palette.ts
+    hangar) badge=" HANGAR "; bg="179;84;0" ;;  # warm amber -- MODE_COLOUR in app/src/palette.ts
     *)      badge=" NO MODE "; bg="204;0;0" ;;  # red -- launched bare, or resumed without its mode
 esac
 

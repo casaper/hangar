@@ -25,9 +25,10 @@
  * The set is chosen for DISTANCE, measured as CIEDE2000 between every pair: `deltaE2000` below,
  * and `test/contrast.test.ts` holds the minimum to `PALETTE_MIN_DELTA_E`. The first nine and
  * `silver` are the originals a fleet uses; slots 10-15 and 17-20 were picked by a greedy
- * farthest-point search over an OKLCH grid against those ten AND `MODE_COLOURS` -- so a clone
- * never resembles a mode tab -- keeping only vivid candidates (OKLCH chroma 0.13 or more) that
- * read as text on a dark terminal (3:1 against `STATUS_BAR_BG`). Each pick was the farthest
+ * farthest-point search over an OKLCH grid against those ten AND two mode-tab hues, blue
+ * `#1f6feb` and amber `#b35400` (`MODE_COLOUR`) -- so a clone never resembles a mode tab --
+ * keeping only vivid candidates (OKLCH chroma 0.13 or more) that read as text on a dark
+ * terminal (3:1 against `STATUS_BAR_BG`). Each pick was the farthest
  * remaining, so the early entries stay the good ones: slot 10 was 28.9 from everything before
  * it, slot 20 only 15.8. That is also why the list stops at twenty -- the next pick lands
  * under 15 from an existing hue, which is a near-duplicate rather than a new colour.
@@ -330,7 +331,7 @@ const INK_LIGHT = '#ffffff';
  * Text ON the hue: whichever of black and white reads better, by APCA. See `INK_FLOOR_LC`.
  *
  * Exported because the clone hues are not the only thing drawn on a solid block of colour --
- * `MODE_COLOURS` below needs the same answer, and a second copy of a two-line contrast pick is
+ * `MODE_COLOUR` below needs the same answer, and a second copy of a two-line contrast pick is
  * exactly the drift this file exists to prevent.
  */
 export const inkFor = (main: string): string =>
@@ -348,30 +349,24 @@ export const inkFor = (main: string): string =>
  * all twenty while still promising nothing about the next one.
  */
 /**
- * The two hangar-ROOT modes, which are not clones and never appear in `PALETTE`.
+ * The hangar mode's own hue, which is not a clone's and never appears in `PALETTE`.
  *
- * A clone hue says which of several near-identical checkouts you are in. These say something
- * else entirely -- whether this session may change the CLI or only run it -- so they are a
- * separate two-entry table rather than two more palette entries, and nothing derives them from
- * an index. `hangar up` paints one tmux tab per mode with them, ink from `inkFor`: white on
- * both, at Lc 77 for ops and Lc 79 for dev.
- *
- * Cool blue for the mode that reads and runs, warm amber for the one that changes things.
+ * A clone hue says which of several near-identical checkouts you are in. This one says the
+ * window is a hangar-root Claude session rather than a clone's, so it is a value of its own
+ * rather than one more palette entry, and nothing derives it from an index. `hangar up` paints
+ * each Claude window's tab with it, ink from `inkFor`: white, at Lc 79.
  *
  * ## The one duplicate in this file, named rather than hidden
  *
  * `.claude/modes/statusline.sh` draws the Claude Code status-line badge INSIDE these tabs and
- * carries the same two triples as literals. It cannot source them: it is one of the
- * hand-maintained mode files, derived from nothing under `app/src/**`, and deliberately so --
- * it must render a badge even when everything else is broken. So the pair is kept in step by
- * hand, and each side names the other. Change one, change both.
+ * carries the same triple as a literal. It cannot source it: it is one of the hand-maintained
+ * mode files, derived from nothing under `app/src/**`, and deliberately so -- it must render a
+ * badge even when everything else is broken. So the two are kept in step by hand, and each side
+ * names the other. Change one, change both.
  */
-export type ModeColour = { readonly main: string; readonly ink: string; readonly purpose: string };
+export type ModeColour = { readonly main: string; readonly ink: string };
 
-export const MODE_COLOURS: Readonly<Record<'ops' | 'dev', ModeColour>> = {
-  ops: { main: '#1f6feb', ink: inkFor('#1f6feb'), purpose: 'run the fleet' },
-  dev: { main: '#b35400', ink: inkFor('#b35400'), purpose: 'change the CLI' },
-};
+export const MODE_COLOUR: ModeColour = { main: '#b35400', ink: inkFor('#b35400') };
 
 export const barTextFor = (main: string): string => {
   const rgb = parseHex(main);

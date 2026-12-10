@@ -1,5 +1,8 @@
+import { join } from 'node:path';
+
 import type { Hangar } from '../hangar.ts';
-import { MODE_COLOURS, STATUS_BAR_BG, STATUS_BAR_DIM, STATUS_BAR_FG } from '../palette.ts';
+import { MODE_COLOUR, STATUS_BAR_BG, STATUS_BAR_DIM, STATUS_BAR_FG } from '../palette.ts';
+import { shellQuote } from '../shell-quote.ts';
 import { claudeSocketName } from '../tmux.ts';
 import { type Artifact, artifactHeader } from './index.ts';
 import { type BarOption, claudeCodeSettingLines, quoteTmuxValue } from './tmux-conf.ts';
@@ -7,10 +10,10 @@ import { type BarOption, claudeCodeSettingLines, quoteTmuxValue } from './tmux-c
 /**
  * `.hangar/claude-tmux.conf` -- the config the hangar-ROOT session server starts under.
  *
- * `hangar up` puts both root modes in one tmux session, with a plain shell beside them:
- * operator in window 1, developer in window 2, the shell in window 3. That is a second server on
- * its own socket (`claudeSocketName`), and `src/tmux.ts` says why -- every session on the clone
- * socket is expected to name a clone.
+ * `hangar up` starts the hangar's one tmux session: Claude Code in the hangar mode in window 1, a
+ * plain shell in window 2, and `C-b C` opens another Claude window whenever one is wanted. That
+ * is a second server on its own socket (`claudeSocketName`), and `src/tmux.ts` says why -- every
+ * session on the clone socket is expected to name a clone.
  *
  * ## Why this one is not written by `colours sync`
  *
@@ -33,22 +36,13 @@ import { type BarOption, claudeCodeSettingLines, quoteTmuxValue } from './tmux-c
  *
  * tmux reserves `status-left-length` and `status-right-length` first and gives the window list
  * whatever remains. So `status-left` is empty with a length of 0: the whole width goes to the
- * tabs, which is where the text saying what each session is FOR lives. Measured on tmux 3.7c
- * with the formats below, reading `#{E:status-format[0]}` back off a live server and counting the
- * list alone -- the truncation markers are not part of it, the separators between entries are:
+ * tabs. `status` is `on` (one line) and not `2`; tmux truncates a status line rather than
+ * wrapping it, so the requirement that it never becomes two lines is a property of that one
+ * setting.
  *
- *   operator current    ` ops · run the fleet  dev  shell `    35 columns
- *   developer current   ` ops  dev · change the CLI  shell `   36 columns
- *   shell current       ` ops  dev  shell `                    19 columns
- *
- * and the list is given `columns - 3`, so the worst case fits exactly at a 39-column terminal.
- * `status` is `on` (one line) and not `2`; tmux truncates a status line rather than wrapping it,
- * so the requirement that it never becomes two lines is a property of that one setting.
- *
- * The per-window `window-status-current-format` carrying the mode's hue is set at RUNTIME, not
- * here: it differs per window, and this file is read once for the whole server. The neutral
- * defaults below are what a server attached to by hand falls back to -- and what the shell tab
- * uses on purpose, since it is not a mode and has no hue of its own.
+ * The current tab is painted with the mode's hue when it is a Claude window -- one tagged
+ * `@hangar_mode` -- and neutral when it is the shell, which runs no mode. One conditional
+ * format rather than one per window, so a window `C-b C` opens needs only its tag.
  */
 
 /**
@@ -71,18 +65,17 @@ export const BAR_OPTIONS: readonly BarOption[] = [
   { name: 'status-right-length', value: '3' },
   { name: 'window-status-style', value: `fg=${STATUS_BAR_DIM}` },
   { name: 'window-status-format', value: ' #W ' },
-  // Overridden per window at runtime with that mode's hue; this is the fallback.
-  { name: 'window-status-current-format', value: ` #[fg=${STATUS_BAR_FG},bold]#W#[default] ` },
+  // A Claude window on the mode's hue, anything else neutral. No comma inside either branch:
+  // `#{?…}` splits on them, so each style attribute is a `#[…]` of its own.
+  {
+    name: 'window-status-current-format',
+    value:
+      `#{?#{@hangar_mode},` +
+      `#[bg=${MODE_COLOUR.main}]#[fg=${MODE_COLOUR.ink}]#[bold] #W #[default],` +
+      ` #[fg=${STATUS_BAR_FG}]#[bold]#W#[default] }`,
+  },
 ];
 
-/**
- * One window's own `window-status-current-format`, with its mode's hue baked in.
- *
- * Baked rather than read from a `@hangar_hue` user option inside the `#[…]` style spec: setting
- * a per-window format with the value already in it is what `clone-terminal.sh` does, and it is
- * known to work. The purpose text stays a user option (`@hangar_purpose`), which expands inside
- * a format perfectly well -- verified on tmux 3.7c.
- */
 /**
  * `bind-key -T root MouseDown1Status select-window -t =` -- click a tab, go to that window.
  *
@@ -97,19 +90,69 @@ export const BAR_OPTIONS: readonly BarOption[] = [
  * A bare binding rather than `clone-tmux.conf`'s `if-shell`: that one falls through to this same
  * command because it has `range=user` regions of its own to test for first, and this bar has none.
  *
- * A LIST of one, and the shape is the point rather than the count: `hangar up` writes
- * `BAR_OPTIONS` onto a server that is already running, and a binding is a command rather than an
- * option, so there is nothing for `set` to carry it. One source read by the conf and by that pass,
- * exactly as `keyBindings` and `TmuxServer.restyle` are on the other socket -- a key that reaches
- * only servers started later is a key that works for whoever last restarted.
+ * A LIST, because `hangar up` writes `BAR_OPTIONS` onto a server that is already running, and a
+ * binding is a command rather than an option, so there is nothing for `set` to carry it. One
+ * source read by the conf and by that pass, exactly as `keyBindings` and `TmuxServer.restyle` are
+ * on the other socket -- a key that reaches only servers started later is a key that works for
+ * whoever last restarted.
  */
-export const KEY_BINDINGS: readonly (readonly string[])[] = [
+export const keyBindings = (hangar: Hangar): readonly (readonly string[])[] => [
   ['bind-key', '-T', 'root', 'MouseDown1Status', 'select-window -t ='],
+  ['bind-key', '-T', 'prefix', 'C', newClaudeWindow(hangar)],
 ];
 
-export const modeWindowFormat = (mode: 'ops' | 'dev'): string => {
-  const { main, ink } = MODE_COLOURS[mode];
-  return `#[bg=${main},fg=${ink},bold] #W · #{@hangar_purpose} #[default]`;
+/** The shim a Claude window runs, by absolute path: `.local/bin/claude` gives it the mode. */
+export const shimPath = (hangar: Hangar): string => join(hangar.root, '.local', 'bin', 'claude');
+
+/** The window name every Claude window carries, and the shell's. */
+export const CLAUDE_WINDOW_NAME = 'claude';
+export const SHELL_WINDOW_NAME = 'shell';
+
+/**
+ * A tmux word in double quotes. `$`, `"` and `\` are escaped for tmux's parser; `#` is doubled
+ * only where tmux expands formats, which `-c` does and a window's command does not -- measured on
+ * 3.8 with a root named `it's #1 root`: a doubled `#` in the command reached the shell as `##`.
+ */
+const tmuxWord = (value: string, format: boolean): string => {
+  const escaped = value.replace(/[\\"$]/g, (c) => `\\${c}`);
+  return `"${format ? escaped.replace(/#/g, '##') : escaped}"`;
+};
+
+/**
+ * `C-b C`: another Claude window in the hangar mode, as one tmux command list. PURE.
+ *
+ * The same three things `hangar up` gives window 1 -- the hangar root, `HANGAR_MODE`, the shim
+ * by absolute path -- and then the `@hangar_mode` tag, which is what the bar paints and what
+ * `down` reads. The `set -w` lands on the new window because `new-window` without `-d` makes it
+ * current; measured on 3.8, the tag arrives. The command is shell-quoted INSIDE the tmux word,
+ * because tmux hands it to `sh -c`, which would split a root with a space in it.
+ */
+export const newClaudeWindow = (hangar: Hangar): string =>
+  [
+    'new-window',
+    '-c',
+    tmuxWord(hangar.root, true),
+    '-e',
+    'HANGAR_MODE=hangar',
+    '-n',
+    CLAUDE_WINDOW_NAME,
+    tmuxWord(shellQuote(shimPath(hangar)), false),
+    ';',
+    'set',
+    '-w',
+    '@hangar_mode',
+    'hangar',
+  ].join(' ');
+
+/**
+ * One binding as a line of the conf. A command LIST goes in braces, tmux 3.2's syntax for a
+ * command that contains `;`: single quotes around it would close at the first `'` a shell-quoted
+ * path carries, and `source-file` then refuses the whole line.
+ */
+const bindingLine = (argv: readonly string[]): string => {
+  const command = argv.at(-1) ?? '';
+  const head = argv.slice(0, -1).map(quoteTmuxValue).join(' ');
+  return command.includes(' ; ') ? `${head} { ${command} }` : `${head} ${quoteTmuxValue(command)}`;
 };
 
 export const claudeTmuxConfArtifact = (hangar: Hangar): Artifact => {
@@ -123,27 +166,25 @@ export const claudeTmuxConfArtifact = (hangar: Hangar): Artifact => {
         hangar,
         `tmux config for the hangar-root session server: tmux -L ${socket}`,
         [
-          'Rewritten every run, immediately before the server starts -- so editing it by',
-          'hand lasts exactly until the next one.',
+          'Rewritten each time `hangar up` starts the server, immediately before -- so',
+          'editing it by hand lasts exactly until the next start.',
         ],
         'hangar up',
       ),
       '',
       '# ---- Claude Code inside tmux ------------------------------------------------------',
-      '# The same four settings the clone server gets, and for the same reason: two of the three',
-      '# windows here run Claude Code. Two of the settings are SERVER options, which is why this',
-      "# is a server of its own rather than a session on somebody else's.",
+      '# The same four settings the clone server gets, and for the same reason: the windows here',
+      '# run Claude Code. Two of the settings are SERVER options, which is why this is a server',
+      "# of its own rather than a session on somebody else's.",
       ...claudeCodeSettingLines(),
       '',
       '# ---- whose sessions these are -----------------------------------------------------',
       `set -g @hangar_id ${hangar.id}`,
       '',
-      '# ---- the three windows ------------------------------------------------------------',
-      '# `renumber-windows off` is the one that matters: operator is window 1, developer is 2 and',
-      '# the shell is 3, and closing one must not renumber the others. With it on, exiting',
-      '# operator would move developer to index 1 and the next run would recreate operator at 2',
-      '# -- the tabs would swap places for no reason the developer could see. The shell is the',
-      '# window this happens to most, since `exit` there is reflex.',
+      '# ---- the windows ------------------------------------------------------------------',
+      '# Claude is window 1 and the shell window 2; `C-b C` adds more Claude windows after them.',
+      '# `renumber-windows off` keeps every window where it was when another one closes, so a',
+      '# tab never moves under the developer for a reason they cannot see.',
       'set -g  base-index 1',
       'set -gw pane-base-index 1',
       'set -g  renumber-windows off',
@@ -153,10 +194,11 @@ export const claudeTmuxConfArtifact = (hangar: Hangar): Artifact => {
       '# onto a server that is already running, since every one of them is a session option.',
       ...BAR_OPTIONS.map((o) => `set -g ${o.name} ${quoteTmuxValue(o.value)}`),
       '',
-      '# ---- the one key -------------------------------------------------------------------',
+      '# ---- the keys ----------------------------------------------------------------------',
       '# A click on a tab switches to it. tmux does NOT do this by default: its own binding for',
       '# this key changes the session and selects no window, and this socket has one session.',
-      ...KEY_BINDINGS.map((argv) => argv.map(quoteTmuxValue).join(' ')),
+      '# C-b C opens another Claude window in the hangar mode.',
+      ...keyBindings(hangar).map(bindingLine),
       '',
       '# Which hangar, in the TERMINAL WINDOW title -- the bar has no width to spare for it.',
       'set -g set-titles on',

@@ -147,9 +147,9 @@ them the user's rather than yours. `close` kills the clone's whole tmux session 
 it is the one the command is running inside; `reload` restarts each idle shell and brings Claude
 Code back under `--resume`, and skips the one pane the command is running in rather than killing
 itself. Neither touches git state, and neither is a reason to reach for `-n` and act on the
-result: naming your own index still ends the session next door to you. **`hangar down` ends
-every one of them at once**, every clone and both hangar-root sessions, and refuses from inside
-any Claude Code session.
+result: naming your own index still ends the session next door to you. **`hangar down -k` ends
+every one of them at once**, every clone and the hangar session, and `hangar down` refuses from
+inside any Claude Code session.
 
 **`hangar exec` runs an arbitrary shell snippet in every clone you name, in that clone's root.**
 It is the fastest way to break the rule below: one `--all` reaches every sibling's working tree at

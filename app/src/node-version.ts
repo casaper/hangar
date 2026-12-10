@@ -183,7 +183,7 @@ export const nodeVersionRefreshLine = (refresh: NodeVersionRefresh): string | un
   return [
     `hangar Node ${verb} ${followed.version}${from}.`,
     outcome === 'written'
-      ? 'Shells at the hangar root reload it; `hangar colours sync` moves the tmux server and `hangar up --restart` the mode sessions.'
+      ? 'Shells at the hangar root reload it; `hangar colours sync` moves the tmux server, and `hangar down` then `hangar up` the hangar session.'
       : undefined,
   ]
     .filter((line) => line !== undefined)
