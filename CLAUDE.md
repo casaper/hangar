@@ -209,6 +209,9 @@ another agent's live working directory.
   a bare relative path is the most common way this gets confused.
 - If a task genuinely needs work done in another clone, **tell the user which clone it belongs in**
   and let the agent there do it. Do not reach across.
+- To hand work to a sibling's agent, find its live session with `ListAgents` (its tmux name is the
+  clone) and message it with `SendMessage`; never write into the sibling's tree yourself. A reviewer
+  that must read a sibling's uncommitted work does so read-only, in a temporary worktree of a snapshot.
 - **A repo skill may reach another checkout on its own** — find a branch through the sibling
   remotes and start an agent or open a window there, or check a branch out as a temporary
   `git worktree`. Every sibling clone is such a checkout. Run one only when the user asked for
