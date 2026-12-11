@@ -134,6 +134,9 @@ with `! sh <file>`: a refused Bash call also loses any heredoc that would have w
 inline Bash line were refused. **`node --check` given no path reads stdin and hangs** — set the
 path variable in the same shell line that uses it.
 
+**`find -name 'CLAUDE*.md'` also returns the captures under `app/dev/golden/`**: they are
+`pnpm golden` output, never hand-edited, and not part of any audit.
+
 **Search a clone with `git -C <clone> grep`, never `grep -r`**: a clone carries `node_modules`
 and a multi-GB `tmp/`, and `grep -r` over one runs past the Bash timeout.
 
@@ -677,6 +680,8 @@ More root files are hand-maintained and belong to this package rather than to th
   boundary, which is why it is named here and not only in the skills.
   **A claim corrected in one prose surface is usually stated in another**: grep its key phrase
   across both `CLAUDE.md` files, `.claude/modes/*.md` and both skills before committing.
+  **A count written beside a list goes stale silently when the list grows**: name the members
+  or their kinds instead, as the comment on `drift.ts`'s `SITE_LOCAL_PATHS` does.
   **Check a behaviour claim against the code before moving or shortening it**: the root file's
   `open` paragraph said a live session is never moved, when `open.ts` asks or takes
   `--include-busy`.
