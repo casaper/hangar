@@ -30,8 +30,9 @@ hangar root for the reason below.
 > `app/`.
 >
 > **There is one file at that level, and it is scripts and nothing else.** The root
-> `package.json` exists so the gates can be run from the hangar root
-> instead of `cd app` first, and it declares **no `dependencies`, no `devDependencies`, no
+> `package.json` exists so `pnpm test`, `golden`, `scan` and `hooks` can be run from the hangar
+> root instead of `cd app` first (`typecheck`, `lint` and `format:check` stay `app/`-only), and it
+> declares **no `dependencies`, no `devDependencies`, no
 > `"type"`, no `workspaces` and no `packageManager`** — which is what keeps the paragraph above
 > true rather than merely historical. `app/pnpm-workspace.yaml` stays the workspace root and
 > `app/pnpm-lock.yaml` stays the lockfile.
