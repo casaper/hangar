@@ -170,6 +170,15 @@ that starts `bin/hangar` itself passes `--hangar <root>`, as `boundHangar` does:
 the pane's directory. `hangar colours sync -n | grep -v unchanged` shows only what a sync would
 rewrite.
 
+**A new `PALETTE_ONLY` row whose argv is `key <x>` also needs `'key <x>'` in the exemption list of
+`test/keys-palette.test.ts`, and its name in `keys.paletteOrder` of BOTH `hangar.config.yaml` and
+`hangar.config.example.yaml`** (`config validate` fails when the two differ). A palette entry option
+(`releaseGate`, `openReply`) is a schema key, so `hangar config schema` rewrites `hangar.schema.json`.
+
+**No gate runs `vscode-extension/extension.cjs`**: `node --check`, tsc, eslint and the tests all
+pass a use-before-declare bug in it. After editing, read the handler once for that, run
+`hangar ide vscode sync` (`-n` previews) and reload the VS Code window.
+
 **`process.env` is read with brackets, `process.env['NAME']`**: the tsconfig's index-signature
 rule makes `process.env.NAME` a TS4111 error.
 
