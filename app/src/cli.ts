@@ -31,6 +31,7 @@ import {
   keyFinderDir,
   keyCompare,
   keyDevBrowser,
+  keyReplyWatch,
   keyResponse,
   keyCheckout,
   keyReviewers,
@@ -1389,6 +1390,19 @@ key
   .action(async (browser: string, clone: string) => {
     await holdOnFailure(() => {
       keyDevBrowser(requireHangar(), clone, browser);
+    });
+  });
+
+key
+  .command('reply-watch', { hidden: true })
+  .description(
+    "Wait for the live session's reply to a palette entry with openReply and open it in VS Code",
+  )
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .argument('<since>', 'epoch milliseconds the entry was pasted at')
+  .action(async (clone: string, since: string) => {
+    await holdOnFailure(() => {
+      keyReplyWatch(requireHangar(), clone, Number(since));
     });
   });
 

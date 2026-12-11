@@ -417,6 +417,28 @@ const askIdeSelection = (clone: Clone): IdeSelection | undefined => {
 /** Where a background entry's run writes, per clone: a dotfile, which `tmp merge` never shares. */
 export const BACKGROUND_LOGS = '.hangar-bg';
 
+/**
+ * Start the detached `key reply-watch` that opens the reply a just-pasted session entry produces.
+ * Detached with stdin ignored, like a background entry, so closing the popup or the VS Code window
+ * does not end it.
+ */
+const startReplyWatch = (hangar: Hangar, clone: Clone, name: string, sinceMs: number): void => {
+  const dir = join(clone.path, 'tmp', BACKGROUND_LOGS);
+  mkdirSync(dir, { recursive: true });
+  const stamp = new Date(sinceMs).toISOString().replaceAll(':', '').slice(0, 15);
+  const fd = openSync(join(dir, `${stamp}-${name}-reply.log`), 'a');
+  try {
+    const child = spawn(
+      hangar.paths.bin,
+      ['--hangar', hangar.root, 'key', 'reply-watch', clone.name, String(sinceMs)],
+      { cwd: clone.path, env: childEnv(), detached: true, stdio: ['ignore', fd, fd] },
+    );
+    child.unref();
+  } finally {
+    closeSync(fd);
+  }
+};
+
 /** Run one `keys.palette` entry: into the live Claude Code, or as a detached headless run. */
 const runPaletteEntry = (
   hangar: Hangar,
@@ -440,7 +462,9 @@ const runPaletteEntry = (
       const said = releaseGateIfActive(hangar, clone);
       if (said !== undefined) say(hangar, clone, said);
     }
+    const pastedAt = Date.now();
     keyPaste(hangar, clone.name, prompt.text, { submit: true, raw: true });
+    if (entry.openReply === true) startReplyWatch(hangar, clone, entry.name, pastedAt);
     return;
   }
   const dir = join(clone.path, 'tmp', BACKGROUND_LOGS);
@@ -1604,15 +1628,69 @@ export const keyResponse = (
     readHere(responseMarkdown(chosen, clone.name));
     return;
   }
-  const file = responseFile(chosen);
+  openResponseInIde(hangar, clone, chosen);
+};
+
+/** Write a reply as markdown under the mailbox and open it in the clone's VS Code window. */
+const openResponseInIde = (hangar: Hangar, clone: Clone, response: AgentResponse): void => {
+  const file = responseFile(response);
   const abs = join(clone.path, file);
   mkdirSync(dirname(abs), { recursive: true });
-  writeFileSync(abs, responseMarkdown(chosen, clone.name));
+  writeFileSync(abs, responseMarkdown(response, clone.name));
   for (const old of readdirSync(dirname(abs))) {
     const at = join(dirname(abs), old);
     if (Date.now() - statSync(at).mtimeMs > RESPONSE_KEEP_MS) rmSync(at, { force: true });
   }
   say(hangar, clone, openPicked(hangar, clone, file));
+};
+
+/** How long the session's transcript must stay unwritten before its reply counts as finished. */
+const REPLY_QUIET_MS = 15_000;
+/** How long `reply-watch` waits for a reply at all. */
+const REPLY_WAIT_MS = 30 * 60_000;
+
+/**
+ * The reply a watched session entry produced, or undefined while it is still going. PURE.
+ *
+ * A skill that runs a subagent emits short narration first and its report last, so the first long
+ * reply newer than `sinceMs` is not the answer: the transcript has to go quiet first, and then the
+ * latest long reply is. `rows` are `agentResponsesOf`'s, newest first.
+ */
+export const pickWatchedReply = (
+  rows: readonly AgentResponse[],
+  sinceMs: number,
+  lastWriteMs: number,
+  nowMs: number,
+  quietMs: number = REPLY_QUIET_MS,
+): AgentResponse | undefined => {
+  const fresh = rows.filter((r) => r.atMs > sinceMs);
+  if (fresh.length === 0 || nowMs - lastWriteMs < quietMs) return undefined;
+  return fresh.reduce((latest, r) => (r.atMs > latest.atMs ? r : latest));
+};
+
+/**
+ * `key reply-watch <clone> <sinceMs>`: started detached by a palette entry with `openReply`; waits
+ * for the live session's reply to that entry and opens it as markdown in VS Code. It only reads
+ * the transcript -- it never types into the session.
+ */
+export const keyReplyWatch = (hangar: Hangar, ref: string, sinceMs: number): void => {
+  const clone = requireClone(hangar, ref);
+  for (let waited = 0; waited < REPLY_WAIT_MS; waited += 2000) {
+    const files = newestTranscriptFiles(clone, RESPONSE_FILES);
+    const lastWrite = Math.max(0, ...files.map((f) => statSync(f).mtimeMs));
+    const reply = pickWatchedReply(
+      agentResponsesOf(files, RESPONSE_LIMIT),
+      sinceMs,
+      lastWrite,
+      Date.now(),
+    );
+    if (reply !== undefined) {
+      openResponseInIde(hangar, clone, reply);
+      return;
+    }
+    sleepSync(2000);
+  }
+  say(hangar, clone, `${clone.name}: no reply to open -- gave up waiting`);
 };
 
 // ---- dev-browser-default / dev-browser-chrome -----------------------------------------------

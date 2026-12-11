@@ -747,6 +747,7 @@ export const NOT_EXPOSED: readonly string[] = [
   'key response',
   'key compare',
   'key dev-browser',
+  'key reply-watch',
   'key plan',
   'key root-edit',
   'key root-palette',

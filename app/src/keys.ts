@@ -433,6 +433,8 @@ export type PaletteEntry = {
   readonly timeoutMinutes?: number | undefined;
   /** A session entry only: release this branch's commit gate first, when it is active. */
   readonly releaseGate?: boolean | undefined;
+  /** A session entry only: open the reply it produces as markdown in the clone's VS Code. */
+  readonly openReply?: boolean | undefined;
 };
 
 /** The tools a `background` entry may use unasked when it names none. */

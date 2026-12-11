@@ -764,10 +764,12 @@ keys:
     - name: pr-ready
       does: trigger pr-readiness skill in a subagent to check the pull request is ready for review
       run: session
+      openReply: true
       prompt: Invoke the pr-readiness skill in a subagent.
     - name: pr-readiness
       does: Invoke the pr-readiness skill in a subagent for readyness checks.
       run: session
+      openReply: true
       prompt: Invoke the pr-readiness skill in a subagent.
     - name: implement-pr
       run: session

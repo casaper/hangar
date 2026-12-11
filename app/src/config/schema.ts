@@ -772,6 +772,7 @@ const paletteEntrySchema = z
     allowedTools: z.array(z.string().min(1)).optional(),
     timeoutMinutes: z.number().int().positive().optional(),
     releaseGate: z.boolean().optional(),
+    openReply: z.boolean().optional(),
   })
   .superRefine((entry, ctx) => {
     const tokens = ['{ref}', '{file}'].filter((t) => entry.prompt.includes(t));
@@ -797,6 +798,13 @@ const paletteEntrySchema = z
         code: 'custom',
         path: ['releaseGate'],
         message: 'releaseGate is for a session entry only: a background run has its own session',
+      });
+    }
+    if (entry.run !== 'session' && entry.openReply !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['openReply'],
+        message: 'openReply is for a session entry only: it watches the live session for its reply',
       });
     }
     if (PALETTE_ONLY.some((c) => c.name === entry.name)) {

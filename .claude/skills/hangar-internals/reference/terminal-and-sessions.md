@@ -1174,6 +1174,14 @@ fetches `origin/<default branch>` (so the base is current, not as of the last sy
 references given the command asks nothing and opens the view, and an empty `ref1` means the working
 tree. **Unverified in a live window**, as is the command's behaviour on a GitLens other than 19.6;
 a window without GitLens says so instead of failing silently.
+**A session palette entry with `openReply: true` opens its reply in VS Code.** The paste returns at
+once, so `runPaletteEntry` starts a detached `key reply-watch <clone> <pasted-at>`, which reads the
+clone's newest transcripts for long main-chain replies newer than the paste (`agentResponsesOf`) and
+opens one like `agent-response-ide` does (`openResponseInIde`). A skill that runs a subagent writes
+short narration first and its report last, so the watcher waits until no transcript has been written
+for 15 s (`REPLY_QUIET_MS`) and takes the latest long reply (`pickWatchedReply`); a reply still being
+produced after a longer silence would be missed. It gives up after 30 minutes and never types into
+the session. Its log is `tmp/.hangar-bg/<stamp>-<entry>-reply.log`. The repo's skill is untouched.
 **`dev-browser-default` and `dev-browser-chrome` are `key dev-browser <default|chrome>`**: the
 first port role with both a `start` and a `url` is the clone's dev server. A listener already on
 its port is left alone; otherwise the runner's own `startServer` starts it (port fixed in front of

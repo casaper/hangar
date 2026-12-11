@@ -880,6 +880,9 @@
               },
               "releaseGate": {
                 "type": "boolean"
+              },
+              "openReply": {
+                "type": "boolean"
               }
             },
             "required": [
