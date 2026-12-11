@@ -103,9 +103,14 @@ test('a built-in palette command is a report, or one of those that act on purpos
     if (command.vscode === 'none' && command.argv[0] === 'key') continue;
     // The waypoint viewers pick one and open its diff; they change nothing either.
     if (
-      ['key waypoint', 'key finder-dir', 'key response', 'key compare', 'key target'].includes(
-        command.argv.slice(0, 2).join(' '),
-      )
+      [
+        'key waypoint',
+        'key finder-dir',
+        'key response',
+        'key compare',
+        'key dev-browser',
+        'key target',
+      ].includes(command.argv.slice(0, 2).join(' '))
     )
       continue;
     // `browse pr`: the second word is browse's argument, not a subcommand. A flag is not part of

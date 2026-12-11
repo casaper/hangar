@@ -31,6 +31,8 @@ import { discoverClones, requireClone, type Clone } from '../fleet.ts';
 import { CliError, run, sleepSync } from '../exec.ts';
 import { pick, pickMany } from '../fuzzy.ts';
 import { platform } from '../platform/index.ts';
+import { roleUrl, type ClonePort } from '../ports.ts';
+import { listenersOn } from '../procs.ts';
 import { changedFiles, currentBranch, fetchArgs, git, gitTry, remotes } from '../git.ts';
 import type { Hangar } from '../hangar.ts';
 import { inferTicket, ticketKeyOf } from '../jira.ts';
@@ -1611,6 +1613,70 @@ export const keyResponse = (
     if (Date.now() - statSync(at).mtimeMs > RESPONSE_KEEP_MS) rmSync(at, { force: true });
   }
   say(hangar, clone, openPicked(hangar, clone, file));
+};
+
+// ---- dev-browser-default / dev-browser-chrome -----------------------------------------------
+
+/** How long a server this command started gets to bind before the browser is opened anyway. */
+const DEV_SERVER_WAIT_MS = 120_000;
+
+/** The browser a `key dev-browser` row opens: the system default, or Google Chrome by name. */
+const DEV_BROWSERS: Readonly<Record<string, { label: string; app: string | undefined }>> = {
+  default: { label: 'the default browser', app: undefined },
+  chrome: { label: 'Google Chrome', app: 'Google Chrome' },
+};
+
+/**
+ * The port role whose server a `dev-browser` row shows: the first one that declares both a
+ * `start` command and a URL. PURE.
+ */
+export const devServerEntry = (clone: Clone): ClonePort | undefined =>
+  clone.ports.find((entry) => entry.role.start !== undefined && entry.role.url !== null);
+
+/**
+ * `dev-browser-default` and `dev-browser-chrome`: show the clone's dev server in a browser.
+ *
+ * A server already listening on the clone's port is left alone; otherwise it is started the way
+ * the runner's server row starts it (`startServer`, so the port is fixed in front of the command),
+ * and the browser is opened once the port answers.
+ */
+export const keyDevBrowser = (hangar: Hangar, ref: string, browser: string): void => {
+  const target = DEV_BROWSERS[browser];
+  if (target === undefined) {
+    throw new CliError(`unknown browser "${browser}"`, 'Try default or chrome.');
+  }
+  const clone = requireClone(hangar, ref);
+  const entry = devServerEntry(clone);
+  const url = entry === undefined ? undefined : roleUrl(entry);
+  if (entry === undefined || url === undefined) {
+    throw new CliError(`${clone.name}: no port role has both a \`start\` command and a URL`);
+  }
+  const listening = (): boolean => listenersOn([entry.port])?.has(entry.port) === true;
+  if (!listening()) {
+    const server = tmuxServer(hangar);
+    if (!server.hasSession(clone)) {
+      throw new CliError(
+        `${clone.name}: no tmux session to start ${entry.role.label} in`,
+        `\`hangar open ${String(clone.index)}\` builds it first.`,
+      );
+    }
+    const started = startServer(server, clone, entry.role.id);
+    if (!started.includes('starting')) throw new CliError(started);
+    say(hangar, clone, `${started} -- the browser opens when it answers`);
+    for (let waited = 0; waited < DEV_SERVER_WAIT_MS && !listening(); waited += 500) {
+      sleepSync(500);
+    }
+    if (!listening()) {
+      throw new CliError(
+        `${clone.name}: ${entry.role.label} did not answer on ${String(entry.port)} within ${String(DEV_SERVER_WAIT_MS / 1000)}s`,
+        'Its window shows why; the browser was not opened.',
+      );
+    }
+  }
+  if (!platform().openExternally(url, target.app)) {
+    throw new CliError(`${clone.name}: could not open ${url} in ${target.label}`);
+  }
+  say(hangar, clone, `${clone.name}: opened ${url} in ${target.label}`);
 };
 
 // ---- compare-default --------------------------------------------------------------------------

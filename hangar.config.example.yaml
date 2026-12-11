@@ -808,6 +808,8 @@ keys:
     - finder-any-dir
     - agent-response-term
     - agent-response-ide
+    - dev-browser-default
+    - dev-browser-chrome
     - web-ticket
     - pr-web
     - compare-default

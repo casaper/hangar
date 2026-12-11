@@ -1174,6 +1174,12 @@ fetches `origin/<default branch>` (so the base is current, not as of the last sy
 references given the command asks nothing and opens the view, and an empty `ref1` means the working
 tree. **Unverified in a live window**, as is the command's behaviour on a GitLens other than 19.6;
 a window without GitLens says so instead of failing silently.
+**`dev-browser-default` and `dev-browser-chrome` are `key dev-browser <default|chrome>`**: the
+first port role with both a `start` and a `url` is the clone's dev server. A listener already on
+its port is left alone; otherwise the runner's own `startServer` starts it (port fixed in front of
+the command) and the command polls the port for up to two minutes before opening the URL, so a
+browser never lands on a connection refused. `default` is `open <url>`, `chrome` is `open -a
+"Google Chrome" <url>`. A clone with no tmux session is refused, as `servers start` does.
 **`target-pr-master` and `target-pr-to` write `pr target --set`'s local value** (`key target
 default|pick`): the first stores the default branch, the second is fzf over the branches origin has,
 the default branch first so Enter takes it, the branch itself left out. VS Code gets the same list as

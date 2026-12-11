@@ -30,6 +30,7 @@ import {
   keyPlan,
   keyFinderDir,
   keyCompare,
+  keyDevBrowser,
   keyResponse,
   keyCheckout,
   keyReviewers,
@@ -1375,6 +1376,19 @@ key
   .action(async (clone: string) => {
     await holdOnFailure(() => {
       keyCompare(requireHangar(), clone);
+    });
+  });
+
+key
+  .command('dev-browser')
+  .description(
+    "Show the clone's dev server in a browser, starting it first when nothing listens on its port (palette: dev-browser-default, dev-browser-chrome)",
+  )
+  .argument('<browser>', 'default or chrome')
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .action(async (browser: string, clone: string) => {
+    await holdOnFailure(() => {
+      keyDevBrowser(requireHangar(), clone, browser);
     });
   });
 
