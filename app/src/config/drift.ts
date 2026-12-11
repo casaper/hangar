@@ -28,9 +28,9 @@ const NOTE_KEY = '_';
 /**
  * The keys a PUBLISHED example structurally cannot carry, so they are compared by nobody.
  *
- * Two kinds, and neither changes behaviour: `displayName` and `profile` are free-text labels no
- * code reads, and the other four are addresses. All six name one organisation's repository, issue
- * tracker or build server. The example is committed and
+ * Three kinds: `displayName` and `profile` are free-text labels no code reads, the `*Url` keys are
+ * addresses, and `forge.readyReviewers` is people's account ids. Each names one organisation's
+ * repository, issue tracker, build server or staff. The example is committed and
  * public; the live file's values belong to whoever runs the hangar. Holding them equal would mean
  * either publishing a real origin and a real Jira host, or a check that is red in every hangar
  * including the one it was written in -- and `hangar-internals` names that failure three times
