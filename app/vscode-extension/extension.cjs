@@ -353,6 +353,7 @@ const paletteCommand = (row, output) => async (clicked, selected) => {
   if (row.waypoint !== undefined) return pickWaypoint(where, row);
   if (row.finderDir) return pickDirectory(where, row);
   if (row.branchPick !== undefined) return pickBranch(where, row);
+  let args = ['key', 'palette', where.clone, '--entry', row.name];
   if (row.response !== undefined) {
     // An earlier reply of this clone's Claude Code: a QuickPick of them, then the CLI answers with
     // the text (the Hangar output channel) or opens it as markdown in this window.
@@ -369,7 +370,6 @@ const paletteCommand = (row, output) => async (clicked, selected) => {
     if (reply === undefined) return undefined;
     args = ['key', 'response', row.response, where.clone, '--choose', reply.id];
   }
-  let args = ['key', 'palette', where.clone, '--entry', row.name];
   if (row.takes !== undefined) {
     // The input box is the prompt tmux's palette draws: a suggestion arrives pre-filled and
     // selected, so Enter takes it and any other key replaces it, which is the same rule.
@@ -389,7 +389,8 @@ const paletteCommand = (row, output) => async (clicked, selected) => {
     if (typed === undefined) return undefined;
     args.push('--typed', typed);
   }
-  if (row.needs !== 'nothing') {
+  // The reply rows' own command takes neither a typed value nor a selection.
+  if (row.needs !== 'nothing' && row.response === undefined) {
     args.push('--selection', JSON.stringify(await currentSelection(clicked, selected)));
   }
   if (row.show !== 'output') {
