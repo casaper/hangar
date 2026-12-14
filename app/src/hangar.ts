@@ -92,6 +92,8 @@ export type HangarPaths = {
   readonly tmuxStatusScript: string;
   /** One file per clone, holding the pull request its branch has. See `pr-cache.ts`. */
   readonly prCache: string;
+  /** One epoch file per clone: when the bar last fetched its base. See `base-fetch.ts`. */
+  readonly baseFetch: string;
   /**
    * The config the hangar-ROOT session server starts under (`tmux -L hangar-<id>-claude`).
    *
@@ -225,6 +227,7 @@ export const pathsFor = (
     tmuxConf: join(root, 'clone-tmux.conf'),
     tmuxStatusScript: join(root, 'clone-tmux-status.sh'),
     prCache: join(root, '.hangar', 'pr'),
+    baseFetch: join(root, '.hangar', 'base-fetch'),
     claudeTmuxConf: join(root, '.hangar', 'claude-tmux.conf'),
     colourAssignmentsFile: join(root, '.hangar', 'colour-assignments.json'),
     legacyColourAssignmentsFile: join(root, 'colour-assignments.json'),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -215,6 +215,9 @@ test('the footer shows the commit gate exactly when the gate itself would act', 
     );
     const script = join(root, 'status.sh');
     writeFileSync(script, tmuxStatusArtifact(h).content, { mode: 0o755 });
+    // A fresh fetch stamp, so the footer starts no background `git fetch` to outlive `root`.
+    mkdirSync(h.paths.baseFetch, { recursive: true });
+    writeFileSync(join(h.paths.baseFetch, clone.name), String(Math.floor(Date.now() / 1000)));
     mkdirSync(h.paths.commitGateState, { recursive: true });
     const state = join(h.paths.commitGateState, `${clone.name}.json`);
     const footer = (gate?: object): string => {
@@ -241,6 +244,115 @@ test('the footer shows the commit gate exactly when the gate itself would act', 
     // `C-b C-g` on the default branch arms with no ticket; the mark still shows, alone.
     const anyBranch = footer({ armed: true, ticket: null, armed_at: '2026-01-01T00:00:00.000Z' });
     assert.ok(anyBranch.includes(' · ⊡gate · '), anyBranch);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the footer says how far behind its base a branch is, and fetches only past the TTL', () => {
+  /*
+   * A clone with a real `origin`: a bare repo on the fixture's default branch (`trunk`). The
+   * footer counts against `refs/remotes/origin/*`, so the cases are set up by moving those refs
+   * with a real fetch -- the same thing the bar's own background fetch does.
+   */
+  const root = mkdtempSync(join(tmpdir(), 'hangar-base-'));
+  // No inherited `GIT_*`: run from a git hook, `GIT_DIR` would answer for every directory.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
+  try {
+    const h = syntheticHangar({ root });
+    const clone = cloneAt(h, 1);
+    const origin = join(root, 'origin.git');
+    const run = (dir: string, ...args: string[]): string =>
+      execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', env });
+    const commit = (dir: string, msg: string): string =>
+      run(
+        dir,
+        '-c',
+        'user.email=t@e.invalid',
+        '-c',
+        'user.name=t',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        msg,
+      );
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'trunk', origin], { env });
+    mkdirSync(clone.path, { recursive: true });
+    run(clone.path, 'init', '-q', '-b', 'trunk');
+    run(clone.path, 'remote', 'add', 'origin', origin);
+    commit(clone.path, 'base');
+    run(clone.path, 'push', '-q', 'origin', 'trunk');
+    run(clone.path, 'fetch', '-q', 'origin');
+    run(clone.path, 'checkout', '-q', '-b', 'feature/BE-1323_close_the_tab');
+
+    const script = join(root, 'status.sh');
+    writeFileSync(script, tmuxStatusArtifact(h).content, { mode: 0o755 });
+    const stamp = join(h.paths.baseFetch, clone.name);
+    const lock = join(h.paths.baseFetch, `.lock-${clone.name}`);
+    const fresh = (): void => {
+      mkdirSync(h.paths.baseFetch, { recursive: true });
+      writeFileSync(stamp, String(Math.floor(Date.now() / 1000)));
+    };
+    const footer = (): string =>
+      execFileSync('sh', [script, 'footer', clone.name, clone.path], { encoding: 'utf8', env });
+
+    // Origin's trunk moves on by two commits, from a second checkout.
+    const other = join(root, 'other');
+    execFileSync('git', ['clone', '-q', origin, other], { env });
+    const advance = (branch: string, n: number): void => {
+      run(other, 'checkout', '-q', branch);
+      for (let i = 0; i < n; i++) commit(other, `${branch} ${String(i)}`);
+      run(other, 'push', '-q', 'origin', branch);
+    };
+
+    fresh();
+    assert.ok(footer().endsWith(' · feature/BE-1323_close_the_tab =trunk '), footer());
+    advance('trunk', 2);
+    assert.ok(footer().includes('=trunk'), 'no fetch yet, so the local ref still says in sync');
+    run(clone.path, 'fetch', '-q', 'origin');
+    assert.ok(footer().endsWith('_close_the_tab ↓2 trunk '), footer());
+
+    // Stacked: the branch is compared with its target, and the target with trunk.
+    run(other, 'checkout', '-q', '-b', 'feat-a', 'origin/trunk~2');
+    run(other, 'push', '-q', 'origin', 'feat-a');
+    advance('feat-a', 1);
+    run(clone.path, 'fetch', '-q', 'origin');
+    run(clone.path, 'config', 'branch.feature/BE-1323_close_the_tab.hangarPrTarget', 'feat-a');
+    assert.ok(footer().endsWith('_close_the_tab ↓1 feat-a ↓2 trunk '), footer());
+    // A target this clone has no ref for is named, never counted.
+    run(clone.path, 'config', 'branch.feature/BE-1323_close_the_tab.hangarPrTarget', 'gone');
+    assert.ok(footer().endsWith('_close_the_tab → gone '), footer());
+
+    // The default branch itself gets no mark: its `⇣n` against upstream says it already.
+    run(clone.path, 'checkout', '-q', 'trunk');
+    assert.ok(!/[=↓]trunk/.test(footer()), footer());
+
+    // Past the TTL the footer takes the lock, stamps the start and fetches in the background.
+    rmSync(stamp);
+    run(clone.path, 'checkout', '-q', 'feature/BE-1323_close_the_tab');
+    run(clone.path, 'config', '--unset', 'branch.feature/BE-1323_close_the_tab.hangarPrTarget');
+    advance('trunk', 1);
+    rmSync(join(clone.path, '.git', 'FETCH_HEAD'), { force: true }); // the test's own fetches
+    footer();
+    assert.ok(existsSync(stamp), 'a stale stamp starts a fetch and is rewritten');
+    const deadline = Date.now() + 10_000;
+    while (existsSync(lock) && Date.now() < deadline) execFileSync('sleep', ['0.1']);
+    assert.ok(!existsSync(lock), 'the fetch releases its lock');
+    assert.ok(footer().endsWith('_close_the_tab ↓3 trunk '), footer());
+    assert.ok(
+      !existsSync(join(clone.path, '.git', 'FETCH_HEAD')),
+      'the bar never writes FETCH_HEAD',
+    );
+
+    // Inside the TTL nothing is started: the lock never appears.
+    fresh();
+    footer();
+    assert.ok(!existsSync(lock), 'a fresh stamp starts no fetch');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

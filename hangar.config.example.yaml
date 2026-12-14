@@ -183,6 +183,12 @@ forge:
   # per clone per redraw is a rate limit discovered by being throttled.
   # prCacheTtlSeconds: 90
 
+  # How many seconds may pass between two fetches of the base the clone footer counts a branch
+  # behind (`↓12 master`): the default branch, and a stacked branch's PR target. The fetch is
+  # spawned detached from a redraw, moves only `refs/remotes/origin/<base>`, and never writes
+  # FETCH_HEAD -- so a hangar nobody is looking at fetches nothing. Floor 30.
+  # baseFetchTtlSeconds: 120
+
   # What to hand a headless Claude Code run inside the clone when `hangar pr create` finds no
   # pull-request description for the branch, or one written before the branch's last commit.
   # Absent when omitted, and absent means the delegation is OFF: a missing or stale description

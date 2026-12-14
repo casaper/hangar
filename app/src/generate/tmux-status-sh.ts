@@ -1,6 +1,7 @@
 import type { Hangar } from '../hangar.ts';
 import { NO_TICKET } from '../jira.ts';
 import { CI_COLOURS } from '../palette.ts';
+import { BASE_FETCH_LOCK_STALE_SECONDS, baseFetchTtlSeconds } from '../base-fetch.ts';
 import { PR_LOCK_STALE_SECONDS, prCacheTtlSeconds } from '../pr-cache.ts';
 import { PR_TARGET_KEY } from '../pr-target.ts';
 import { type Artifact, artifactHeader } from './index.ts';
@@ -43,6 +44,33 @@ import { singleQuoted } from '../shell-quote.ts';
  * takes `index.lock` to write it back, so a status line firing every ten seconds in every
  * attached pane would contend with whatever the developer -- or an agent -- is running in that
  * same clone. The flag exists for exactly this caller and turns the walk read-only.
+ *
+ * ## The base mark, and the one fetch the bar starts
+ *
+ * After the branch the footer says whether the branch has everything its BASE has: `=master`, or
+ * `↓12 master` when `origin/master` carries twelve commits the branch lacks. The base is the
+ * stored PR target when one is set (`pr-target.ts`) and the default branch otherwise, and a
+ * stacked branch gets both hops -- `↓3 feat-a =master` is three behind its target, which itself
+ * has all of master. The counts are a local `rev-list` against `refs/remotes/origin/…`, and a hop
+ * whose ref is missing is left out rather than guessed.
+ *
+ * A local count is only as fresh as the remote-tracking ref, so past `forge.baseFetchTtlSeconds`
+ * the footer spawns ONE detached `git fetch origin <default>` (and then `<target>`), under the
+ * same `mkdir` lock and stale-lock sweep the `pr` field uses, and draws the old count now. It is
+ * safe to run in a clone somebody is working in because of what it leaves alone:
+ *
+ * - `--no-write-fetch-head`: a developer's own `git pull` or `FETCH_HEAD` is not overwritten.
+ * - `--no-tags`, `--no-auto-maintenance`: no tag refs and no `gc` started behind anybody's back.
+ * - Only `refs/remotes/origin/<base>` moves; the working tree, the index and HEAD are untouched.
+ * - Not while a rebase or merge is half-applied, the one state where a moving base confuses.
+ * - SSH in batch mode, unless the developer set their own ssh command: a key that needs a prompt
+ *   fails silently instead of waiting on a terminal the job does not have.
+ *
+ * Two fetches rather than one, because a stacked branch's target vanishes from origin when its
+ * pull request merges, and `git fetch origin master gone` fails as a WHOLE -- leaving
+ * `origin/master` stale for as long as the target stays stored. The one race left is a fetch the
+ * developer, or `hangar sync`, starts at the same moment in the same clone: git refuses one of
+ * the two with "cannot lock ref", and `sync` unwinds that by restoring its stash.
  *
  * ## The state is GLYPHS, never colour
  *
@@ -164,6 +192,8 @@ const GLYPHS = {
   behind: '⇣',
   gateLocked: '⊠',
   gateArmed: '⊡',
+  baseInSync: '=',
+  baseBehind: '↓',
 } as const;
 
 /**
@@ -220,6 +250,9 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     `GATE_DIR=${sq(hangar.paths.commitGateState)}`,
     `PR_TTL=${String(prCacheTtlSeconds(hangar))}`,
     `PR_LOCK_STALE=${String(PR_LOCK_STALE_SECONDS)}`,
+    `FETCH_DIR=${sq(hangar.paths.baseFetch)}`,
+    `FETCH_TTL=${String(baseFetchTtlSeconds(hangar))}`,
+    `FETCH_LOCK_STALE=${String(BASE_FETCH_LOCK_STALE_SECONDS)}`,
     `BRANCH_MAX=${String(BRANCH_MAX)}`,
     `PATH_MAX=${String(PATH_MAX)}`,
     '',
@@ -233,6 +266,29 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '[ -n "$clone" ] || exit 0',
     'dir="$ROOT/$clone"',
     '[ -d "$dir" ] || exit 0',
+    '',
+    '# One hop of the base mark: `=<base>` when <from> has every commit of origin/<base>,',
+    '# `↓N <base>` when it lacks N of them, and nothing when either ref is missing.',
+    'base_hop() {',
+    '  n=$(git -C "$dir" rev-list --count "$1..refs/remotes/origin/$2" 2>/dev/null) || return 0',
+    '  case "$n" in "" | *[!0-9]*) return 0 ;; esac',
+    '  if [ "$n" -eq 0 ]; then',
+    `    printf '${GLYPHS.baseInSync}%s' "$2"`,
+    '  else',
+    `    printf '${GLYPHS.baseBehind}%s %s' "$n" "$2"`,
+    '  fi',
+    '}',
+    '',
+    '# One base fetch, moving refs/remotes/origin/<base> and nothing else -- see the header.',
+    'base_fetch() {',
+    '  if [ -z "${GIT_SSH_COMMAND:-}" ] &&',
+    '    ! git -C "$dir" config --get core.sshCommand >/dev/null 2>&1; then',
+    "    GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=15'",
+    '    export GIT_SSH_COMMAND',
+    '  fi',
+    '  GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch --quiet --no-tags --no-write-fetch-head \\',
+    '    --no-auto-maintenance origin "$1"',
+    '}',
     '',
     '# `symbolic-ref` and not `branch --show-current`: one ref read rather than a branch walk,',
     '# and it exits non-zero on a detached HEAD, which is the answer "no branch" anyway. Not for',
@@ -301,11 +357,12 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '',
     '  # A rebase or a merge is the state worth interrupting a glance for, so it leads.',
     '  git_dir=$(git -C "$dir" rev-parse --git-dir 2>/dev/null) || git_dir=""',
-    '  marks=""',
+    '  marks="" in_progress=""',
     '  if [ -n "$git_dir" ]; then',
     '    case "$git_dir" in /*) ;; *) git_dir="$dir/$git_dir" ;; esac',
     '    if [ -d "$git_dir/rebase-merge" ] || [ -d "$git_dir/rebase-apply" ] ||',
     '      [ -f "$git_dir/MERGE_HEAD" ]; then',
+    '      in_progress=1',
     `      marks="\${marks}${GLYPHS.inProgress}"`,
     '    fi',
     '  fi',
@@ -344,12 +401,62 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '  fi',
     '',
     '  # `status -b` names the branch too, and answers on a detached HEAD where `symbolic-ref`',
-    '  # cannot -- there it prints `HEAD (no branch)`, which is the honest thing to show.',
+    '  # cannot -- there it prints `HEAD (no branch)`, which is the honest thing to show. The',
+    '  # base mark below is only for a real branch, so which one this is is kept.',
+    '  on_branch=$branch',
     '  [ -n "$branch" ] || branch=$head',
     "  # The branch's stored PR target (`pr-target.ts`), read before the name is cut. Shown only",
     '  # when it is not the default branch: a stacked branch is the one worth a glance.',
     `  target=$(git -C "$dir" config --get "branch.$branch.${PR_TARGET_KEY}" 2>/dev/null) || target=""`,
     '  [ "$target" = "$DEFAULT_BRANCH" ] && target=""',
+    '',
+    '  # How far behind its base the branch is. Off local refs only, so it costs no network;',
+    '  # the fetch below is what keeps those refs worth reading.',
+    '  sync=""',
+    '  if [ -n "$on_branch" ] && [ -n "$DEFAULT_BRANCH" ] &&',
+    '    [ "$on_branch" != "$DEFAULT_BRANCH" ]; then',
+    '    if [ -n "$target" ]; then',
+    '      sync=$(base_hop HEAD "$target")',
+    '      if [ -n "$sync" ]; then',
+    '        hop=$(base_hop "refs/remotes/origin/$target" "$DEFAULT_BRANCH")',
+    '        [ -n "$hop" ] && sync="$sync $hop"',
+    '      else',
+    '        # The target is not on origin as far as this clone knows: name it, as before.',
+    '        sync="→ $target"',
+    '      fi',
+    '    else',
+    '      sync=$(base_hop HEAD "$DEFAULT_BRANCH")',
+    '    fi',
+    '  fi',
+    '',
+    "  # Keep those refs fresh: past the TTL, one detached fetch per clone -- the `pr` field's",
+    '  # lock, sweep and stamp, in plain git. The stamp is written when the fetch STARTS, so a',
+    '  # fetch that fails (offline) is retried a TTL later, not at every redraw.',
+    '  if [ -n "$DEFAULT_BRANCH" ] && [ -z "$in_progress" ]; then',
+    '    now=$(date +%s 2>/dev/null) || now=0',
+    '    last=$(cat "$FETCH_DIR/$clone" 2>/dev/null) || last=0',
+    '    case "$last" in "" | *[!0-9]*) last=0 ;; esac',
+    '    if [ "$now" -gt 0 ] && [ "$((now - last))" -ge "$FETCH_TTL" ]; then',
+    '      lock="$FETCH_DIR/.lock-$clone"',
+    '      if [ -d "$lock" ]; then',
+    '        lock_at=$(cat "$lock/at" 2>/dev/null) || lock_at=0',
+    '        case "$lock_at" in "" | *[!0-9]*) lock_at=0 ;; esac',
+    '        [ "$((now - lock_at))" -ge "$FETCH_LOCK_STALE" ] && rm -rf "$lock"',
+    '      fi',
+    '      mkdir -p "$FETCH_DIR" 2>/dev/null',
+    '      if mkdir "$lock" 2>/dev/null; then',
+    '        printf \'%s\' "$now" >"$lock/at" 2>/dev/null',
+    '        printf \'%s\' "$now" >"$FETCH_DIR/$clone" 2>/dev/null',
+    '        # Every descriptor closed, as for the `pr` refresh: tmux waits for EOF on a job.',
+    '        (',
+    '          base_fetch "$DEFAULT_BRANCH"',
+    '          [ -n "$target" ] && base_fetch "$target"',
+    '          rm -rf "$lock"',
+    '        ) </dev/null >/dev/null 2>&1 &',
+    '      fi',
+    '    fi',
+    '  fi',
+    '',
     '  if [ ${#branch} -gt "$BRANCH_MAX" ]; then',
     `    branch="$(printf '%s' "$branch" | cut -c1-"$BRANCH_MAX")…"`,
     '  fi',
@@ -359,7 +466,7 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '  out="$out · $marks"',
     '  [ -n "$gate" ] && out="$out · $gate"',
     '  [ -n "$branch" ] && out="$out · $branch"',
-    '  [ -n "$target" ] && out="$out → $target"',
+    '  [ -n "$sync" ] && out="$out $sync"',
     '  printf \'%s \' "$out"',
     '  ;;',
     'ticket)',
