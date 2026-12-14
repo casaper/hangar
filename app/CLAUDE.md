@@ -368,8 +368,8 @@ cannot run in a live hangar.
 ## The code, by role
 
 **`commands/doctor.ts` and `commands/sync.ts` are the two worth reading in full before changing
-either** — they are the two largest files here, and the two whose mistakes reach a live working
-tree. Files are named here without sizing them on purpose, this pair included: a
+either** — they are the two whose mistakes reach a live working tree. Files are named here
+without sizing them on purpose, this pair included: a
 count here goes stale on the next commit and nothing checks it, so run `wc -l` when you want one.
 
 The layout under `src/` is what `ls` shows; only what a listing cannot say is kept here:
