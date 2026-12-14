@@ -43,6 +43,7 @@ name.
 | `status` | `status` | — |
 | `servers list` | `servers_list` | — |
 | `servers start` | `servers_start_preview` | `servers_start` |
+| `servers stop` | `servers_stop_preview` | `servers_stop` |
 | `servers kill` | `servers_kill_preview` | `servers_kill` |
 | `servers prune` | `servers_prune_preview` | `servers_prune` |
 | `doctor` | `doctor` | `doctor_fix` |
@@ -198,7 +199,8 @@ stderr as having no tool at all, is a fix to `src/mcp/tools.ts`.
 | `ports unpin` | `<clone>` | `-n, --dry-run` | **act [user]** — releases one clone to the formula; `doctor <clone> --fix` then moves it |
 | `ports take` | `<clone>` | `--slot <n>` · `-n, --dry-run` | **act [user]** — swaps every port of the clone with an idle slot's holder and rewrites both clones' `.env.local`, health-check allow and `CLAUDE.local.md` |
 | `servers list` | `[clones...]` (defaults to every clone) | `-a, --all` · `--stale` · `--roles` | report |
-| `servers start` | `[clones...]` | `-a, --all` · `--role <id...>` · `-n, --dry-run` | **act [user]** (needs the clone to have a tmux session) |
+| `servers start` | `[clones...]` | `-a, --all` · `--role <id...>` · `-n, --dry-run` | **act [user]** (needs the clone to have a tmux session); a clone's own agent may start its OWN clone's (`<n> --role <id>`, pre-allowed) |
+| `servers stop` | `[clones...]` (one, or `--all`) | `-a, --all` · `--role <id...>` · `-n, --dry-run` | **act [user]**, own clone's agent as for `start` — C-c in the role window, then closes it; refuses a server with no window (`servers kill`) |
 | `servers kill` | `[clones...]` | `-a, --all` · `--role <id...>` · `--name <stem...>` · `--pid <pid...>` · `--force` · `-n, --dry-run` · `-y, --yes` | **act [user]** |
 | `servers prune` | `[clones...]` (defaults to every clone) | `-a, --all` · `-n, --dry-run` | act |
 

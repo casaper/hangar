@@ -218,7 +218,14 @@ tool is the separate `<thing>_preview`.
   when the branch has an open pull request, `pr create` when not, both `-y`, and so both
   pushing first), `push` (`push -y`) and
   `hangar-reload` (`reload -y` on this clone) — and the config's `keys.palette` entries, in one
-  fuzzy list. An entry is a Claude Code prompt: `session` is pasted into the clone's running
+  fuzzy list. `update-pr` and `update-pr-ready` first make sure the branch has a description newer
+  than its tip: a missing or stale one, with `forge.prDescriptionPrompt` set and Claude Code in
+  the clone's tmux window, is asked of that session, and the press returns at once while a
+  detached `key pr --wait-description` waits (up to 30 minutes, log in `tmp/.hangar-bg/`) and
+  then updates, saying on the bar how it went. An entry is either a Claude Code prompt or one
+  of two kinds with none: `server` (`role`, `action: start|stop`) is `servers start|stop
+  --role` for this clone, never a toggle, and `runner` (`row`) runs one `runner` row with `(all)`
+  picked. A prompt entry: `session` is pasted into the clone's running
   Claude Code and submitted with Enter, so choose it while that session sits at its prompt;
   `background` runs as a headless `claude -p` in the clone that ends by itself, says so on the
   bar, and logs to `tmp/.hangar-bg/`. `{ref}` in a prompt takes VS Code's selected lines and

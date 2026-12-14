@@ -28,9 +28,9 @@ restored by a pull. Per clone:
   the shared `tmp/` store in `permissions.additionalDirectories`; and `settings targets`.
 - `plansDirectory`, and `stray plan dirs` — a `.claude/plans` below the clone root, left by a
   session started in a subdirectory.
-- The five hooks in `settings.local.json`: the cache merge, the scrub, the ticket record hook, the
-  exec guard and the commit gate. Each repair re-reads the file, so a clone missing two of them
-  gets both in one `--fix` pass.
+- The six hooks in `settings.local.json`: the cache merge, the scrub, the ticket record hook, the
+  exec guard, the server guard and the commit gate. Each repair re-reads the file, so a clone
+  missing two of them gets both in one `--fix` pass.
 - `retired plans hook`, shown only while a clone still runs `hangar plans collect` at session
   end. There is no plan archive; the command is a hidden no-op so a session started with the hook
   exits cleanly, and `--fix` removes only that hook, leaving any `plansDirectory` it wrote and
@@ -776,10 +776,10 @@ are the only readers of the shared one.
 
 So the check and the builder moved together:
 
-- `settingsContentFor` OVERLAYS the whole derived half — theme, statusline, memory directory,
-  the hangar-root allow, the secrets deny, the health checks and the five hooks — and leaves the
-  personal half exactly as the template had it. Overlay, never rebuild: a rewrite from
-  `defaultSettings` would delete a developer's MCP servers to fix a theme.
+- `settingsContentFor` OVERLAYS the whole derived half — theme, statusline, memory directory, the
+  hangar-root allow, the secrets deny, the health checks, the own-server allows and the six hooks —
+  and leaves the personal half exactly as the template had it. Overlay, never rebuild: a rewrite
+  from `defaultSettings` would delete a developer's MCP servers to fix a theme.
 - The two permission ARRAYS are add-if-absent. A stale deny only ever restricts, and a stale
   allow cannot be told from a rule the developer wrote themselves without knowing every root this
   fleet has ever had. What matters is that the CURRENT deny is present — its absence is what let
@@ -798,7 +798,9 @@ So the check and the builder moved together:
 ### The one hook row whose right answer comes from the config
 
 Every hook row but one is unconditional: every clone wants the `tmp` merger, the scrub, the
-exec guard and the commit gate, so the row asks "is it wired" and `--fix` wires it. **The tracker
+exec guard and the commit gate, so the row asks "is it wired" and `--fix` wires it. (The server
+guard is config-derived too, but only in its LINE: the roles' `start` spellings ride in it, so
+its row compares the whole command, and a hangar with no `start` anywhere wants none.) **The tracker
 hook is not**, and it went a long time behaving as if it were. `withJiraHook` and `hasJiraHook`
 read no config at all, so a hangar declaring `tracker.kind: none` — which is the schema DEFAULT,
 and so every hangar adopting this tool before configuring a tracker — got the hook written into

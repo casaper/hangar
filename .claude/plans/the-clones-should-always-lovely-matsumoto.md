@@ -5,7 +5,7 @@
 - [x] [Server guard](#server-guard) - clone agents cannot start a dev server in their own shell
 - [x] [Clone agents may run their own servers](#clone-agents-may-run-their-own-servers) - per-clone allows and the rule change in the docs
 - [x] [PR description through the live session](#pr-description-through-the-live-session) - update-pr and update-pr-ready never refuse for a busy clone
-- [ ] [Docs and gates](#docs-and-gates) - skills, CLAUDE files, schema, golden
+- [x] [Docs and gates](#docs-and-gates) - skills, CLAUDE files, schema, golden
 
 # Context
 

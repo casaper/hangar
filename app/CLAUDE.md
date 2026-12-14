@@ -653,11 +653,12 @@ More root files are hand-maintained and belong to this package rather than to th
   - **The rest is in `hangar-internals/reference/modes.md`** — the shim's PATH rules, the badge,
     the socket and singleton rules, and the probes that answered wrongly; `doctor.md` has the
     `plansDirectory` measurement.
-- **`bin/hangar-waypoint`, `bin/hangar-commit-gate`, `bin/hangar-rewrite`, `bin/hangar-exec-guard`
-  and `personal-skills/`** — scripts rather than `hangar` subcommands, because the gate runs before
-  EVERY Bash call and `cli.ts` costs ~0.25s to load. They are CommonJS, so do not "modernise" them
-  to `import`. **Edit a scratch copy and `mv` it into `bin/`: each is live fleet-wide the moment it
-  is saved.** Copy with `cp -p`: a plain `cp` into the scratchpad comes back with group `wheel`.
+- **`bin/hangar-waypoint`, `bin/hangar-commit-gate`, `bin/hangar-rewrite`, `bin/hangar-exec-guard`,
+  `bin/hangar-server-guard` and `personal-skills/`** — scripts rather than `hangar` subcommands,
+  because the gate runs before EVERY Bash call and `cli.ts` costs ~0.25s to load. They are CommonJS,
+  so do not "modernise" them to `import`. **Edit a scratch copy and `mv` it into `bin/`: each is
+  live fleet-wide the moment it is saved.** Copy with `cp -p`: a plain `cp` into the scratchpad
+  comes back with group `wheel`.
   Keep the copy's own name in a scratch DIRECTORY (`node --check` refuses `*.new`),
   and probe the gate from a copy under a temp hangar root: it works out where its lock file
   lives from its own location. `test/personal-tools.test.ts` bans this repo's own names (its

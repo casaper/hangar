@@ -1,8 +1,9 @@
 # The personal tools in `bin/` and the shared skills
 
-Why `hangar-waypoint`, `hangar-commit-gate`, `hangar-rewrite` and `hangar-exec-guard` are scripts
-rather than `hangar` subcommands, what each refuses, and how `personal-skills/` links. Moved out of
-`app/CLAUDE.md`, which a hangar session loads in full the first time it reads a file under `app/`.
+Why `hangar-waypoint`, `hangar-commit-gate`, `hangar-rewrite`, `hangar-exec-guard` and
+`hangar-server-guard` are scripts rather than `hangar` subcommands, what each refuses, and how
+`personal-skills/` links. Moved out of `app/CLAUDE.md`, which a hangar session loads in full the
+first time it reads a file under `app/`.
 
 - **`bin/hangar-waypoint` and `bin/hangar-commit-gate`** — the two personal tools every clone gets
   on PATH, and the reason both are scripts rather than `hangar` subcommands is the one
@@ -106,6 +107,19 @@ rather than `hangar` subcommands, what each refuses, and how `personal-skills/` 
   scratch remote, so the fixture fetches the branch into its upstream (`git fetch ../w feat:feat`)
   instead. Edit a scratch copy and `mv` it into `bin/`, because the file is live fleet-wide the
   moment it is saved.
+- **`bin/hangar-server-guard` keeps a clone's dev servers in its tmux window.** An agent that
+  started `ng serve` with Bash, foreground or `run_in_background`, left its output where only that
+  agent could read it. The guard denies such a line and names `hangar servers start <n> --role`
+  for the clone the session's `cwd` is in (and `hangar open <n>` for the user when there is no
+  session); the clone's settings allow exactly those two verbs for its own index. **It reads no
+  config, and still names no repo's scripts**: `clone-config.ts` writes `--prefix` and one
+  `--role <id> <start.command> <start.alsoMatches>...` group per role into the hook line, so a
+  config change is a stale line that `doctor` reports and `--fix` rewrites. Matching is by words
+  outside quotes -- a commit message saying `pnpm start` is not a server -- with env assignments,
+  wrappers (`npx`, `pnpm exec`, `nohup`, ...) and `--dir`/`-C`-style flags stripped, `sh -c`
+  bodies read, `<pm> run X` the same as `<pm> X`, and `*` matching within one word, so
+  `storybook:test` and `build-storybook` pass. It fails open on anything it cannot read.
+  `test/server-guard.test.ts` runs the script itself, both directions.
 - **`bin/hangar-exec-guard` also refuses publishing**, and the remit widened with `hangar-rewrite`
   rather than before it: a rewritten branch has diverged from its remote, which is the one moment
   a force-push looks like the obvious next step. The capability and the refusal were one decision.

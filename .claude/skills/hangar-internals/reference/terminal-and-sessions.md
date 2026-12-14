@@ -1103,6 +1103,13 @@ test with no tmux server. Three rules decide it:
   only when the line succeeded, and tmux closes a window whose last pane is gone, so a failure
   stays on screen.
 
+**The start and the stop are `servers.ts`'s, not the runner's** (`rolePanes`, `startRoleServer`,
+`stopRoleServer`), shared with `hangar servers stop` and the palette's `run: server` entries.
+Those two are idempotent where the key is a toggle: `serverVerbAction` decides one role's start
+or stop as a value, and neither verb ever does the other -- a palette row or an agent that says
+"start" must not stop a server somebody is using. `servers start` closes an idle role window and
+starts, rather than refusing until someone closes a stopped server's leftover shell.
+
 `pick` lists files with git (`ls-files -co --exclude-standard` and a `:(glob)` pathspec under
 the row's `dir`), so `node_modules` never appears. The first row is `(all)`, and picking it, or
 nothing but it, runs the script with no file arguments. Each picked path is shell-quoted into
@@ -1209,6 +1216,15 @@ ticket move is Jira REST (`jira-transition.ts`, basic auth from the Atlassian pa
 is found by the status it ends in, `tracker.reviewStatus`. A dry run of a branch with no pull
 request stops after the create's own dry run, because the later steps have nothing to find yet.
 `forge.readyReviewers` is one of the keys `configDrift` leaves out of the example comparison.
+**Both first get the description written by the clone's own session** (`descriptionPlan` in
+`key.ts`). `pr create`/`pr update` already regenerate a missing or stale description, but with a
+headless run they refuse while a live session is in the clone -- and from the palette one nearly
+always is. That session is also the better author, having the conversation that made the branch.
+So a missing or stale description with `forge.prDescriptionPrompt` set and Claude Code in the
+clone's tmux window is pasted to it, and a detached `key pr --wait-description` polls the clone's
+own `tmp/` every 5 s for a description newer than the tip, then runs the update and reports from
+a `finally`. Anything else proceeds to the two commands' own path. **Unverified live**: only the
+decision is tested, not the paste-and-wait run.
 
 The answer to "can it be Cmd+P" is no, for tmux, and yes, one layer out:
 

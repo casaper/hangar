@@ -41,7 +41,7 @@ take the one that matches what you are touching:
 | changing the zod schema, the loader, discovery, the no-config gate, `setup`, `forge.defaultBranch`, or `hangar.schema.json` and why `zod` moving can stale it | `reference/config.md` |
 | changing `doctor`, `add-clone`, `install`, `scrub`, `ports pin`/`unpin`/`take`, any generated per-clone artifact, or the retired plans hook | `reference/doctor.md` |
 | changing `hangar up` or `hangar down`, the `claude` mode shim, the hangar mode, its permission rules, the hangar session's keys, `hangar mcp` and its tool table, `allow`, `skills sync`, `exec` and its guard, or what a hangar-root session is told it is | `reference/modes.md` |
-| changing `bin/hangar-waypoint`, `hangar-commit-gate`, `hangar-rewrite` or `hangar-exec-guard`, or `personal-skills/` | `reference/root-tools.md` |
+| changing `bin/hangar-waypoint`, `hangar-commit-gate`, `hangar-rewrite`, `hangar-exec-guard` or `hangar-server-guard`, or `personal-skills/` | `reference/root-tools.md` |
 | changing `hangar ci`, `jenkins.ts`, the forge's build-status reader, or the identity file's CI section | `reference/ci.md` |
 | probing git, Claude Code permissions, a command's file I/O, a generated script or a VS Code extension without touching the live fleet | `reference/probing.md` |
 | the hygiene scans, the husky pre-commit hook, the commit convention; rewriting this repo's history | `reference/hooks-and-history.md` |
