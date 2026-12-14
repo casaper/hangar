@@ -16,6 +16,7 @@ import {
 } from '../src/keys.ts';
 import {
   changedPaths,
+  descriptionPlan,
   dirOfRow,
   dirRows,
   gateIsActive,
@@ -258,4 +259,22 @@ test("finder-any-dir offers the clone's directories, then the hangar tmp ones, a
   assert.deepEqual(rows, ['a/', 'a/b/', '@tmp/ABC-1/', '@tmp/ABC-1/attachments/']);
   assert.equal(dirOfRow('a/b/', '/h/clone_01', '/h/tmp'), '/h/clone_01/a/b/');
   assert.equal(dirOfRow('@tmp/ABC-1/', '/h/clone_01', '/h/tmp'), '/h/tmp/ABC-1/');
+});
+
+test('update-pr hands a stale description to the live session, and only to one it can reach', () => {
+  const file = { path: '/h/wt-001/tmp/pr.md', mtimeMs: 1, trusted: true };
+  const fresh = { kind: 'fresh', file } as const;
+  const stale = { kind: 'stale', file, tipMs: 2 } as const;
+  const missing = { kind: 'missing' } as const;
+  const reach = { prompt: '/describe', sessionInTmux: true };
+  assert.equal(descriptionPlan(fresh, reach).do, 'proceed');
+  assert.deepEqual(descriptionPlan(stale, reach), {
+    do: 'paste-and-wait',
+    prompt: '/describe',
+    state: stale,
+  });
+  assert.equal(descriptionPlan(missing, reach).do, 'paste-and-wait');
+  // No prompt, or no session to paste into: `pr create`/`pr update` decide, as before.
+  assert.equal(descriptionPlan(missing, { ...reach, prompt: undefined }).do, 'proceed');
+  assert.equal(descriptionPlan(stale, { ...reach, sessionInTmux: false }).do, 'proceed');
 });

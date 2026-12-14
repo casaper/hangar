@@ -51,7 +51,7 @@ import { defaultExtensionsDir, keysExtensionState } from '../editor/keys-extensi
 import { argsFromTyped, askRowArgs } from '../palette-args.ts';
 import { moveTicket } from '../jira-transition.ts';
 import { confirm, note, ok, warn } from '../ui.ts';
-import { home } from '../user-paths.ts';
+import { home, tildify } from '../user-paths.ts';
 import { ALL_ROW, isServerRow, runnerAction, runnerRole, type RunnerEntry } from '../runner.ts';
 import {
   scrubbedEnv,
@@ -63,7 +63,19 @@ import {
 } from '../tmux.ts';
 import { rolePanes, runServerVerb, scanFleet, startRoleServer, stopRoleServer } from './servers.ts';
 import { editorsToOpen, openEditors } from './open.ts';
-import { prCreate, prUpdate } from './pr.ts';
+import {
+  describeDescriptionState,
+  prCreate,
+  prUpdate,
+  tipCommitMs,
+  type MissingOrStale,
+} from './pr.ts';
+import {
+  descriptionsIn,
+  descriptionState,
+  pickDescription,
+  type DescriptionState,
+} from '../pr-description.ts';
 
 /**
  * `hangar key <action> <clone>` -- what a hangar key in a clone's tmux session runs.
@@ -550,6 +562,75 @@ export const keyBg = async (
 };
 
 /**
+ * What `update-pr` does about the branch's description before it touches the pull request. PURE.
+ *
+ * `pr create` and `pr update` already have a missing or stale description written -- by a
+ * headless run, which they refuse while the clone has a live Claude Code session, because two
+ * agents in one tree is this fleet's worst failure. From the palette there nearly always IS one,
+ * and it is the better author anyway: it has the conversation that produced the branch. So when
+ * a `forge.prDescriptionPrompt` exists and the session is in the clone's tmux window, the prompt
+ * goes to that session and `update-pr` waits for the description to turn fresh. Anything else
+ * proceeds, and the two commands' own path decides (use it, write it headless, or refuse).
+ */
+export type DescriptionPlan =
+  | { readonly do: 'proceed' }
+  | { readonly do: 'paste-and-wait'; readonly prompt: string; readonly state: MissingOrStale };
+
+export const descriptionPlan = (
+  state: DescriptionState,
+  opts: { readonly prompt: string | undefined; readonly sessionInTmux: boolean },
+): DescriptionPlan =>
+  state.kind === 'fresh' || opts.prompt === undefined || !opts.sessionInTmux
+    ? { do: 'proceed' }
+    : { do: 'paste-and-wait', prompt: opts.prompt, state };
+
+/** How long `update-pr` waits for the live session's description before giving up. */
+export const DESCRIPTION_WAIT_MS = 30 * 60_000;
+
+/** The pane of the clone's tmux session that runs Claude Code, as `keyPaste` finds it. */
+const claudePaneOf = (hangar: Hangar, clone: Clone): string | undefined => {
+  const server = tmuxServer(hangar);
+  return server.hasSession(clone)
+    ? server.panes(clone).find((p) => p.command === 'claude')?.id
+    : undefined;
+};
+
+/** The branch's description state, read where `pr create` reads it: the clone's own `tmp/`. */
+const branchDescriptionState = (clone: Clone, branch: string): DescriptionState => {
+  const key = ticketKeyOf(inferTicket(clone, branch));
+  const found = pickDescription(descriptionsIn(join(clone.path, 'tmp'), key));
+  return descriptionState(found, tipCommitMs(clone));
+};
+
+/** Start the detached `key pr --wait-description` that does the waiting and then the rest. */
+const startDescriptionWait = (hangar: Hangar, clone: Clone, ready: boolean): string => {
+  const dir = join(clone.path, 'tmp', BACKGROUND_LOGS);
+  mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replaceAll(':', '').slice(0, 15);
+  const log = join(dir, `${stamp}-${ready ? 'update-pr-ready' : 'update-pr'}.log`);
+  const fd = openSync(log, 'a');
+  try {
+    const child = spawn(
+      hangar.paths.bin,
+      [
+        '--hangar',
+        hangar.root,
+        'key',
+        'pr',
+        clone.name,
+        '--wait-description',
+        ...(ready ? ['--ready'] : []),
+      ],
+      { cwd: clone.path, env: childEnv(), detached: true, stdio: ['ignore', fd, fd] },
+    );
+    child.unref();
+  } finally {
+    closeSync(fd);
+  }
+  return log;
+};
+
+/**
  * `update-pr`: `pr update` when the branch has an open pull request, `pr create` when it has none,
  * each with `-y`. With `ready` (`update-pr-ready`) that runs first, then a second `pr update` marks
  * it ready, adds the reviewers and moves the ticket. Every refusal is the two commands' own, and lands in the popup.
@@ -560,10 +641,64 @@ export const keyBg = async (
 export const keyPr = async (
   hangar: Hangar,
   ref: string,
-  opts: { readonly dryRun?: boolean | undefined; readonly ready?: boolean | undefined } = {},
+  opts: {
+    readonly dryRun?: boolean | undefined;
+    readonly ready?: boolean | undefined;
+    /** The detached half: paste the description prompt, wait for it, then do the rest. */
+    readonly waitDescription?: boolean | undefined;
+  } = {},
 ): Promise<void> => {
   const clone = requireClone(hangar, ref);
   const branch = currentBranch(clone.path);
+  const what = opts.ready === true ? 'update-pr-ready' : 'update-pr';
+  const plan = descriptionPlan(branchDescriptionState(clone, branch), {
+    prompt: hangar.config.forge.prDescriptionPrompt,
+    sessionInTmux: claudePaneOf(hangar, clone) !== undefined,
+  });
+  if (plan.do === 'paste-and-wait' && opts.waitDescription !== true) {
+    const lookedIn = tildify(join(clone.path, 'tmp'));
+    note(`${clone.name}: ${describeDescriptionState(plan.state, lookedIn).line}`);
+    if (opts.dryRun === true) {
+      note(
+        `would paste ${plan.prompt} into ${clone.name}'s Claude Code, wait for the description, then ${what}`,
+      );
+      note('(dry run — nothing was pasted and nothing was changed)');
+      return;
+    }
+    const log = startDescriptionWait(hangar, clone, opts.ready === true);
+    const line = `${clone.name}: ${what} waits for the description its Claude Code is writing -- ${tildify(log)}`;
+    ok(line);
+    say(hangar, clone, line);
+    return;
+  }
+  if (opts.waitDescription === true) {
+    // The detached half: nobody watches this terminal, so the bar hears the outcome either way.
+    let outcome = `${clone.name}: ${what} failed -- see tmp/${BACKGROUND_LOGS}/`;
+    try {
+      if (plan.do === 'paste-and-wait') {
+        keyPaste(hangar, clone.name, plan.prompt, { submit: true, raw: true });
+        note(`${clone.name}: pasted ${plan.prompt}; waiting for a fresh description`);
+        const deadline = Date.now() + DESCRIPTION_WAIT_MS;
+        while (branchDescriptionState(clone, branch).kind !== 'fresh') {
+          if (Date.now() > deadline) {
+            throw new CliError(
+              `${clone.name}: no fresh description after ${String(DESCRIPTION_WAIT_MS / 60_000)} minutes -- ${what} gave up`,
+            );
+          }
+          await new Promise((resolve) => setTimeout(resolve, 5_000));
+        }
+        note(`${clone.name}: the description is fresh`);
+      }
+      await keyPr(hangar, clone.name, { ready: opts.ready });
+      outcome = `${clone.name}: ${what} done`;
+    } catch (error) {
+      if (error instanceof CliError) outcome = error.message;
+      throw error;
+    } finally {
+      say(hangar, clone, outcome);
+    }
+    return;
+  }
   const lookup = await openPullRequests(hangar, repoRef(hangar, clone.path), branch);
   if (!lookup.ok) {
     throw new CliError(

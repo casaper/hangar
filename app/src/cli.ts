@@ -1535,9 +1535,20 @@ key
     'after that, mark the pull request ready, add forge.readyReviewers and move its ticket',
   )
   .option('-n, --dry-run', 'say what would be opened or changed, change nothing')
-  .action(async (clone: string, options: { dryRun?: boolean; ready?: boolean }) => {
-    await holdOnFailure(() => keyPr(requireHangar(), clone, options));
-  });
+  .addOption(
+    new Option(
+      '--wait-description',
+      "the detached half: paste the description prompt into the clone's Claude Code and wait for it",
+    ).hideHelp(),
+  )
+  .action(
+    async (
+      clone: string,
+      options: { dryRun?: boolean; ready?: boolean; waitDescription?: boolean },
+    ) => {
+      await holdOnFailure(() => keyPr(requireHangar(), clone, options));
+    },
+  );
 
 key
   .command('bg')

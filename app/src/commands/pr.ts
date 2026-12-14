@@ -497,7 +497,7 @@ const refuse = (clone: string, block: PrBlock): CliError => {
 };
 
 /** The branch tip's committer time in MILLISECONDS -- `%ct` is seconds. */
-const tipCommitMs = (clone: Clone): number => {
+export const tipCommitMs = (clone: Clone): number => {
   const seconds = gitTry(clone.path, ['log', '-1', '--format=%ct']);
   const parsed = seconds === undefined ? Number.NaN : Number.parseInt(seconds, 10);
   return Number.isFinite(parsed) ? parsed * 1000 : 0;
