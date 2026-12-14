@@ -437,6 +437,14 @@
                   "dir": {
                     "default": "",
                     "type": "string"
+                  },
+                  "alsoMatches": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
                   }
                 },
                 "required": [

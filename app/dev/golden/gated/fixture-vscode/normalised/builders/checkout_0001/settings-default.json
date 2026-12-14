@@ -4,7 +4,9 @@
       "Read(%HANGAR%/**)",
       "Bash(hangar-waypoint:*)",
       "Bash(hangar-commit-gate status:*)",
-      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 20 https://local.example.invalid:4200/app/healthz)"
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 20 https://local.example.invalid:4200/app/healthz)",
+      "Bash(hangar servers start 1 --role:*)",
+      "Bash(hangar servers stop 1 --role:*)"
     ],
     "deny": [
       "Read(%HANGAR%/.env.vsfix-shared)"
@@ -36,6 +38,16 @@
           {
             "type": "command",
             "command": "%HANGAR%/bin/hangar-exec-guard",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "%HANGAR%/bin/hangar-server-guard --prefix checkout_ --role web 'pnpm dev'",
             "timeout": 10
           }
         ]

@@ -107,8 +107,13 @@ already runs there from a `SessionEnd` hook. **Every other command acts, and is
 the user's, from the hangar root** — among them `sync`,
 `checkout`, `open`, `jira-plan`, `edit`, `close`, `reload`, `down`, `add-clone`, `install`,
 `remove-clone`, `exec`, `push`, `pr target --set`/`--clear`, `catch-up`, `pr rebranch`,
-`servers start`, `servers kill`, `bookmarks sync`, `colours change`, `ports pin`, `ports unpin`,
-`ports take` and `doctor --fix`.
+`servers start` and `servers stop` for any other clone, `servers kill`, `bookmarks sync`,
+`colours change`, `ports pin`, `ports unpin`, `ports take` and `doctor --fix`.
+
+**Your own clone's dev servers are the one exception, and they run in its tmux window.**
+`hangar servers start <your index> --role <id>` and `servers stop` are yours, allowed without a
+prompt; starting the server's own command in your shell, foreground or background, is refused by a
+`PreToolUse` hook, because nobody can read its output there. `CLAUDE.local.md` has the lines.
 
 **A commit gate can arm itself in your clone without you running anything.** `hangar jira-plan`
 starts a ticket's agent on the default branch with the gate ARMED for that ticket, and the gate

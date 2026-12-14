@@ -21,12 +21,14 @@ import {
   hasCommitGateCommand,
   hasCommitGateHook,
   hasExecGuardHook,
+  hasServerGuardHook,
   hasJiraHook,
   hasRetiredPlansHook,
   hasScrubHook,
   hasTmpHook,
   withCommitGateHook,
   withExecGuardHook,
+  withServerGuardHook,
   withJiraHook,
   withoutPlansHook,
   withScrubHook,
@@ -51,6 +53,7 @@ import {
   settingsContentFor,
   settingsPath,
   healthCheckAllows,
+  serverVerbAllows,
   hangarReportAllows,
   hangarRootAllow,
   secretsDeny,
@@ -514,7 +517,7 @@ const checksFor = (
    * All of it repairs through the existing hook below: `settingsContentFor` now reapplies the
    * derived half over the file's own personal half, so widening the builder widened `--fix`.
    */
-  const wantAllows = healthCheckAllows(clone);
+  const wantAllows = [...healthCheckAllows(clone), ...serverVerbAllows(clone)];
   const themeOk = settings?.theme === wantTheme;
   const allow = settings?.permissions?.allow ?? [];
   const missingAllows = wantAllows.filter((want) => !allow.includes(want));
@@ -556,7 +559,7 @@ const checksFor = (
             themeOk ? undefined : `theme is ${String(settings.theme)}, expected ${wantTheme}`,
             allowOk
               ? undefined
-              : `health check missing or aimed elsewhere: ${missingAllows.join('; ')}`,
+              : `health-check or own-server allow missing or aimed elsewhere: ${missingAllows.join('; ')}`,
             statusOk
               ? undefined
               : `statusLine is ${haveStatus === undefined ? 'unset' : tildify(haveStatus)}, expected ${tildify(wantStatus)}`,
@@ -677,6 +680,21 @@ const checksFor = (
       settings === undefined
         ? undefined
         : reconcileHook(clone, (s) => withExecGuardHook(hangar, s)),
+  });
+
+  // Config-driven: the hook line names each role's start spellings, so a changed `start` is a
+  // stale line here, and a hangar with no `start` anywhere wants no guard at all.
+  const serverGuardOk = hasServerGuardHook(hangar, settings);
+  checks.push({
+    name: 'server guard hook',
+    ok: serverGuardOk,
+    detail: serverGuardOk
+      ? "dev servers start in this clone's tmux window, never in an agent's shell"
+      : 'missing or stale — an agent here can start a dev server in its own shell, where nobody can read it',
+    repair:
+      settings === undefined
+        ? undefined
+        : reconcileHook(clone, (s) => withServerGuardHook(hangar, s)),
   });
 
   /*

@@ -37,6 +37,11 @@ export type HangarPaths = {
    */
   readonly execGuard: string;
   /**
+   * `bin/hangar-server-guard` -- the `PreToolUse` hook that keeps a clone's dev servers in its
+   * tmux window. Absolute and standalone for `execGuard`'s reasons.
+   */
+  readonly serverGuard: string;
+  /**
    * `bin/hangar-waypoint` -- the non-destructive working-tree snapshot, reached from inside a
    * clone with `Bash(hangar-waypoint:*)` pre-approved.
    *
@@ -208,6 +213,7 @@ export const pathsFor = (
     configFile: join(root, 'hangar.config.yaml'),
     bin: join(root, 'bin', 'hangar'),
     execGuard: join(root, 'bin', 'hangar-exec-guard'),
+    serverGuard: join(root, 'bin', 'hangar-server-guard'),
     waypoint: join(root, 'bin', 'hangar-waypoint'),
     commitGate: join(root, 'bin', 'hangar-commit-gate'),
     commitGateState: join(root, '.hangar', 'commit-gate'),

@@ -438,6 +438,9 @@ ports:
       start:
         command: pnpm run start
         dir: angular          # clone-relative; default '' -- the clone root
+        # Other spellings that start it, which bin/hangar-server-guard refuses in a clone agent's
+        # shell beside `command` itself; a `*` matches within one word. Default [].
+        alsoMatches: ['pnpm run start:*', 'ng serve']
     - id: storybook
       envKey: STORYBOOK_DEV_SERVER_PORT
       base: 6100
@@ -455,6 +458,7 @@ ports:
       start:
         command: pnpm run storybook
         dir: angular
+        alsoMatches: ['pnpm run storybook:serve', 'ng run *:storybook', 'storybook dev']
     - id: playwrightReport
       envKey: PLAYWRIGHT_REPORT_PORT
       base: 9400

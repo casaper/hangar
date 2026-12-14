@@ -457,6 +457,13 @@ const portStartSchema = z.strictObject({
   command: z.string().min(1),
   /** Where to run it, relative to the clone root. Empty means the clone root itself. */
   dir: z.string().default(''),
+  /**
+   * Other spellings that start this server, which `bin/hangar-server-guard` refuses in a clone
+   * agent's shell beside `command` itself -- `ng serve`, a script's sub-scripts. Words, matched at
+   * the start of each part of a command line; a `*` matches within one word (`start:*`).
+   * `<pm> run X` and `<pm> X` are the same spelling.
+   */
+  alsoMatches: z.array(z.string().min(1)).default([]),
 });
 
 /**

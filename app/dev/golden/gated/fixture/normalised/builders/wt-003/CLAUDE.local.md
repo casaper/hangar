@@ -24,6 +24,13 @@ them at run time with `hangar ports` rather than typing a number. A server answe
 any other port in those families belongs to a sibling — never test against it, never restart
 it, never kill it.
 
+**Dev servers run in this clone's tmux window, never in your shell** — not in the foreground,
+not with `run_in_background`. There the user can read their output; in your shell nobody can.
+Start one with `hangar servers start 3 --role <api>` and stop it with
+`hangar servers stop 3 --role <…>`; both are allowed without a prompt, for this clone only.
+`hangar servers list 3` says when it is up. If it reports no tmux session, ask the user to
+run `hangar open 3`. A hook refuses the server's own command in your shell.
+
 Your siblings are the other `wt-<NN>/` directories beside this one, each also a git remote of
 that same name for cherry-picking (`hangar list`, or `git remote`). `git fetch --all` skips
 them: fetch one by name (`git fetch <clone>`) before reading its branches. Their working trees

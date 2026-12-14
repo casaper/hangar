@@ -5,7 +5,9 @@
       "Bash(hangar-waypoint:*)",
       "Bash(hangar-commit-gate status:*)",
       "Bash(hangar ci:*)",
-      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 7 http://localhost:3137/ready)"
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 7 http://localhost:3137/ready)",
+      "Bash(hangar servers start 2 --role:*)",
+      "Bash(hangar servers stop 2 --role:*)"
     ],
     "deny": [
       "Read(%HANGAR%/.env.fixture-shared)"
@@ -37,6 +39,16 @@
           {
             "type": "command",
             "command": "%HANGAR%/bin/hangar-exec-guard",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "%HANGAR%/bin/hangar-server-guard --prefix wt- --role api 'make serve'",
             "timeout": 10
           }
         ]

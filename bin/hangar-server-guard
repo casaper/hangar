@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+/*
+ * PreToolUse guard: a clone's dev servers run in its tmux window, never in an agent's shell.
+ *
+ * A server an agent starts with Bash -- foreground or `run_in_background` -- logs into a shell
+ * only that agent can read, outlives nothing it should and is invisible to the person, who then
+ * cannot see why the app does not compile. `hangar servers start <n> --role <id>` starts the same
+ * line in a window of the clone's own tmux session, port fixed in front of it, and `servers stop`
+ * ends it there. This guard denies the first and names the second.
+ *
+ * **What a server IS comes from the hook line, never from this file.** `clone-config.ts` writes
+ * one `--role <id> <spelling>...` group per port role that declares `start`: the role's own
+ * `start.command` and its `start.alsoMatches`. So this file names no repo's scripts, and a config
+ * change reaches it through `doctor --fix`, which rewrites the hook line. It reads no config
+ * itself for the exec guard's reason: it runs before EVERY Bash call, and loading the CLI costs
+ * ~0.25s.
+ *
+ * **Matching is by words, outside quotes**, so a commit message or an `echo` that merely mentions
+ * `pnpm start` is not refused. A command line is split at `&&`, `||`, `;`, `|`, `&` and newlines;
+ * each part loses its env assignments, `cd`-free wrappers (`npx`, `pnpm exec`, `env`, `nohup`,
+ * `time`, `exec`, `command`) and package-manager directory flags (`--dir X`, `-C X`,
+ * `--prefix X`, `--filter X`), `sh -c '<line>'` is read recursively, and `<pm> run X` is the same
+ * as `<pm> X`. A spelling matches when the part STARTS with its words; a `*` in a spelling word
+ * matches any run of characters in that one word (`start:*`). So `pnpm run storybook:test` is not
+ * `pnpm run storybook`, and `build-storybook` is nobody's.
+ *
+ * Fails OPEN on anything it cannot read: blocking every Bash call in the fleet over a payload
+ * shape is worse than the server it would have caught.
+ */
+
+const { dirname, relative, sep } = require('node:path');
+
+const PACKAGE_MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'];
+const WRAPPERS = ['npx', 'env', 'nohup', 'time', 'exec', 'command', 'builtin'];
+const PM_FLAGS_WITH_VALUE = ['--dir', '-C', '--prefix', '--filter', '-F', '--cwd', '-w', '--workspace'];
+
+/** The `--prefix`/`--role` groups of argv as `{ prefix, roles: [{ id, spellings }] }`. PURE. */
+const parseArgs = (argv) => {
+  const roles = [];
+  let prefix;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--prefix') {
+      prefix = argv[i + 1];
+      i += 1;
+    } else if (arg === '--role') {
+      roles.push({ id: argv[i + 1], spellings: [] });
+      i += 1;
+    } else if (roles.length > 0) {
+      roles[roles.length - 1].spellings.push(arg);
+    }
+  }
+  return { prefix, roles: roles.filter((r) => r.id !== undefined && r.spellings.length > 0) };
+};
+
+/**
+ * A command line as parts of words: split at control operators outside quotes, quotes removed.
+ * `undefined` for a line it cannot read (an unclosed quote). PURE.
+ */
+const parts = (line) => {
+  const out = [];
+  let words = [];
+  let word = '';
+  let inWord = false;
+  const endWord = () => {
+    if (inWord) words.push(word);
+    word = '';
+    inWord = false;
+  };
+  const endPart = () => {
+    endWord();
+    if (words.length > 0) out.push(words);
+    words = [];
+  };
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (c === "'") {
+      const close = line.indexOf("'", i + 1);
+      if (close === -1) return undefined;
+      word += line.slice(i + 1, close);
+      inWord = true;
+      i = close;
+    } else if (c === '"') {
+      let j = i + 1;
+      for (; j < line.length && line[j] !== '"'; j += 1) {
+        if (line[j] === '\\' && j + 1 < line.length) {
+          j += 1;
+          word += line[j];
+        } else word += line[j];
+      }
+      if (j >= line.length) return undefined;
+      inWord = true;
+      i = j;
+    } else if (c === '\\' && i + 1 < line.length) {
+      word += line[i + 1];
+      inWord = true;
+      i += 1;
+    } else if (c === ' ' || c === '\t') {
+      endWord();
+    } else if (c === '\n' || c === ';' || c === '|' || c === '&' || c === '(' || c === ')') {
+      endPart();
+    } else {
+      word += c;
+      inWord = true;
+    }
+  }
+  endPart();
+  return out;
+};
+
+/** One part's words with everything in front of the program stripped, and `run` folded. PURE. */
+const normalise = (input) => {
+  let words = [...input];
+  for (;;) {
+    const first = words[0];
+    if (first === undefined) return words;
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(first)) words = words.slice(1);
+    else if (WRAPPERS.includes(first)) words = words.slice(1);
+    else if (PACKAGE_MANAGERS.includes(first) && words[1] === 'exec') words = words.slice(2);
+    else if (PACKAGE_MANAGERS.includes(first) && words[1] === 'dlx') words = words.slice(2);
+    else break;
+  }
+  if (words.length === 0) return words;
+  words[0] = words[0].split('/').pop();
+  if (PACKAGE_MANAGERS.includes(words[0])) {
+    const rest = [];
+    for (let i = 1; i < words.length; i += 1) {
+      if (PM_FLAGS_WITH_VALUE.includes(words[i])) i += 1;
+      else if (/^--(dir|prefix|filter|cwd)=/.test(words[i])) continue;
+      else rest.push(words[i]);
+    }
+    if (rest[0] === 'run' || rest[0] === 'run-script') rest.shift();
+    words = [words[0], ...rest];
+  }
+  return words;
+};
+
+const wordMatches = (pattern, word) => {
+  if (!pattern.includes('*')) return pattern === word;
+  const re = new RegExp(
+    `^${pattern
+      .split('*')
+      .map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.*')}$`,
+  );
+  return re.test(word);
+};
+
+/** Every part of `line`, `sh -c` bodies read too, normalised. PURE. */
+const commandsIn = (line, depth = 0) => {
+  const found = parts(line);
+  if (found === undefined) return undefined;
+  const out = [];
+  for (const words of found) {
+    const norm = normalise(words);
+    out.push(norm);
+    if (depth < 3 && ['sh', 'bash', 'zsh'].includes(norm[0])) {
+      const at = norm.indexOf('-c');
+      const body = at === -1 ? undefined : norm[at + 1];
+      if (body !== undefined) out.push(...(commandsIn(body, depth + 1) ?? []));
+    }
+  }
+  return out;
+};
+
+/** The role a command line would start a server for, or undefined. PURE. */
+const startsServer = (line, roles) => {
+  const commands = commandsIn(line);
+  if (commands === undefined) return undefined;
+  for (const role of roles) {
+    for (const spelling of role.spellings) {
+      const want = normalise(parts(spelling)?.[0] ?? []);
+      if (want.length === 0) continue;
+      if (commands.some((words) => want.every((w, i) => words[i] !== undefined && wordMatches(w, words[i])))) {
+        return role.id;
+      }
+    }
+  }
+  return undefined;
+};
+
+/** The clone index `cwd` is in, from the hangar root this script sits in. PURE. */
+const cloneIndexOf = (cwd, root, prefix) => {
+  if (typeof cwd !== 'string' || prefix === undefined) return undefined;
+  const first = relative(root, cwd).split(sep)[0] ?? '';
+  if (!first.startsWith(prefix)) return undefined;
+  const digits = first.slice(prefix.length);
+  return /^\d+$/.test(digits) ? Number.parseInt(digits, 10) : undefined;
+};
+
+/** What the agent is told instead. PURE. */
+const denyReason = (role, index) => {
+  const n = index === undefined ? '<this clone’s index, from its CLAUDE.local.md>' : String(index);
+  return (
+    `Dev servers run in the clone's own tmux window, where the user can read their output -- ` +
+    `never in an agent's shell, foreground or background. Start this one with ` +
+    `\`hangar servers start ${n} --role ${role}\` and stop it with ` +
+    `\`hangar servers stop ${n} --role ${role}\`; \`hangar servers list ${n}\` says when it is ` +
+    `up and on which port. If it says the clone has no tmux session, ask the user to run ` +
+    `\`hangar open ${n}\` -- do not start the server any other way. Never name another clone's ` +
+    `index: its servers are its own agent's.`
+  );
+};
+
+const deny = (reason) => {
+  process.stdout.write(
+    `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: reason,
+      },
+    })}\n`,
+  );
+};
+
+if (require.main === module) {
+  let raw = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => (raw += chunk));
+  process.stdin.on('end', () => {
+    try {
+      const payload = JSON.parse(raw);
+      const command = payload?.tool_input?.command;
+      if (payload?.tool_name !== 'Bash' || typeof command !== 'string') process.exit(0);
+      const { prefix, roles } = parseArgs(process.argv.slice(2));
+      const role = startsServer(command, roles);
+      if (role === undefined) process.exit(0);
+      const root = dirname(dirname(__filename));
+      deny(denyReason(role, cloneIndexOf(payload.cwd, root, prefix)));
+    } catch {
+      // Fail open: see the header.
+    }
+    process.exit(0);
+  });
+} else {
+  // The pure half, for the tests.
+  module.exports = { parseArgs, parts, normalise, commandsIn, startsServer, cloneIndexOf, denyReason };
+}

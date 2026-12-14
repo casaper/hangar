@@ -460,6 +460,29 @@ export const commitGateSection = (hangar: Hangar): string[] => {
   ];
 };
 
+/**
+ * Where this clone's dev servers run, and the two lines that start and stop them. PURE.
+ *
+ * The rule `bin/hangar-server-guard` enforces, said where the agent reads it first, so the guard's
+ * refusal is the backstop rather than the first the agent hears of it. Only the roles that
+ * declare `start`; a hangar with none gets no section.
+ */
+export const devServerSection = (clone: Clone): string[] => {
+  const roles = clone.ports.filter((entry) => entry.role.start !== undefined);
+  if (roles.length === 0) return [];
+  const n = String(clone.index);
+  const ids = roles.map((entry) => entry.role.id).join(' | ');
+  return [
+    "**Dev servers run in this clone's tmux window, never in your shell** — not in the foreground,",
+    'not with `run_in_background`. There the user can read their output; in your shell nobody can.',
+    `Start one with \`hangar servers start ${n} --role <${ids}>\` and stop it with`,
+    `\`hangar servers stop ${n} --role <…>\`; both are allowed without a prompt, for this clone only.`,
+    `\`hangar servers list ${n}\` says when it is up. If it reports no tmux session, ask the user to`,
+    `run \`hangar open ${n}\`. A hook refuses the server's own command in your shell.`,
+    '',
+  ];
+};
+
 export const claudeLocalMdContent = (clone: Clone): string => {
   return [
     `# This clone: ${clone.name} (${clone.colour.name})`,
@@ -486,6 +509,7 @@ export const claudeLocalMdContent = (clone: Clone): string => {
     'any other port in those families belongs to a sibling — never test against it, never restart',
     'it, never kill it.',
     '',
+    ...devServerSection(clone),
     `Your siblings are the other \`${clone.hangar.config.clones.prefix}<NN>/\` directories beside this one, each also a git remote of`,
     'that same name for cherry-picking (`hangar list`, or `git remote`). `git fetch --all` skips',
     'them: fetch one by name (`git fetch <clone>`) before reading its branches. Their working trees',
@@ -1004,6 +1028,76 @@ export const withExecGuardHook = (hangar: Hangar, settings: SettingsJson): Setti
 };
 
 /**
+ * The `PreToolUse` hook that keeps a clone's dev servers in its tmux window.
+ *
+ * An agent that starts `ng serve` with Bash -- often `run_in_background` -- leaves the output in a
+ * shell only it can read. `bin/hangar-server-guard` denies that and names
+ * `hangar servers start <n> --role <id>`, which the per-clone allows below let the agent run for
+ * its OWN clone without a prompt.
+ *
+ * **The hook line carries what a server is**: `--prefix` for working out the clone from the
+ * session's cwd, then one `--role <id> <command> <alsoMatches>...` group per role that declares
+ * `start`. The guard reads no config, for the exec guard's speed reason, so a config change reaches
+ * it as a changed hook line, which `doctor` reports and `--fix` rewrites. The line is hangar-level,
+ * so the clones' settings stay byte-identical. No role with `start`, no hook.
+ */
+export const serverGuardHookCommand = (hangar: Hangar): string | undefined => {
+  const groups = hangar.config.ports.roles.flatMap((role) =>
+    role.start === undefined
+      ? []
+      : ['--role', role.id, role.start.command, ...role.start.alsoMatches],
+  );
+  if (groups.length === 0) return undefined;
+  return [hangar.paths.serverGuard, '--prefix', hangar.config.clones.prefix, ...groups]
+    .map((word) => shellQuote(word))
+    .join(' ');
+};
+
+const isServerGuard = (command: string | undefined): boolean =>
+  command !== undefined && /^\/.*\/hangar-server-guard$/.test(firstShellWord(command));
+
+export const hasServerGuardHook = (hangar: Hangar, settings: SettingsJson | undefined): boolean => {
+  const want = serverGuardHookCommand(hangar);
+  const wired = (settings?.hooks?.['PreToolUse'] ?? []).some((matcher) =>
+    matcher.hooks.some((hook) => isServerGuard(hook.command)),
+  );
+  if (want === undefined) return !wired;
+  return (settings?.hooks?.['PreToolUse'] ?? []).some((matcher) =>
+    matcher.hooks.some((hook) => hook.command === want),
+  );
+};
+
+/** Reconciles like the others: at most one guard, with the line this hangar would write today. */
+export const withServerGuardHook = (hangar: Hangar, settings: SettingsJson): SettingsJson => {
+  const hooks = { ...settings.hooks };
+  const existing = withoutOurs(hooks['PreToolUse'] ?? [], isServerGuard);
+  const command = serverGuardHookCommand(hangar);
+  const next =
+    command === undefined
+      ? existing
+      : [...existing, { matcher: 'Bash', hooks: [{ type: 'command', command, timeout: 10 }] }];
+  if (next.length > 0) hooks['PreToolUse'] = next;
+  else delete hooks['PreToolUse'];
+  return { ...settings, hooks };
+};
+
+/**
+ * `hangar servers start|stop <this index> --role` without a prompt, for this clone's own agent.
+ *
+ * The index is IN the rule because `servers start` with no clone means every clone: a rule
+ * without it would let one agent start servers in every sibling. Another clone's index still
+ * asks. Removed and rewritten like the health-check allows, matched by `SERVER_VERB_RE`.
+ */
+export const serverVerbAllows = (clone: Clone): string[] =>
+  clone.hangar.config.ports.roles.some((role) => role.start !== undefined)
+    ? (['start', 'stop'] as const).map(
+        (verb) => `Bash(hangar servers ${verb} ${String(clone.index)} --role:*)`,
+      )
+    : [];
+
+const SERVER_VERB_RE = /^Bash\(hangar servers (start|stop) \d+ --role:\*\)$/;
+
+/**
  * The opt-in commit gate: `bin/hangar-commit-gate`, on TWO events.
  *
  * `PreToolUse` is what denies a commit; `SessionStart` is what tells a new session the gate is
@@ -1213,6 +1307,7 @@ export const defaultSettings = (clone: Clone): SettingsJson => {
         ...personalToolAllows(),
         ...hangarReportAllows(hangar),
         ...healthCheckAllows(clone),
+        ...serverVerbAllows(clone),
       ],
       deny: [secretsDeny(hangar)],
       additionalDirectories: [sharedTmpDirectory(hangar)],
@@ -1222,9 +1317,12 @@ export const defaultSettings = (clone: Clone): SettingsJson => {
   };
   return withCommitGateHook(
     hangar,
-    withExecGuardHook(
+    withServerGuardHook(
       hangar,
-      withScrubHook(hangar, withTmpHook(hangar, withJiraHook(hangar, base))),
+      withExecGuardHook(
+        hangar,
+        withScrubHook(hangar, withTmpHook(hangar, withJiraHook(hangar, base))),
+      ),
     ),
   );
 };
@@ -1273,7 +1371,9 @@ export const settingsContentFor = (clone: Clone, template: SettingsJson): string
    * so removing and re-appending is both simpler and correct for N. The order follows
    * `ports.roles[]`, so the file is stable across runs.
    */
-  const kept = (permissions.allow ?? []).filter((entry) => !HEALTH_CHECK_RE.test(entry));
+  const kept = (permissions.allow ?? []).filter(
+    (entry) => !HEALTH_CHECK_RE.test(entry) && !SERVER_VERB_RE.test(entry),
+  );
   const rootAllow = hangarRootAllow(hangar);
   permissions.allow = [
     ...kept,
@@ -1281,6 +1381,7 @@ export const settingsContentFor = (clone: Clone, template: SettingsJson): string
     ...personalToolAllows().filter((entry) => !kept.includes(entry)),
     ...hangarReportAllows(hangar).filter((entry) => !kept.includes(entry)),
     ...healthCheckAllows(clone),
+    ...serverVerbAllows(clone),
   ];
   const deny = permissions.deny ?? [];
   const wantDeny = secretsDeny(hangar);
@@ -1292,11 +1393,14 @@ export const settingsContentFor = (clone: Clone, template: SettingsJson): string
 
   const final = withCommitGateHook(
     hangar,
-    withExecGuardHook(
+    withServerGuardHook(
       hangar,
-      withScrubHook(
+      withExecGuardHook(
         hangar,
-        withTmpHook(hangar, withoutPlansHook(hangar, withJiraHook(hangar, settings))),
+        withScrubHook(
+          hangar,
+          withTmpHook(hangar, withoutPlansHook(hangar, withJiraHook(hangar, settings))),
+        ),
       ),
     ),
   );

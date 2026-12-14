@@ -6,6 +6,7 @@ import {
   hasAnyJiraHook,
   hasCommitGateHook,
   hasExecGuardHook,
+  hasServerGuardHook,
   hasJiraHook,
   jiraHookCommand,
   withJiraHook,
@@ -167,7 +168,9 @@ test('a clone of a tracker-less hangar is built with no jira hook and no empty k
     // commit gate. Both protect or offer something about every hangar rather than a feature of
     // this one, so the old assertion here (no key at all) would now pass only by deleting them.
     // What must still be true is that no EMPTY matcher is left behind, which the length holds.
-    assert.equal(preToolUse(settings)?.length, 2);
+    // The third is the server guard, there because the fixture's roles declare `start`.
+    assert.equal(preToolUse(settings)?.length, 3);
+    assert.ok(hasServerGuardHook(hangar, settings));
     assert.ok(hasExecGuardHook(hangar, settings));
     assert.ok(hasCommitGateHook(hangar, settings));
   }
@@ -198,8 +201,9 @@ test('switching a tracker off REMOVES the hook the clone already carries', () =>
 
   const off = disabledHangar();
   assert.deepEqual(jiraMatchers(withJiraHook(off, wired)), []);
-  // Neither unconditional hook is the tracker's, and both must survive it being switched off.
-  assert.equal(preToolUse(withJiraHook(off, wired))?.length, 2);
+  // Neither unconditional hook is the tracker's, and both must survive it being switched off --
+  // nor is the server guard, which is the roles'.
+  assert.equal(preToolUse(withJiraHook(off, wired))?.length, 3);
   assert.ok(hasExecGuardHook(enabled, withJiraHook(off, wired)));
   assert.ok(hasCommitGateHook(enabled, withJiraHook(off, wired)));
 });

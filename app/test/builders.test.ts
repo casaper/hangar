@@ -192,6 +192,10 @@ test('defaultSettings denies the secrets file and allows only its own clone', ()
     // subcommand is a GET. `ci.test.ts` asserts a hangar without one gets no such entry.
     'Bash(hangar ci:*)',
     'Bash(curl -s -o /dev/null -w "%{http_code}" --max-time 7 http://localhost:3037/ready)',
+    // Its OWN servers, by index: `servers start` with no clone would mean every clone. A
+    // sibling's index matches neither rule, so it still asks.
+    'Bash(hangar servers start 1 --role:*)',
+    'Bash(hangar servers stop 1 --role:*)',
   ]);
 
   const text = settingsContentFor(clone, settings);
