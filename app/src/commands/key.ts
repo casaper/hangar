@@ -1826,9 +1826,18 @@ export const keyDevBrowser = (hangar: Hangar, ref: string, browser: string): voi
         `\`hangar open ${String(clone.index)}\` builds it first.`,
       );
     }
-    const started = startRoleServer(server, clone, entry.role.id);
-    if (!started.includes('starting')) throw new CliError(started);
-    say(hangar, clone, `${started} -- the browser opens when it answers`);
+    // A second press while the first start still compiles waits for it rather than starting again.
+    if (rolePanes(server, clone, entry.role.id).some((p) => !p.idle)) {
+      say(
+        hangar,
+        clone,
+        `${clone.name}: ${entry.role.label} is still starting in its window -- the browser opens when it answers`,
+      );
+    } else {
+      const started = startRoleServer(server, clone, entry.role.id);
+      if (!started.includes('starting')) throw new CliError(started);
+      say(hangar, clone, `${started} -- the browser opens when it answers`);
+    }
     for (let waited = 0; waited < DEV_SERVER_WAIT_MS && !listening(); waited += 500) {
       sleepSync(500);
     }

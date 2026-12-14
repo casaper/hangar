@@ -1136,10 +1136,15 @@ export const serverVerbAction = (
 
 /** Start one role's server in a new window of the clone's session. Returns the bar line. */
 export const startRoleServer = (server: TmuxServer, clone: Clone, role: string): string => {
-  const plan = startPlan([clone], scanFleet([clone]).records, () => [], [role]);
+  // A busy role window refuses, as in `servers start`: a server still compiling has no port yet,
+  // and a second start would collide with it on the port and the pid file.
+  const plan = startPlan([clone], scanFleet([clone]).records, (c) => busyRoles(server, c), [role]);
   const action = plan.start[0];
   if (action === undefined) {
     return `${clone.name}: not started -- ${plan.skip[0]?.why ?? 'nothing to start'}`;
+  }
+  for (const pane of rolePanes(server, clone, role)) {
+    if (pane.idle) server.killWindow(pane.windowId);
   }
   const added = server.addWindow(clone, {
     cwd: action.cwd,

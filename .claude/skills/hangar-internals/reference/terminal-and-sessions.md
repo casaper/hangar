@@ -1088,8 +1088,11 @@ test with no tmux server. Three rules decide it:
   `startPlan` and `addWindow`, exactly what `hangar servers start --role` runs, so the port prefix,
   the pid file and `servers list` keep agreeing about what is running. A stop is `C-c` in the role
   window, a wait of up to 15 seconds for the pane to be back at a shell, and then the window
-  closed, because `startPlan` refuses while the role has a window -- the next press would
-  otherwise be refused. A server that does not stop in time keeps its window and the bar says so.
+  closed, so the next press starts in a fresh window rather than typing into a shell whose
+  history is the old server's. `startPlan` refuses only while the role's window is BUSY, and
+  every start (`startRoleServer`, `servers start`) closes an idle one first; `dev-browser`
+  pressed again while the first start compiles waits for it instead of starting a second. A
+  server that does not stop in time keeps its window and the bar says so.
 - **A busy role window means running, whether or not anything listens yet.** A dev server
   compiling for a minute has not bound its port, and a port-only check would start a second one
   into the same pid file. A port held with NO window is running too, but somewhere a key cannot
