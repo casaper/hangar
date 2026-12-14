@@ -2,7 +2,7 @@
 
 - [x] [Base-sync mark on the footer](#base-sync-mark-on-the-footer) - the bar says whether the branch has everything its base has
 - [x] [Background base fetch](#background-base-fetch) - keeps origin/<base> fresh every ~2 min without blocking the bar
-- [~] [Config, tests and docs](#config-tests-and-docs) - TTL key, real-git tests, the skills' reference files
+- [x] [Config, tests and docs](#config-tests-and-docs) - TTL key, real-git tests, the skills' reference files
 
 # Context
 

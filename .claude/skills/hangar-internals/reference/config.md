@@ -141,6 +141,16 @@ asking constantly, and the schema is shaped so the two cannot be confused.
 this key is shown to be READ — a fixture agreeing with the default proves only that a default
 exists. `terminal-and-sessions.md` has the refresh architecture, the lock and the negative cache.
 
+## `forge.baseFetchTtlSeconds` — how stale the footer's `↓N master` may be
+
+How many seconds may pass between two fetches of the base the clone footer counts a branch behind:
+the default branch, and a stacked branch's stored PR target. Optional, 120 when absent, floor 30.
+The same shape as `prCacheTtlSeconds` above -- a ceiling rather than a poll: the footer draws its
+count off local `refs/remotes/origin/*` and, past this age, spawns one detached `git fetch` whose
+answer lands at the next redraw, so a hangar nobody is looking at fetches nothing. The floor is an
+SSH round trip per clone. `dev/fixture-vscode.config.yaml` carries a non-default `300` for the
+same reason it carries `45` above; `terminal-and-sessions.md` has what the fetch leaves alone.
+
 ## `forge.defaultBranch` — asked once per hangar, not once per command
 
 Every clone in a hangar is a clone of ONE repo, so which branch that repo treats as its default

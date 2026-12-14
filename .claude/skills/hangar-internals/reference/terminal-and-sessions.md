@@ -1350,6 +1350,8 @@ might check.
 | `⇡n` `⇣n` | ahead of, behind its upstream | the `## ` line's `[ahead n, behind n]` |
 | `⊠gate` | the commit gate blocks commits here | a lock naming the checked-out branch |
 | `⊡gate KEY` | the gate is armed for that ticket | `armed`, and no lock yet |
+| `=master` | the branch has every commit of its base | `rev-list --count HEAD..origin/<base>` is 0 |
+| `↓n master` | the base has n commits the branch lacks | the same count |
 
 The two gate marks are their own ` · ` segment after the git state, read from
 `.hangar/commit-gate/<clone>.json` (`HangarPaths.commitGateState`). The script greps the file
@@ -1363,9 +1365,36 @@ a lone `⇡6` that looks like an answer with its first half missing. Both counts
 digits before they are shown: they are parsed out of the same line as the branch name, so a branch
 called `something_behind_x` would otherwise be read as a count.
 
-The branch is followed by `→ <target>` when its stored PR target (`pr-target.ts`) is set and is not
-the default branch: a stacked branch is the one whose base is worth a glance. It is read straight
-from the clone's git config, like the ticket binding, so it costs no cache file and no forge call.
+### The base mark, and the one fetch the footer starts
+
+After the branch the footer says whether the branch has everything its BASE has: `=master`, or
+`↓12 master` when `origin/master` holds twelve commits the branch lacks. The base is the stored PR
+target (`pr-target.ts`) when it is set and is not the default branch, and the default branch
+otherwise; a stacked branch gets both hops, `↓3 feat-a =master` -- three behind its target, which
+itself has all of master. The target is read straight from the clone's git config, like the ticket
+binding, so it costs no cache file and no forge call. The default branch itself gets no mark: its
+`⇣n` against its own upstream already says it. A hop whose `refs/remotes/origin/<base>` is
+missing is left out rather than guessed, and a target with no ref falls back to `→ <target>`.
+
+The counts are a local `rev-list` and cost nothing; what goes stale is the remote-tracking ref.
+So past `forge.baseFetchTtlSeconds` (120 by default) the footer spawns one detached
+`git fetch origin <default>`, then `<target>`, under the same `mkdir` lock, stale-lock sweep and
+epoch stamp as the `pr` field's refresh (`.hangar/base-fetch/<clone>`, `base-fetch.ts`), and draws
+the old count now. The stamp is written when the fetch STARTS, so a fetch that fails offline is
+retried a TTL later rather than at every redraw. It runs in clones people are working in, so it
+leaves everything but one ref alone:
+
+- `--no-write-fetch-head`: a developer's own `FETCH_HEAD` and `git pull` are not touched.
+- `--no-tags` and `--no-auto-maintenance`: no tag refs, and no `gc` behind anybody's back.
+- Not while a rebase or merge is half-applied (`⚑`), the one state where a moving base confuses.
+- SSH in batch mode with a connect timeout, unless `GIT_SSH_COMMAND` or `core.sshCommand` is set:
+  a key that needs a prompt fails silently rather than waiting on a terminal the job lacks.
+
+**Two fetches, not one**: a stacked branch's target vanishes from origin when its pull request
+merges, and `git fetch origin master <gone>` fails as a whole -- leaving `origin/master` stale for
+as long as the target stays stored. The race left is a fetch somebody, or `hangar sync`, starts in
+the same clone at the same moment: git refuses one of them with "cannot lock ref", and `sync`
+unwinds that by restoring its stash.
 
 The branch also comes off that `## ` line rather than from `symbolic-ref`, which is what lets the
 footer say `HEAD (no branch)` on a detached HEAD instead of going quiet. The path is shown from its

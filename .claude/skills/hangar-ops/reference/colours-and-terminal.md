@@ -103,14 +103,16 @@ nothing leaks into a sibling. `tmux show -w` is how to see what painted a window
 The bar is two lines. The top one is **neutral** -- a dark background with grey text -- with the
 window tabs on the left and the issue key, the pull request and the clock on the right; the
 current tab arrives on it as a **background block** in the clone's hue. The bottom line is the
-**footer**, drawn on the pane border: the clone, where in it the pane stands, its git state and
-its branch, on a band of the clone's hue.
+**footer**, drawn on the pane border: the clone, where in it the pane stands, its git state, its
+branch and how far behind its base that branch is (`↓4 master`, or `=master` when in sync), on a
+band of the clone's hue. The base is kept fresh by a background `git fetch` at most every
+`forge.baseFetchTtlSeconds` (120 s).
 
 ```
  1 claude   2 shell   3 app                      ABC-1323  ✎#862 ✗ ≈  10:11
 └─────────┘
  the window you are in: the hue, with an ink on it
- clone_01 · web/src · ✱? · ABC-1323-storefront-checkout
+ clone_01 · web/src · ✱? · ABC-1323-storefront-checkout ↓4 master
 └────────────────────────────────────────────────────────────────────────┘
  the footer: the clone's hue, edge to edge
 ```
