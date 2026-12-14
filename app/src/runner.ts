@@ -55,7 +55,12 @@ export const runnerLine = (
 export type RunnerAction =
   | { readonly do: 'start-server'; readonly role: string }
   /** C-c in the pane, then close the window once the shell is back. */
-  | { readonly do: 'stop-server'; readonly paneId: string; readonly windowId: string }
+  | {
+      readonly do: 'stop-server';
+      readonly role: string;
+      readonly paneId: string;
+      readonly windowId: string;
+    }
   /** The role window is there but idle: close it, so `servers start` can open its own. */
   | { readonly do: 'replace-idle-window'; readonly windowId: string; readonly role: string }
   | { readonly do: 'new-window'; readonly line: string }
@@ -83,7 +88,7 @@ export const runnerAction = (
   if (isServerRow(entry)) {
     const busy = panes.find((p) => !p.idle);
     if (busy !== undefined) {
-      return { do: 'stop-server', paneId: busy.paneId, windowId: busy.windowId };
+      return { do: 'stop-server', role: entry.role, paneId: busy.paneId, windowId: busy.windowId };
     }
     if (servingPort !== undefined) {
       return {

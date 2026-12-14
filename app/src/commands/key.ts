@@ -52,14 +52,7 @@ import { argsFromTyped, askRowArgs } from '../palette-args.ts';
 import { moveTicket } from '../jira-transition.ts';
 import { confirm, note, ok, warn } from '../ui.ts';
 import { home } from '../user-paths.ts';
-import {
-  ALL_ROW,
-  isServerRow,
-  runnerAction,
-  runnerRole,
-  type RunnerEntry,
-  type RunnerPane,
-} from '../runner.ts';
+import { ALL_ROW, isServerRow, runnerAction, runnerRole, type RunnerEntry } from '../runner.ts';
 import {
   scrubbedEnv,
   tmuxArgv,
@@ -68,8 +61,7 @@ import {
   tmuxTarget,
   type TmuxServer,
 } from '../tmux.ts';
-import { SHELL_COMMANDS } from './reload.ts';
-import { scanFleet, startPlan } from './servers.ts';
+import { rolePanes, scanFleet, startRoleServer, stopRoleServer } from './servers.ts';
 import { editorsToOpen, openEditors } from './open.ts';
 import { prCreate, prUpdate } from './pr.ts';
 
@@ -1088,65 +1080,14 @@ export const keyPlan = (
 
 // ---- the runner: C-b C-n --------------------------------------------------------------------
 
-/** The panes of the windows a runner row owns, and whether each is idle. */
-const runnerPanes = (server: TmuxServer, clone: Clone, entry: RunnerEntry): RunnerPane[] => {
-  const role = isServerRow(entry) ? entry.role : runnerRole(entry.name);
-  return server
-    .panes(clone)
-    .filter((pane) => pane.role === role)
-    .map((pane) => ({
-      paneId: pane.id,
-      windowId: pane.windowId,
-      idle: SHELL_COMMANDS.includes(pane.command),
-    }));
-};
+/** The panes of the windows a runner row owns: the role window for a server, `run:<name>` otherwise. */
+const runnerPanes = (server: TmuxServer, clone: Clone, entry: RunnerEntry) =>
+  rolePanes(server, clone, isServerRow(entry) ? entry.role : runnerRole(entry.name));
 
 /** The files a row's `pick` matches, relative to its `dir`: git's list, so nothing ignored. */
 const pickableFiles = (dir: string, glob: string): string[] => {
   const listed = git(dir, ['ls-files', '-co', '--exclude-standard', '--', `:(glob)${glob}`]);
   return listed.ok ? listed.stdout.split('\n').filter((line) => line !== '') : [];
-};
-
-/**
- * Stop a server the way a person would: `C-c`, then wait for the shell to come back, then close
- * the window -- so the next press goes through `servers start`, which refuses while the role has
- * a window. A server that does not stop within the wait is left with its window, and the bar
- * says so rather than killing a window something is still running in.
- */
-const stopServer = (
-  server: TmuxServer,
-  clone: Clone,
-  entry: RunnerEntry,
-  paneId: string,
-): string => {
-  server.sendKey(paneId, 'C-c');
-  for (let waited = 0; waited < 15_000; waited += 250) {
-    sleepSync(250);
-    const pane = runnerPanes(server, clone, entry).find((p) => p.paneId === paneId);
-    if (pane === undefined) return `${clone.name}: stopped ${entry.name}`;
-    if (pane.idle) {
-      server.killWindow(pane.windowId);
-      return `${clone.name}: stopped ${entry.name}`;
-    }
-  }
-  return `${clone.name}: ${entry.name} is still stopping -- its window is left open`;
-};
-
-const startServer = (server: TmuxServer, clone: Clone, role: string): string => {
-  const plan = startPlan([clone], scanFleet([clone]).records, (c) => server.roles(c), [role]);
-  const action = plan.start[0];
-  if (action === undefined) {
-    return `${clone.name}: not started -- ${plan.skip[0]?.why ?? 'nothing to start'}`;
-  }
-  const added = server.addWindow(clone, {
-    cwd: action.cwd,
-    command: action.command,
-    clone: clone.name,
-    role: action.role,
-  });
-  return added
-    ? `${clone.name}: ${action.label} starting on ${String(action.port)}`
-    : `${clone.name}: could not add a window for ${role}`;
 };
 
 /** Do what one press of `entry` means now, with these files picked. */
@@ -1161,14 +1102,14 @@ const runEntry = (hangar: Hangar, clone: Clone, entry: RunnerEntry, files: strin
       say(hangar, clone, `${clone.name}: ${action.why}`);
       return;
     case 'stop-server':
-      say(hangar, clone, stopServer(server, clone, entry, action.paneId));
+      say(hangar, clone, stopRoleServer(server, clone, action.role, action.paneId, entry.name));
       return;
     case 'replace-idle-window':
       server.killWindow(action.windowId);
-      say(hangar, clone, startServer(server, clone, action.role));
+      say(hangar, clone, startRoleServer(server, clone, action.role));
       return;
     case 'start-server':
-      say(hangar, clone, startServer(server, clone, action.role));
+      say(hangar, clone, startRoleServer(server, clone, action.role));
       return;
     case 'type-in':
       server.typeInPane(action.paneId, action.line);
@@ -1715,7 +1656,7 @@ export const devServerEntry = (clone: Clone): ClonePort | undefined =>
  * `dev-browser-default` and `dev-browser-chrome`: show the clone's dev server in a browser.
  *
  * A server already listening on the clone's port is left alone; otherwise it is started the way
- * the runner's server row starts it (`startServer`, so the port is fixed in front of the command),
+ * the runner's server row starts it (`startRoleServer`, so the port is fixed in front of the command),
  * and the browser is opened once the port answers.
  */
 export const keyDevBrowser = (hangar: Hangar, ref: string, browser: string): void => {
@@ -1738,7 +1679,7 @@ export const keyDevBrowser = (hangar: Hangar, ref: string, browser: string): voi
         `\`hangar open ${String(clone.index)}\` builds it first.`,
       );
     }
-    const started = startServer(server, clone, entry.role.id);
+    const started = startRoleServer(server, clone, entry.role.id);
     if (!started.includes('starting')) throw new CliError(started);
     say(hangar, clone, `${started} -- the browser opens when it answers`);
     for (let waited = 0; waited < DEV_SERVER_WAIT_MS && !listening(); waited += 500) {

@@ -1,6 +1,6 @@
 # Plan items
 
-- [ ] [Server verbs](#server-verbs) - idempotent start/stop of one clone's role server in its tmux window, shared by agents and the palette
+- [x] [Server verbs](#server-verbs) - idempotent start/stop of one clone's role server in its tmux window, shared by agents and the palette
 - [ ] [Palette entries for servers and runner rows](#palette-entries-for-servers-and-runner-rows) - the six requested rows, as config
 - [ ] [Server guard](#server-guard) - clone agents cannot start a dev server in their own shell
 - [ ] [Clone agents may run their own servers](#clone-agents-may-run-their-own-servers) - per-clone allows and the rule change in the docs

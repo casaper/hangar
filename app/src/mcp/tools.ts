@@ -362,6 +362,20 @@ export const EXPOSURES: readonly Exposure[] = [
     preapproved: true,
   },
   {
+    name: 'servers_stop_preview',
+    path: ['servers', 'stop'],
+    fixed: [PREVIEW],
+    acts: false,
+    lede: previewLede,
+  },
+  {
+    name: 'servers_stop',
+    path: ['servers', 'stop'],
+    hides: [PREVIEW],
+    acts: true,
+    preapproved: true,
+  },
+  {
     name: 'servers_kill_preview',
     path: ['servers', 'kill'],
     fixed: [PREVIEW],

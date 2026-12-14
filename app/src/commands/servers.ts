@@ -20,7 +20,8 @@ import {
   type ProcessRow,
 } from '../procs.ts';
 import { paintOn } from '../palette.ts';
-import { tmuxServer } from '../tmux.ts';
+import { tmuxServer, type TmuxServer } from '../tmux.ts';
+import { SHELL_COMMANDS } from './reload.ts';
 import { blank, confirm, heading, note, ok, raw, table, truncate, warn } from '../ui.ts';
 import { isInside } from '../user-paths.ts';
 
@@ -953,7 +954,7 @@ export const startPlan = (
         skip.push({
           clone,
           role: role.id,
-          why: 'the clone already has a window for that role — look there before starting a second',
+          why: 'already running in its window — look there, or `hangar servers stop` it first',
         });
         continue;
       }
@@ -995,14 +996,18 @@ export const serversStart = (hangar: Hangar, refs: readonly string[], opts: Star
   }
 
   const scan = scanFleet(clones);
+  // Only a BUSY role window blocks a start: an idle one is a stopped server's leftover shell, and
+  // is closed below rather than sending the caller off to look at an empty window.
   const plan = startPlan(
     clones.filter((clone) => server.hasSession(clone)),
     scan.records,
-    (clone) => server.roles(clone),
+    (clone) => busyRoles(server, clone),
     opts.role,
   );
   for (const clone of withoutSession) {
-    warn(`${clone.name}: no tmux session — \`hangar open ${String(clone.index)}\` first`);
+    warn(
+      `${clone.name}: no tmux session — \`hangar open ${String(clone.index)}\` first (from a Claude Code session in that clone: ask the user to run it)`,
+    );
   }
   for (const item of plan.skip) note(`${item.clone.name}: ${item.role} — ${item.why}`);
 
@@ -1022,6 +1027,9 @@ export const serversStart = (hangar: Hangar, refs: readonly string[], opts: Star
   }
 
   for (const action of plan.start) {
+    for (const pane of rolePanes(server, action.clone, action.role)) {
+      if (pane.idle) server.killWindow(pane.windowId);
+    }
     const added = server.addWindow(action.clone, {
       cwd: action.cwd,
       command: action.command,
@@ -1039,4 +1047,223 @@ export const serversStart = (hangar: Hangar, refs: readonly string[], opts: Star
   note(
     'A server takes a moment to bind — `hangar servers list` says when it is up, and `hangar open` puts you in the window.',
   );
+};
+
+/* ---------------------------------------------------------------- one role, in its window */
+
+/** One pane of a role's window, and whether its foreground process is a shell. */
+export type RolePane = {
+  readonly paneId: string;
+  readonly windowId: string;
+  /** Its foreground process is a shell -- nothing is running in it. */
+  readonly idle: boolean;
+};
+
+/** The panes of the windows tagged `@hangar_role` = `role` in this clone's session. */
+export const rolePanes = (server: TmuxServer, clone: Clone, role: string): RolePane[] =>
+  server
+    .panes(clone)
+    .filter((pane) => pane.role === role)
+    .map((pane) => ({
+      paneId: pane.id,
+      windowId: pane.windowId,
+      idle: SHELL_COMMANDS.includes(pane.command),
+    }));
+
+/** The roles that have a window something is running in. */
+const busyRoles = (server: TmuxServer, clone: Clone): string[] => [
+  ...new Set(
+    server
+      .panes(clone)
+      .filter((pane) => pane.role !== undefined && !SHELL_COMMANDS.includes(pane.command))
+      .map((pane) => pane.role ?? ''),
+  ),
+];
+
+export type ServerVerb = 'start' | 'stop';
+
+export type ServerVerbAction =
+  | { readonly do: 'start' }
+  /** C-c in the pane, then close the window once the shell is back. */
+  | { readonly do: 'stop'; readonly paneId: string; readonly windowId: string }
+  /** A role window with nothing running in it: closed, and for a start replaced. */
+  | { readonly do: 'close-idle'; readonly windowId: string; readonly thenStart: boolean }
+  /** Already in the state asked for: said, and not an error. */
+  | { readonly do: 'nothing'; readonly why: string }
+  | { readonly do: 'refuse'; readonly why: string };
+
+/**
+ * What `start` or `stop` of one role's server does now, from its windows and its port. PURE.
+ *
+ * Idempotent on purpose, unlike `C-b C-n`'s toggle (`runnerAction`): an agent or a palette row
+ * that says "start" must never stop a running server, and "stop" must never start one. **A busy
+ * role window means running, with or without a port** -- a dev server compiling for a minute has
+ * not bound yet. A port held with NO window is running too, somewhere a window cannot stop it:
+ * a start says so and leaves it, a stop refuses and names `servers kill`.
+ */
+export const serverVerbAction = (
+  verb: ServerVerb,
+  role: string,
+  panes: readonly RolePane[],
+  servingPort: number | undefined,
+): ServerVerbAction => {
+  const busy = panes.find((p) => !p.idle);
+  const idle = panes.find((p) => p.idle);
+  if (verb === 'start') {
+    if (busy !== undefined)
+      return { do: 'nothing', why: `${role} is already running in its window` };
+    if (servingPort !== undefined) {
+      return {
+        do: 'nothing',
+        why: `${role} is already serving on ${String(servingPort)}, outside its window`,
+      };
+    }
+    return idle === undefined
+      ? { do: 'start' }
+      : { do: 'close-idle', windowId: idle.windowId, thenStart: true };
+  }
+  if (busy !== undefined) return { do: 'stop', paneId: busy.paneId, windowId: busy.windowId };
+  if (servingPort !== undefined) {
+    return {
+      do: 'refuse',
+      why: `${role} is serving on ${String(servingPort)} outside its window -- \`hangar servers kill\` stops it`,
+    };
+  }
+  return idle === undefined
+    ? { do: 'nothing', why: `${role} is not running` }
+    : { do: 'close-idle', windowId: idle.windowId, thenStart: false };
+};
+
+/** Start one role's server in a new window of the clone's session. Returns the bar line. */
+export const startRoleServer = (server: TmuxServer, clone: Clone, role: string): string => {
+  const plan = startPlan([clone], scanFleet([clone]).records, () => [], [role]);
+  const action = plan.start[0];
+  if (action === undefined) {
+    return `${clone.name}: not started -- ${plan.skip[0]?.why ?? 'nothing to start'}`;
+  }
+  const added = server.addWindow(clone, {
+    cwd: action.cwd,
+    command: action.command,
+    clone: clone.name,
+    role: action.role,
+  });
+  return added
+    ? `${clone.name}: ${action.label} starting on ${String(action.port)}`
+    : `${clone.name}: could not add a window for ${role}`;
+};
+
+/**
+ * Stop a server the way a person would: `C-c`, wait for the shell to come back, close the window.
+ * A server that does not stop within the wait keeps its window, and the line says so rather than
+ * killing a window something is still running in. Returns the bar line.
+ */
+export const stopRoleServer = (
+  server: TmuxServer,
+  clone: Clone,
+  role: string,
+  paneId: string,
+  label: string = role,
+): string => {
+  server.sendKey(paneId, 'C-c');
+  for (let waited = 0; waited < 15_000; waited += 250) {
+    sleepSync(250);
+    const pane = rolePanes(server, clone, role).find((p) => p.paneId === paneId);
+    if (pane === undefined) return `${clone.name}: stopped ${label}`;
+    if (pane.idle) {
+      server.killWindow(pane.windowId);
+      return `${clone.name}: stopped ${label}`;
+    }
+  }
+  return `${clone.name}: ${label} is still stopping -- its window is left open`;
+};
+
+/** Do `verb` for one role of one clone, now. Returns the line to report and whether it failed. */
+export const runServerVerb = (
+  hangar: Hangar,
+  clone: Clone,
+  role: string,
+  verb: ServerVerb,
+  dryRun = false,
+): { readonly line: string; readonly failed: boolean } => {
+  const server = tmuxServer(hangar);
+  if (!server.hasSession(clone)) {
+    return {
+      line: `${clone.name}: no tmux session -- \`hangar open ${String(clone.index)}\` first (from a Claude Code session in that clone: ask the user to run it)`,
+      failed: true,
+    };
+  }
+  const serving = scanFleet([clone]).records.find((r) => r.role === role)?.port;
+  const action = serverVerbAction(verb, role, rolePanes(server, clone, role), serving);
+  const would = (line: string): { line: string; failed: boolean } => ({
+    line: `${clone.name}: would ${line}`,
+    failed: false,
+  });
+  switch (action.do) {
+    case 'nothing':
+      return { line: `${clone.name}: ${action.why}`, failed: false };
+    case 'refuse':
+      return { line: `${clone.name}: ${action.why}`, failed: true };
+    case 'stop':
+      if (dryRun) return would(`stop ${role} (C-c in its window, then close it)`);
+      return { line: stopRoleServer(server, clone, role, action.paneId), failed: false };
+    case 'close-idle':
+      if (dryRun) {
+        return would(
+          action.thenStart
+            ? `close ${role}'s idle window and start it in a new one`
+            : `close ${role}'s idle window`,
+        );
+      }
+      server.killWindow(action.windowId);
+      return action.thenStart
+        ? { line: startRoleServer(server, clone, role), failed: false }
+        : {
+            line: `${clone.name}: ${role} was not running -- closed its idle window`,
+            failed: false,
+          };
+    case 'start':
+      if (dryRun) return would(`start ${role} in its own window`);
+      return { line: startRoleServer(server, clone, role), failed: false };
+  }
+};
+
+export type StopOptions = {
+  all?: boolean | undefined;
+  role?: string[] | undefined;
+  dryRun?: boolean | undefined;
+};
+
+/**
+ * `hangar servers stop`: stop role servers started in a window (`servers start`, `C-b C-n`, a
+ * palette row) the way a person would. A server started anywhere else is `servers kill`'s.
+ */
+export const serversStop = (hangar: Hangar, refs: readonly string[], opts: StopOptions): void => {
+  if (refs.length === 0 && opts.all !== true) {
+    throw new CliError('servers stop needs a clone name, or --all', knownClonesHint(hangar));
+  }
+  const clones = resolveClones(hangar, refs, opts.all, 'servers stop');
+  const wanted = opts.role ?? [];
+  let failed = false;
+  for (const clone of clones) {
+    const roles = clone.ports
+      .map((entry) => entry.role)
+      .filter((role) => role.start !== undefined)
+      .filter((role) => wanted.length === 0 || wanted.includes(role.id));
+    for (const id of wanted) {
+      if (!roles.some((role) => role.id === id)) {
+        note(`${clone.name}: ${id} — no \`start\` command in this hangar’s config for that role`);
+      }
+    }
+    for (const role of roles) {
+      const said = runServerVerb(hangar, clone, role.id, 'stop', opts.dryRun === true);
+      if (said.failed) {
+        failed = true;
+        warn(said.line);
+      } else if (said.line.includes(': stopped ')) ok(said.line);
+      else note(said.line);
+      if (said.line.includes('no tmux session')) break;
+    }
+  }
+  if (opts.dryRun === true) note('(dry run — nothing was stopped)');
+  if (failed) process.exitCode = 1;
 };

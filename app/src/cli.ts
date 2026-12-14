@@ -65,10 +65,12 @@ import {
   serversList,
   serversPrune,
   serversStart,
+  serversStop,
   type KillOptions,
   type PruneOptions,
   type ServersListOptions,
   type StartOptions,
+  type StopOptions,
 } from './commands/servers.ts';
 import { status } from './commands/status.ts';
 import { teachRg } from './commands/teach-rg.ts';
@@ -388,7 +390,7 @@ servers
     [
       "Starts the servers a port role declares a `start` command for, each in a window of that clone's own tmux session, so the output is somewhere you can go and look and the server outlives the command that started it.",
       "The port is set in front of the command rather than left to the clone's environment. Every clone falls back to the same port when that environment is missing, so a clone whose direnv did not load would otherwise serve on clone 1's port and quietly answer for the wrong checkout — which is exactly what `hangar servers list` reports as crossed.",
-      'It needs the clone to have a session already, because building one here would give it a server window and none of the roles `hangar open` creates. A role already serving, or one that already has a window, is left alone and said so.',
+      'It needs the clone to have a session already, because building one here would give it a server window and none of the roles `hangar open` creates. A role already serving, or one whose window has something running, is left alone and said so; a role window left idle by a stopped server is closed and replaced.',
     ].join('\n\n'),
   )
   .argument('[clones...]', 'clone names, e.g. clone_02 (or just 2)')
@@ -397,6 +399,23 @@ servers
   .option('-n, --dry-run', 'print what would start, and start nothing')
   .action((clones: string[], options: StartOptions) => {
     serversStart(requireHangar(), clones, options);
+  });
+
+servers
+  .command('stop')
+  .summary('Stop the dev servers running in a clone’s own tmux windows')
+  .description(
+    [
+      'The counterpart of `hangar servers start`: for each port role that declares a `start` command, C-c in that role’s window, a wait for the shell to come back, then the window closed -- what a person stopping it by hand would do, and what lets the next start open a fresh one.',
+      'A role that is not running is said so and is not an error. A server listening on the role’s port with no window is refused and left alone: it was started somewhere a window cannot stop, which is `hangar servers kill`’s.',
+    ].join('\n\n'),
+  )
+  .argument('[clones...]', 'clone names, e.g. clone_02 (or just 2)')
+  .option('-a, --all', 'every clone')
+  .option('--role <id...>', 'only these port roles; the default is every role that declares one')
+  .option('-n, --dry-run', 'print what would stop, and stop nothing')
+  .action((clones: string[], options: StopOptions) => {
+    serversStop(requireHangar(), clones, options);
   });
 
 servers

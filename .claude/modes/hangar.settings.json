@@ -109,6 +109,8 @@
       "mcp__hangar__edit",
       "mcp__hangar__servers_start_preview",
       "mcp__hangar__servers_start",
+      "mcp__hangar__servers_stop_preview",
+      "mcp__hangar__servers_stop",
       "mcp__hangar__servers_kill_preview",
       "mcp__hangar__servers_prune_preview",
       "mcp__hangar__servers_prune",

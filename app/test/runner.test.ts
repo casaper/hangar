@@ -41,6 +41,7 @@ test('a server row starts, stops, and never starts a second one', () => {
   // Compiling and not yet listening is still running: a port-only check would start another.
   assert.deepEqual(runnerAction(server, [busy], undefined, []), {
     do: 'stop-server',
+    role: 'api',
     paneId: '%1',
     windowId: '@1',
   });

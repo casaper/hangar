@@ -12,6 +12,7 @@ import {
   serversSummary,
   shortCommand,
   startCommandLine,
+  serverVerbAction,
   startPlan,
   TROUBLE,
   type ClonePidFile,
@@ -397,10 +398,40 @@ test('a role already serving is skipped rather than started twice', () => {
   assert.match(plan.skip[0]?.why ?? '', /already serving/);
 });
 
-test('a role whose window already exists is left alone', () => {
+test('a role whose window has something running is left alone', () => {
+  // `windowsOf` is the roles with a BUSY window: `servers start` closes an idle one and starts.
   const plan = startPlan([one], [], () => ['api'], undefined);
   assert.equal(plan.start.length, 0);
-  assert.match(plan.skip[0]?.why ?? '', /already has a window/);
+  assert.match(plan.skip[0]?.why ?? '', /already running in its window/);
+});
+
+test('start and stop are idempotent: neither ever does the other', () => {
+  const busy = { paneId: '%1', windowId: '@1', idle: false };
+  const idle = { paneId: '%2', windowId: '@2', idle: true };
+  // start
+  assert.deepEqual(serverVerbAction('start', 'api', [], undefined), { do: 'start' });
+  assert.equal(serverVerbAction('start', 'api', [busy], undefined).do, 'nothing');
+  assert.equal(serverVerbAction('start', 'api', [], 3001).do, 'nothing');
+  assert.deepEqual(serverVerbAction('start', 'api', [idle], undefined), {
+    do: 'close-idle',
+    windowId: '@2',
+    thenStart: true,
+  });
+  // stop
+  assert.deepEqual(serverVerbAction('stop', 'api', [busy], 3001), {
+    do: 'stop',
+    paneId: '%1',
+    windowId: '@1',
+  });
+  assert.equal(serverVerbAction('stop', 'api', [], undefined).do, 'nothing');
+  const elsewhere = serverVerbAction('stop', 'api', [], 3001);
+  assert.ok(elsewhere.do === 'refuse');
+  assert.match(elsewhere.why, /3001.*servers kill/);
+  assert.deepEqual(serverVerbAction('stop', 'api', [idle], undefined), {
+    do: 'close-idle',
+    windowId: '@2',
+    thenStart: false,
+  });
 });
 
 test('a role asked for by name that declares no start command says so', () => {
