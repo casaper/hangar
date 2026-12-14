@@ -18,7 +18,9 @@ can move. Safe has three parts, and every step below serves one of them:
   which only a dependency change needs.
 
 The rules behind these (caret restoring, peer ceilings, `@types/node`, the pnpm pin) are in
-`app/CLAUDE.md`'s dependency-sweep section, which is already in context. This skill is the
+`app/CLAUDE.md`'s dependency-sweep section. **Read it before step 1**: it loads only once a file
+under `app/` is opened with Read, and a sweep run through Bash never does that on its own. It
+also says that GNU `sed` comes first on PATH, so `sed -i` takes no `''`. This skill is the
 procedure.
 
 ## 1. Preflight
