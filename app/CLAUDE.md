@@ -130,6 +130,9 @@ command.
 a temp hangar. Write the probe with the Write tool, as its own call, and have the user run it
 with `! sh <file>`: a refused Bash call also loses any heredoc that would have written the file.
 
+**A scratch script made with the Write tool is mode 644**: `chmod 755` it before or after the
+`mv` into `bin/`, or the hook that names it fails to run.
+
 **Write a multi-step probe as a scratchpad script and run `sh <file>`**: the same steps as one long
 inline Bash line were refused. **`node --check` given no path reads stdin and hangs** — set the
 path variable in the same shell line that uses it.
@@ -207,6 +210,16 @@ behaviour, Claude Code permissions, a command's file I/O, a generated script, an
 three clones, `fixture` on built-in slots 6–8 (`palette.rotate: 5`) and `fixture-vscode` on its own
 `palette.hues`, so `test/contrast.test.ts` is the only net for every other built-in hue — a
 comment-only golden diff there is expected, not proof of no change.
+
+**`parseConfigText` puts the zod issues in the `CliError`'s `hint`**; its `message` is only
+"<what> is not a valid hangar config". A test matching a refusal reads both.
+
+**`startPlan`'s `windowsOf` IS the double-start guard**: `() => []` disables it. Pass the role's
+busy windows (`busyRoles`), as `servers start` and `startRoleServer` do.
+
+**A new clone-settings hook or allow moves two pinned facts**: the `PreToolUse` length in
+`tracker-config.test.ts` and the exhaustive allow list in `builders.test.ts`. Update both with
+the golden delta; neither failure is a bug.
 
 **`syntheticHangar()` has `terminal.colour.chrome: false`** (from `dev/fixture.config.yaml`),
 so a test of anything behind the chrome gate has to set it on explicitly.
