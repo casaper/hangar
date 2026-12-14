@@ -781,6 +781,31 @@ keys:
     - name: catch-up-default
       run: session
       prompt: /catch-up-default
+    # `server` starts or stops one port role's server in its tmux window -- never a toggle, so a
+    # start leaves a running server alone; `runner` runs one `runner` row as C-b C-n would with
+    # (all) picked. Neither takes a prompt.
+    - name: ng-start
+      run: server
+      role: ng
+      action: start
+    - name: ng-stop
+      run: server
+      role: ng
+      action: stop
+    - name: storybook-start
+      run: server
+      role: storybook
+      action: start
+    - name: storybook-stop
+      run: server
+      role: storybook
+      action: stop
+    - name: test-unit
+      run: runner
+      row: test
+    - name: test-storybook
+      run: runner
+      row: storybook:test
   # The order of the palette's rows, by slug: these first, in this order, then every other row as
   # it comes. A slug no row has is ignored. Empty keeps the built-in order.
   paletteOrder:
@@ -815,6 +840,12 @@ keys:
     - web-ticket
     - pr-web
     - compare-default
+    - ng-start
+    - ng-stop
+    - storybook-start
+    - storybook-stop
+    - test-unit
+    - test-storybook
     - servers
     - servers-all
     - hangar-waypoint-save

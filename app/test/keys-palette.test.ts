@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { parseConfigText } from '../src/config/load.ts';
+import { CliError } from '../src/exec.ts';
 import { hangarConfigSchema } from '../src/config/schema.ts';
 import {
+  entryDoes,
+  entryNeeds,
   KEY_TABLE,
   PALETTE_ONLY,
   type PaletteEntry,
@@ -18,6 +22,7 @@ import {
   waypointRows,
 } from '../src/commands/key.ts';
 import { EXPOSURES } from '../src/mcp/tools.ts';
+import { fixtureConfigText } from './fixture.ts';
 
 /**
  * The palette `C-b P` opens: properties only, since golden pins the binding byte for byte.
@@ -162,6 +167,40 @@ test('a palette entry is refused when its tokens and its kind disagree', () => {
   assert.ok(!parse({ name: 'ship', run: 'session', prompt: '/ship {ref}' }), 'token in a session');
   assert.ok(!parse({ name: 'ship', run: 'session', prompt: '/ship', timeoutMinutes: 3 }));
   assert.ok(!parse({ name: 'update-pr', run: 'session', prompt: '/x' }), 'a built-in name');
+  assert.ok(parse({ name: 'api-start', run: 'server', role: 'api', action: 'start' }));
+  assert.ok(!parse({ name: 'api-start', run: 'server', role: 'api', action: 'toggle' }));
+  assert.ok(!parse({ name: 'status', run: 'server', role: 'api', action: 'stop' }), 'built-in');
+  assert.ok(parse({ name: 'unit', run: 'runner', row: 'test' }));
+  assert.ok(!parse({ name: 'unit', run: 'runner', row: 'test', prompt: '/x' }), 'no prompt');
+});
+
+test('a server entry needs a role that starts, a runner entry a row that exists', () => {
+  const withEntry = (entry: string): string =>
+    `${fixtureConfigText()}\nkeys:\n  palette:\n    - ${entry}\n`;
+  const fails = (text: string): string => {
+    try {
+      parseConfigText(text, 'fixture');
+      return '';
+    } catch (error) {
+      return error instanceof CliError ? `${error.message}\n${error.hint ?? ''}` : String(error);
+    }
+  };
+  assert.match(
+    fails(withEntry('{ name: x-start, run: server, role: nope, action: start }')),
+    /no port role "nope"/,
+  );
+  assert.match(fails(withEntry('{ name: x-run, run: runner, row: nope }')), /no runner row "nope"/);
+});
+
+test('an entry with no `does` says what it runs, and only a prompt takes a selection', () => {
+  const start = { name: 'a', run: 'server', role: 'api', action: 'start' } as const;
+  const row = { name: 'b', run: 'runner', row: 'test' } as const;
+  assert.match(entryDoes(start), /start the api server in its own tmux window/);
+  assert.match(entryDoes({ ...start, action: 'stop' }), /stop the api server/);
+  assert.match(entryDoes(row), /`test`.*every file/);
+  assert.equal(entryNeeds(start), 'nothing');
+  assert.equal(entryNeeds(row), 'nothing');
+  assert.equal(entryNeeds({ name: 'c', run: 'background', prompt: '/x {ref}' }), 'lines');
 });
 
 test('the waypoint rows are named as typed, and the viewer ones are key pickers', () => {

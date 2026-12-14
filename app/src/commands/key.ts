@@ -61,7 +61,7 @@ import {
   tmuxTarget,
   type TmuxServer,
 } from '../tmux.ts';
-import { rolePanes, scanFleet, startRoleServer, stopRoleServer } from './servers.ts';
+import { rolePanes, runServerVerb, scanFleet, startRoleServer, stopRoleServer } from './servers.ts';
 import { editorsToOpen, openEditors } from './open.ts';
 import { prCreate, prUpdate } from './pr.ts';
 
@@ -438,6 +438,18 @@ const runPaletteEntry = (
   entry: PaletteEntry,
   selectionJson: string | undefined,
 ): void => {
+  if (entry.run === 'server') {
+    const said = runServerVerb(hangar, clone, entry.role, entry.action);
+    say(hangar, clone, said.line);
+    if (said.failed) process.exitCode = 1;
+    return;
+  }
+  if (entry.run === 'runner') {
+    const row = hangar.config.runner.find((r) => r.name === entry.row);
+    if (row === undefined) throw new CliError(`${clone.name}: no runner row "${entry.row}"`);
+    runEntry(hangar, clone, row, []);
+    return;
+  }
   let selection: IdeSelection = { explorer: [] };
   if (paletteNeeds(entry.prompt) !== 'nothing') {
     const given =

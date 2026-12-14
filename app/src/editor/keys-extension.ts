@@ -7,7 +7,8 @@ import type { Hangar } from '../hangar.ts';
 import {
   KEY_TABLE,
   PALETTE_ONLY,
-  paletteNeeds,
+  entryDoes,
+  entryNeeds,
   VSCODE_ONLY_KEYS,
   vscodeKeybindings,
   type HangarKey,
@@ -117,9 +118,9 @@ export const vscodePaletteCommands = (
   ...entries.map((e) => ({
     command: paletteCommandId(e.name),
     name: e.name,
-    title: `${e.name} — ${e.does ?? (e.run === 'background' ? `${e.prompt} (in the background)` : e.prompt)}`,
+    title: `${e.name} — ${e.does ?? entryDoes(e)}`,
     show: 'line' as const,
-    needs: paletteNeeds(e.prompt),
+    needs: entryNeeds(e),
   })),
 ];
 

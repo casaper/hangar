@@ -760,12 +760,41 @@ const runnerEntrySchema = z.union([
  * `allowedTools` (default `DEFAULT_BACKGROUND_TOOLS`) granted unasked. The tokens say what the
  * entry needs from VS Code: `{ref}` the selected lines as `@<abs>#<a>-<b>`, `{file}` the selected
  * files as `@<abs>` each. A session prompt takes neither -- its Claude Code has the IDE itself.
+ *
+ * Two more kinds run no prompt, and exist so the palette can name a repo's own servers and scripts
+ * without the CLI knowing them: `server` starts or stops one port role's server in its tmux window
+ * (`hangar servers start|stop --role`, never a toggle), and `runner` runs one `runner` row as
+ * `C-b C-n` would with `(all)` picked.
  */
-const paletteEntrySchema = z
+const paletteName = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'a palette name is kebab-case, e.g. sync-branch')
+  .superRefine((name, ctx) => {
+    if (PALETTE_ONLY.some((c) => c.name === name)) {
+      ctx.addIssue({ code: 'custom', message: `"${name}" is a built-in palette command` });
+    }
+  });
+
+const serverPaletteEntrySchema = z.strictObject({
+  name: paletteName,
+  does: z.string().min(1).optional(),
+  run: z.literal('server'),
+  /** A port role id that declares `start`. */
+  role: z.string().min(1),
+  action: z.enum(['start', 'stop']),
+});
+
+const runnerPaletteEntrySchema = z.strictObject({
+  name: paletteName,
+  does: z.string().min(1).optional(),
+  run: z.literal('runner'),
+  /** A `runner` row's name. */
+  row: z.string().min(1),
+});
+
+const promptPaletteEntrySchema = z
   .strictObject({
-    name: z
-      .string()
-      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'a palette name is kebab-case, e.g. sync-branch'),
+    name: paletteName,
     does: z.string().min(1).optional(),
     run: z.enum(['session', 'background']),
     prompt: z.string().min(1),
@@ -807,14 +836,13 @@ const paletteEntrySchema = z
         message: 'openReply is for a session entry only: it watches the live session for its reply',
       });
     }
-    if (PALETTE_ONLY.some((c) => c.name === entry.name)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['name'],
-        message: `"${entry.name}" is a built-in palette command`,
-      });
-    }
   });
+
+const paletteEntrySchema = z.discriminatedUnion('run', [
+  promptPaletteEntrySchema,
+  serverPaletteEntrySchema,
+  runnerPaletteEntrySchema,
+]);
 
 /**
  * The hangar keys' own settings.
@@ -895,6 +923,26 @@ export const hangarConfigSchema = z
         });
       }
       paletteNames.add(entry.name);
+      if (entry.run === 'server') {
+        const role = ports.roles.find((r) => r.id === entry.role);
+        if (role?.start === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['keys', 'palette', i, 'role'],
+            message:
+              role === undefined
+                ? `no port role "${entry.role}"`
+                : `port role "${entry.role}" has no \`start\`, so there is nothing to ${entry.action}`,
+          });
+        }
+      }
+      if (entry.run === 'runner' && !cfg.runner.some((r) => r.name === entry.row)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['keys', 'palette', i, 'row'],
+          message: `no runner row "${entry.row}"`,
+        });
+      }
     });
 
     // A runner row is found by its name, and a role row toggles a server only `start` can begin.

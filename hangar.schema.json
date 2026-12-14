@@ -845,52 +845,118 @@
           "default": [],
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string",
-                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "does": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "run": {
+                    "type": "string",
+                    "enum": [
+                      "session",
+                      "background"
+                    ]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "allowedTools": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "timeoutMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "releaseGate": {
+                    "type": "boolean"
+                  },
+                  "openReply": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "run",
+                  "prompt"
+                ],
+                "additionalProperties": false
               },
-              "does": {
-                "type": "string",
-                "minLength": 1
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "does": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "run": {
+                    "type": "string",
+                    "const": "server"
+                  },
+                  "role": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "stop"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "run",
+                  "role",
+                  "action"
+                ],
+                "additionalProperties": false
               },
-              "run": {
-                "type": "string",
-                "enum": [
-                  "session",
-                  "background"
-                ]
-              },
-              "prompt": {
-                "type": "string",
-                "minLength": 1
-              },
-              "allowedTools": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "timeoutMinutes": {
-                "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991
-              },
-              "releaseGate": {
-                "type": "boolean"
-              },
-              "openReply": {
-                "type": "boolean"
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "does": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "run": {
+                    "type": "string",
+                    "const": "runner"
+                  },
+                  "row": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "name",
+                  "run",
+                  "row"
+                ],
+                "additionalProperties": false
               }
-            },
-            "required": [
-              "name",
-              "run",
-              "prompt"
-            ],
-            "additionalProperties": false
+            ]
           }
         },
         "paletteOrder": {

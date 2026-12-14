@@ -424,7 +424,26 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
  * business (`forge.prDescriptionPrompt`'s rule). `session` pastes it into the clone's running
  * Claude Code and submits it; `background` runs it as a headless `claude -p` that ends by itself.
  */
-export type PaletteEntry = {
+export type PaletteEntry = PromptPaletteEntry | ServerPaletteEntry | RunnerPaletteEntry;
+
+/** `run: server`: start or stop one port role's server in its tmux window, never a toggle. */
+export type ServerPaletteEntry = {
+  readonly name: string;
+  readonly does?: string | undefined;
+  readonly run: 'server';
+  readonly role: string;
+  readonly action: 'start' | 'stop';
+};
+
+/** `run: runner`: one `runner` row, as `C-b C-n` runs it with `(all)` picked. */
+export type RunnerPaletteEntry = {
+  readonly name: string;
+  readonly does?: string | undefined;
+  readonly run: 'runner';
+  readonly row: string;
+};
+
+export type PromptPaletteEntry = {
   readonly name: string;
   readonly does?: string | undefined;
   readonly run: 'session' | 'background';
@@ -436,6 +455,26 @@ export type PaletteEntry = {
   /** A session entry only: open the reply it produces as markdown in the clone's VS Code. */
   readonly openReply?: boolean | undefined;
 };
+
+/** What an entry's row says when the config gives it no `does`. PURE. */
+export const entryDoes = (e: PaletteEntry): string => {
+  switch (e.run) {
+    case 'server':
+      return e.action === 'start'
+        ? `start the ${e.role} server in its own tmux window (nothing when it already runs)`
+        : `stop the ${e.role} server running in its tmux window, and close the window`;
+    case 'runner':
+      return `run \`${e.row}\` in its own tmux window, every file (C-b C-n with (all))`;
+    case 'background':
+      return `${e.prompt} (in the background)`;
+    case 'session':
+      return e.prompt;
+  }
+};
+
+/** What an entry needs from the editor: only a prompt can take a selection. PURE. */
+export const entryNeeds = (e: PaletteEntry): 'lines' | 'files' | 'nothing' =>
+  e.run === 'session' || e.run === 'background' ? paletteNeeds(e.prompt) : 'nothing';
 
 /** The tools a `background` entry may use unasked when it names none. */
 export const DEFAULT_BACKGROUND_TOOLS: readonly string[] = [
@@ -556,7 +595,7 @@ export const paletteRows = (
     })),
     ...entries.map((e) => ({
       short: e.name,
-      does: e.does ?? (e.run === 'background' ? `${e.prompt} (in the background)` : e.prompt),
+      does: e.does ?? entryDoes(e),
       row: (label: string): PaletteRow => ({ kind: 'entry', label, entry: e }),
     })),
   ];
