@@ -32,16 +32,12 @@ pane_path=${3:-}
 dir="$ROOT/$clone"
 [ -d "$dir" ] || exit 0
 
-# One hop of the base mark: `=<base>` when <from> has every commit of origin/<base>,
-# `↓N <base>` when it lacks N of them, and nothing when either ref is missing.
+# One hop of the base mark: `↓N <base>` when <from> lacks N commits of origin/<base>, zero
+# included, and nothing when either ref is missing.
 base_hop() {
   n=$(git -C "$dir" rev-list --count "$1..refs/remotes/origin/$2" 2>/dev/null) || return 0
   case "$n" in "" | *[!0-9]*) return 0 ;; esac
-  if [ "$n" -eq 0 ]; then
-    printf '=%s' "$2"
-  else
-    printf '↓%s %s' "$n" "$2"
-  fi
+  printf '↓%s %s' "$n" "$2"
 }
 
 # One base fetch, moving refs/remotes/origin/<base> and nothing else -- see the header.
@@ -232,8 +228,8 @@ EOF
   [ -n "$rel" ] && out="$out · $rel"
   out="$out · $marks"
   [ -n "$gate" ] && out="$out · $gate"
+  [ -n "$sync" ] && out="$out · $sync"
   [ -n "$branch" ] && out="$out · $branch"
-  [ -n "$sync" ] && out="$out $sync"
   printf '%s ' "$out"
   ;;
 ticket)

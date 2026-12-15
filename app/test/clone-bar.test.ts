@@ -311,11 +311,14 @@ test('the footer says how far behind its base a branch is, and fetches only past
     };
 
     fresh();
-    assert.ok(footer().endsWith(' · feature/BE-1323_close_the_tab =trunk '), footer());
+    assert.ok(footer().endsWith(' · ↓0 trunk · feature/BE-1323_close_the_tab '), footer());
     advance('trunk', 2);
-    assert.ok(footer().includes('=trunk'), 'no fetch yet, so the local ref still says in sync');
+    assert.ok(
+      footer().includes(' · ↓0 trunk · '),
+      'no fetch yet, so the local ref still says in sync',
+    );
     run(clone.path, 'fetch', '-q', 'origin');
-    assert.ok(footer().endsWith('_close_the_tab ↓2 trunk '), footer());
+    assert.ok(footer().endsWith(' · ↓2 trunk · feature/BE-1323_close_the_tab '), footer());
 
     // Stacked: the branch is compared with its target, and the target with trunk.
     run(other, 'checkout', '-q', '-b', 'feat-a', 'origin/trunk~2');
@@ -323,14 +326,17 @@ test('the footer says how far behind its base a branch is, and fetches only past
     advance('feat-a', 1);
     run(clone.path, 'fetch', '-q', 'origin');
     run(clone.path, 'config', 'branch.feature/BE-1323_close_the_tab.hangarPrTarget', 'feat-a');
-    assert.ok(footer().endsWith('_close_the_tab ↓1 feat-a ↓2 trunk '), footer());
+    assert.ok(
+      footer().endsWith(' · ↓1 feat-a ↓2 trunk · feature/BE-1323_close_the_tab '),
+      footer(),
+    );
     // A target this clone has no ref for is named, never counted.
     run(clone.path, 'config', 'branch.feature/BE-1323_close_the_tab.hangarPrTarget', 'gone');
-    assert.ok(footer().endsWith('_close_the_tab → gone '), footer());
+    assert.ok(footer().endsWith(' · → gone · feature/BE-1323_close_the_tab '), footer());
 
     // The default branch itself gets no mark: its `⇣n` against upstream says it already.
     run(clone.path, 'checkout', '-q', 'trunk');
-    assert.ok(!/[=↓]trunk/.test(footer()), footer());
+    assert.ok(!/↓\d+ trunk/.test(footer()), footer());
 
     // Past the TTL the footer takes the lock, stamps the start and fetches in the background.
     rmSync(stamp);
@@ -343,7 +349,7 @@ test('the footer says how far behind its base a branch is, and fetches only past
     const deadline = Date.now() + 10_000;
     while (existsSync(lock) && Date.now() < deadline) execFileSync('sleep', ['0.1']);
     assert.ok(!existsSync(lock), 'the fetch releases its lock');
-    assert.ok(footer().endsWith('_close_the_tab ↓3 trunk '), footer());
+    assert.ok(footer().endsWith(' · ↓3 trunk · feature/BE-1323_close_the_tab '), footer());
     assert.ok(
       !existsSync(join(clone.path, '.git', 'FETCH_HEAD')),
       'the bar never writes FETCH_HEAD',

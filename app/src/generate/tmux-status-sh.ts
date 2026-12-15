@@ -47,11 +47,12 @@ import { singleQuoted } from '../shell-quote.ts';
  *
  * ## The base mark, and the one fetch the bar starts
  *
- * After the branch the footer says whether the branch has everything its BASE has: `=master`, or
- * `↓12 master` when `origin/master` carries twelve commits the branch lacks. The base is the
- * stored PR target when one is set (`pr-target.ts`) and the default branch otherwise, and a
- * stacked branch gets both hops -- `↓3 feat-a =master` is three behind its target, which itself
- * has all of master. The counts are a local `rev-list` against `refs/remotes/origin/…`, and a hop
+ * In front of the branch the footer says how many commits of its BASE the branch lacks:
+ * `↓12 master` when `origin/master` carries twelve it does not have, and `↓0 master` when it has
+ * them all -- one shape for both, so the segment never changes form. The base is the stored PR
+ * target when one is set (`pr-target.ts`) and the default branch otherwise, and a stacked branch
+ * gets both hops -- `↓3 feat-a ↓0 master` is three behind its target, which itself has all of
+ * master. The counts are a local `rev-list` against `refs/remotes/origin/…`, and a hop
  * whose ref is missing is left out rather than guessed.
  *
  * A local count is only as fresh as the remote-tracking ref, so past `forge.baseFetchTtlSeconds`
@@ -192,7 +193,6 @@ const GLYPHS = {
   behind: '⇣',
   gateLocked: '⊠',
   gateArmed: '⊡',
-  baseInSync: '=',
   baseBehind: '↓',
 } as const;
 
@@ -267,16 +267,12 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     'dir="$ROOT/$clone"',
     '[ -d "$dir" ] || exit 0',
     '',
-    '# One hop of the base mark: `=<base>` when <from> has every commit of origin/<base>,',
-    '# `↓N <base>` when it lacks N of them, and nothing when either ref is missing.',
+    '# One hop of the base mark: `↓N <base>` when <from> lacks N commits of origin/<base>, zero',
+    '# included, and nothing when either ref is missing.',
     'base_hop() {',
     '  n=$(git -C "$dir" rev-list --count "$1..refs/remotes/origin/$2" 2>/dev/null) || return 0',
     '  case "$n" in "" | *[!0-9]*) return 0 ;; esac',
-    '  if [ "$n" -eq 0 ]; then',
-    `    printf '${GLYPHS.baseInSync}%s' "$2"`,
-    '  else',
-    `    printf '${GLYPHS.baseBehind}%s %s' "$n" "$2"`,
-    '  fi',
+    `  printf '${GLYPHS.baseBehind}%s %s' "$n" "$2"`,
     '}',
     '',
     '# One base fetch, moving refs/remotes/origin/<base> and nothing else -- see the header.',
@@ -465,8 +461,8 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '  [ -n "$rel" ] && out="$out · $rel"',
     '  out="$out · $marks"',
     '  [ -n "$gate" ] && out="$out · $gate"',
+    '  [ -n "$sync" ] && out="$out · $sync"',
     '  [ -n "$branch" ] && out="$out · $branch"',
-    '  [ -n "$sync" ] && out="$out $sync"',
     '  printf \'%s \' "$out"',
     '  ;;',
     'ticket)',
