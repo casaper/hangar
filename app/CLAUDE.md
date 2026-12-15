@@ -159,6 +159,16 @@ file for the SGR code (`ESC[9m`, `ESC[3m`) to prove a `#[…]` style from a job 
 
 **Never regex-replace `|` across a doc**: Markdown table rows are pipes too. Edit by exact anchor.
 
+**Choose a bar glyph by measuring it in the font that draws it** (the terminal's non-ASCII font):
+`fontTools` bounds plus a Pillow render on the hue, from a scratch venv. Covering the codepoint is
+not enough, and a glyph much shorter than a digit (about 0.6 em) reads as squashed.
+
+**`perl -pi` with a non-ASCII literal needs `-Mutf8 -CSD`**: without them it matches nothing,
+exits 0 and leaves every file untouched.
+
+**`git grep` a bar glyph before swapping it**: one glyph can mean two things on the two lines
+(`✗` is the PR's failed build), so replace it per line, never across the tree.
+
 **The hook command's dry run (`tmp merge -n`) is a read-only smoke test
 against the real fleet** — run them after touching what a `SessionEnd` hook runs.
 
