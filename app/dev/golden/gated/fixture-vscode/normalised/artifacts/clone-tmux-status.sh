@@ -186,7 +186,7 @@ EOF
     while [ -n "$t" ] && [ "$t" != "$DEFAULT_BRANCH" ] && [ "$hops" -lt 4 ]; do
       next=$(git -C "$dir" config --get "branch.$t.hangarPrTarget" 2>/dev/null) || next=""
       [ -n "$next" ] || next=$DEFAULT_BRANCH
-      stack="$stack | $(hop_of "$t" "$next")"
+      stack="$stack │ $(hop_of "$t" "$next")"
       chain="$chain $t"
       t=$next hops=$((hops + 1))
     done
@@ -230,10 +230,12 @@ EOF
     while case "$label" in 0?*) true ;; *) false ;; esac; do label=${label#0}; done
     ;;
   esac
-  # Sections, each behind a pipe: the clone, where in it the pane stands, the git state, one
+  # The clone number, bold -- the one bold thing on the footer, see `paneBorderFormat` -- and
+  # set off by a half block rather than a line: it labels the line, it is not a section of it.
+  # Then sections, each behind a thin `│`: where in the clone the pane stands, the git state, one
   # per stacked hop, the commit gate, and the branch with what it targets.
-  out=$label
-  [ -n "$rel" ] && out="$out | $rel"
+  out="#[bold]$label#[nobold] ▌ "
+  [ -n "$rel" ] && out="$out$rel │ "
   # The git state, one section in a fixed order -- see `GLYPHS`.
   state=""
   add() { state="${state:+$state }$1"; }
@@ -245,17 +247,17 @@ EOF
   [ -n "$staged" ] && add '+'
   [ -n "$modified" ] && add '~'
   [ -n "$untracked" ] && add '?'
-  out="$out | $state$stack | $gate"
+  out="$out$state$stack │ $gate"
   # The branch: whether it targets the default branch or is stacked, its name, and its
-  # target always -- the default branch included, and on the default branch itself. Never
+  # target, in italics, always -- the default branch included, and on itself. Never
   # shortened, and LAST for that reason: a name wider than the pane runs off its right edge,
   # where tmux clips the border, and costs nothing else.
   mark='●'
   [ -n "$target" ] && mark='◐'
   if [ -n "$on_branch" ] && [ -n "$DEFAULT_BRANCH" ]; then
-    out="$out | $mark $branch → ${target:-$DEFAULT_BRANCH}"
+    out="$out │ $mark $branch → #[italics]${target:-$DEFAULT_BRANCH}#[noitalics]"
   elif [ -n "$branch" ]; then
-    out="$out | $mark $branch"
+    out="$out │ $mark $branch"
   fi
   printf '%s ' "$out"
   ;;

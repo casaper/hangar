@@ -296,7 +296,9 @@ export const apcaContrast = (text: string, bg: string): number => {
  * steps puts it at **Lc 54.55**, at Y 0.342 -- `#d57eff` is the nearest sampled colour. 54 is that
  * figure rounded DOWN, which is what lets `test/contrast.test.ts` assert it over a dense sweep and
  * not just over today's palette. It is above APCA's Lc 45 for bold text, which is how the footer
- * draws (`paneBorderFormat`), and the palette's own weakest pick is orange's black at Lc 57.
+ * draws its clone number, and below the Lc 60 APCA asks of normal-weight text, which is how it
+ * draws the rest (`paneBorderFormat`) -- a chosen trade, so the number is the one bold thing on the
+ * line. The palette's own weakest pick is orange's black at Lc 57.
  *
  * **It holds for PURE black and white only.** A near-black picked to match the bar looks tidier and
  * silently voids it -- and degrades worst through `tmux-256color`'s colour cube, on the one
