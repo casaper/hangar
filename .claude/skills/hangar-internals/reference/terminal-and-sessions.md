@@ -742,13 +742,15 @@ much width it needs:
 
 ```
  1 claude  2 shell                                       ABC-1376  ✎#862 ✗ ≈ 12:24
- clone_02 · angular/src/app · ✚✱⇡2 · fixes/msd/ABC-1376_formly_column_selector
+ 2 · angular/src/app · ✚✱⇡2 · ↓0 · fixes/msd/ABC-1376_formly_column_selector
 ```
 
 The top line is `status-right`, and the two facts on it are the two SHORT ones -- because they are
 also the two clickable ones, and clicking is a status-line feature the border does not have. The
 bottom line is the pane border, in the clone's own hue, and it carries everything that needs room:
-the clone, where in it this pane is standing, its git state and its branch. Everything below was
+the clone by its bare index, where in it this pane is standing, its git state, how far behind its
+base the branch is, and the branch -- last and never shortened, so a long name runs off the right
+edge rather than losing characters. Everything below was
 measured on tmux 3.7c, and five of the measurements are the reason the design is shaped the way it
 is rather than the obvious way.
 
