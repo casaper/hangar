@@ -1,7 +1,7 @@
 # Plan items
 
 - [x] [Base mark before the branch, ↓0 when in sync](#base-mark-before-the-branch-0-when-in-sync) - the footer change, its test and the golden captures
-- [ ] [Docs follow the new shape](#docs-follow-the-new-shape) - skills and comments that quote `=master` or the old order
+- [x] [Docs follow the new shape](#docs-follow-the-new-shape) - skills and comments that quote `=master` or the old order
 
 # Context
 

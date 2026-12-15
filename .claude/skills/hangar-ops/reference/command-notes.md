@@ -35,7 +35,7 @@ tool is the separate `<thing>_preview`.
   `--set <branch>` stores one by hand for a stacked branch that has no pull request yet (origin
   must have that branch); `--clear` forgets it. Local only. `status` shows it as `pr target`;
   `list` appends `→ <target>` when it is not the default branch; the footer counts the branch
-  against it and the target against the default branch instead (`↓3 feat-a =master`).
+  against it and the target against the default branch instead (`↓3 feat-a ↓0 master`).
 - **`hangar push [clone]` is the push on its own.** It pushes only a fast-forward: a branch origin
   lacks, or one ahead of origin. Behind is reported and nothing is pushed (`sync` brings it up to
   date); diverged is refused, never forced. It refuses the default branch and a detached HEAD, and

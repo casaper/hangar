@@ -1350,8 +1350,7 @@ might check.
 | `⇡n` `⇣n` | ahead of, behind its upstream | the `## ` line's `[ahead n, behind n]` |
 | `⊠gate` | the commit gate blocks commits here | a lock naming the checked-out branch |
 | `⊡gate KEY` | the gate is armed for that ticket | `armed`, and no lock yet |
-| `=master` | the branch has every commit of its base | `rev-list --count HEAD..origin/<base>` is 0 |
-| `↓n master` | the base has n commits the branch lacks | the same count |
+| `↓n master` | the base has n commits the branch lacks, 0 when in sync | `rev-list --count HEAD..origin/<base>` |
 
 The two gate marks are their own ` · ` segment after the git state, read from
 `.hangar/commit-gate/<clone>.json` (`HangarPaths.commitGateState`). The script greps the file
@@ -1367,13 +1366,14 @@ called `something_behind_x` would otherwise be read as a count.
 
 ### The base mark, and the one fetch the footer starts
 
-After the branch the footer says whether the branch has everything its BASE has: `=master`, or
-`↓12 master` when `origin/master` holds twelve commits the branch lacks. The base is the stored PR
+In front of the branch, as its own ` · ` segment, the footer says how many commits of its BASE the
+branch lacks: `↓12 master` when `origin/master` holds twelve it does not have, and `↓0 master` when
+it has them all -- one shape for both, so the segment never changes form. The base is the stored PR
 target (`pr-target.ts`) when it is set and is not the default branch, and the default branch
-otherwise; a stacked branch gets both hops, `↓3 feat-a =master` -- three behind its target, which
-itself has all of master. The target is read straight from the clone's git config, like the ticket
-binding, so it costs no cache file and no forge call. The default branch itself gets no mark: its
-`⇣n` against its own upstream already says it. A hop whose `refs/remotes/origin/<base>` is
+otherwise; a stacked branch gets both hops, `↓3 feat-a ↓0 master` -- three behind its target,
+which itself has all of master. The target is read straight from the clone's git config, like the
+ticket binding, so it costs no cache file and no forge call. The default branch itself gets no
+mark: its `⇣n` against its own upstream already says it. A hop whose `refs/remotes/origin/<base>` is
 missing is left out rather than guessed, and a target with no ref falls back to `→ <target>`.
 
 The counts are a local `rev-list` and cost nothing; what goes stale is the remote-tracking ref.
