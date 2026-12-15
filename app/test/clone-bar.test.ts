@@ -226,6 +226,7 @@ test('the footer shows the commit gate exactly when the gate itself would act', 
       return execFileSync('sh', [script, 'footer', clone.name, clone.path], { encoding: 'utf8' });
     };
 
+    assert.ok(footer().startsWith(' 1 · '), `the clone by its bare index: ${footer()}`);
     assert.ok(!footer().includes('gate'), 'no state file, nothing shown');
     const locked = footer({
       locked: true,

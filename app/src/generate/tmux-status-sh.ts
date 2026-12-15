@@ -153,16 +153,6 @@ export const issueKeyFor = (hangar: Hangar, branch: string, bound: string | unde
 };
 
 /**
- * How much branch the footer will carry.
- *
- * Measured against this fleet's own branch names: `fixes/ABC-1323_i_can_close_the_browser_tab_even_changes_not_saved`
- * is 58 columns, and every one of them is worth reading. So this is not a fit-the-terminal number
- * -- tmux truncates the border text on a narrow window by itself -- it is a cap that stops a
- * pathological branch name from being the whole line.
- */
-const BRANCH_MAX = 72;
-
-/**
  * How much of the working directory the footer will carry.
  *
  * The branch is the fact worth the width, so the path yields to it: a deep path is shown from its
@@ -253,7 +243,7 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     `FETCH_DIR=${sq(hangar.paths.baseFetch)}`,
     `FETCH_TTL=${String(baseFetchTtlSeconds(hangar))}`,
     `FETCH_LOCK_STALE=${String(BASE_FETCH_LOCK_STALE_SECONDS)}`,
-    `BRANCH_MAX=${String(BRANCH_MAX)}`,
+    `CLONE_PREFIX=${sq(hangar.config.clones.prefix)}`,
     `PATH_MAX=${String(PATH_MAX)}`,
     '',
     'field=${1:-}',
@@ -403,8 +393,8 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '  # base mark below is only for a real branch, so which one this is is kept.',
     '  on_branch=$branch',
     '  [ -n "$branch" ] || branch=$head',
-    "  # The branch's stored PR target (`pr-target.ts`), read before the name is cut. Shown only",
-    '  # when it is not the default branch: a stacked branch is the one worth a glance.',
+    "  # The branch's stored PR target (`pr-target.ts`). Shown only when it is not the default",
+    '  # branch: a stacked branch is the one worth a glance.',
     `  target=$(git -C "$dir" config --get "branch.$branch.${PR_TARGET_KEY}" 2>/dev/null) || target=""`,
     '  [ "$target" = "$DEFAULT_BRANCH" ] && target=""',
     '',
@@ -455,15 +445,23 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '    fi',
     '  fi',
     '',
-    '  if [ ${#branch} -gt "$BRANCH_MAX" ]; then',
-    `    branch="$(printf '%s' "$branch" | cut -c1-"$BRANCH_MAX")…"`,
-    '  fi',
-    '',
-    '  out=" $clone"',
+    '  # The clone by its bare index, `1` rather than its directory name: the prefix is the same',
+    '  # on every clone, the padding is a directory-listing concern, and the index is what every',
+    '  # `hangar` command takes. A name that is not prefix-and-digits is shown as it is.',
+    '  label=$clone',
+    '  case "$clone" in',
+    '  "$CLONE_PREFIX"[0-9]*)',
+    '    label=${clone#"$CLONE_PREFIX"}',
+    '    while case "$label" in 0?*) true ;; *) false ;; esac; do label=${label#0}; done',
+    '    ;;',
+    '  esac',
+    '  out=" $label"',
     '  [ -n "$rel" ] && out="$out · $rel"',
     '  out="$out · $marks"',
     '  [ -n "$gate" ] && out="$out · $gate"',
     '  [ -n "$sync" ] && out="$out · $sync"',
+    '  # The branch is never shortened, and it is LAST for that reason: a name wider than the',
+    '  # pane runs off its right edge, where tmux clips the border, and costs nothing else.',
     '  [ -n "$branch" ] && out="$out · $branch"',
     '  printf \'%s \' "$out"',
     '  ;;',

@@ -18,7 +18,7 @@ PR_LOCK_STALE=300
 FETCH_DIR='%HANGAR%/.hangar/base-fetch'
 FETCH_TTL=300
 FETCH_LOCK_STALE=300
-BRANCH_MAX=72
+CLONE_PREFIX='checkout_'
 PATH_MAX=36
 
 field=${1:-}
@@ -170,8 +170,8 @@ EOF
   # base mark below is only for a real branch, so which one this is is kept.
   on_branch=$branch
   [ -n "$branch" ] || branch=$head
-  # The branch's stored PR target (`pr-target.ts`), read before the name is cut. Shown only
-  # when it is not the default branch: a stacked branch is the one worth a glance.
+  # The branch's stored PR target (`pr-target.ts`). Shown only when it is not the default
+  # branch: a stacked branch is the one worth a glance.
   target=$(git -C "$dir" config --get "branch.$branch.hangarPrTarget" 2>/dev/null) || target=""
   [ "$target" = "$DEFAULT_BRANCH" ] && target=""
 
@@ -222,15 +222,23 @@ EOF
     fi
   fi
 
-  if [ ${#branch} -gt "$BRANCH_MAX" ]; then
-    branch="$(printf '%s' "$branch" | cut -c1-"$BRANCH_MAX")…"
-  fi
-
-  out=" $clone"
+  # The clone by its bare index, `1` rather than its directory name: the prefix is the same
+  # on every clone, the padding is a directory-listing concern, and the index is what every
+  # `hangar` command takes. A name that is not prefix-and-digits is shown as it is.
+  label=$clone
+  case "$clone" in
+  "$CLONE_PREFIX"[0-9]*)
+    label=${clone#"$CLONE_PREFIX"}
+    while case "$label" in 0?*) true ;; *) false ;; esac; do label=${label#0}; done
+    ;;
+  esac
+  out=" $label"
   [ -n "$rel" ] && out="$out · $rel"
   out="$out · $marks"
   [ -n "$gate" ] && out="$out · $gate"
   [ -n "$sync" ] && out="$out · $sync"
+  # The branch is never shortened, and it is LAST for that reason: a name wider than the
+  # pane runs off its right edge, where tmux clips the border, and costs nothing else.
   [ -n "$branch" ] && out="$out · $branch"
   printf '%s ' "$out"
   ;;
