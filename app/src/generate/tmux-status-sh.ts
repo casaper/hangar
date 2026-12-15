@@ -47,7 +47,7 @@ import { singleQuoted } from '../shell-quote.ts';
  *
  * ## The base mark, and the one fetch the bar starts
  *
- * In front of the branch the footer says how many commits of its BASE the branch lacks: `↓12`
+ * First of the counts the footer says how many commits of its BASE the branch lacks: `↓12`
  * when `origin/master` carries twelve it does not have, and `↓0` when it has them all -- one shape
  * for both, so the segment never changes form. The default branch is the base nearly always, so it
  * goes unnamed; a stored PR target (`pr-target.ts`) is named, and a stacked branch gets both hops
@@ -164,25 +164,21 @@ const PATH_MAX = 36;
 /**
  * The glyphs, and what each one means. Ink on the hue, never colour -- see the header.
  *
- * `✔` is the only one that appears alone: it means there is nothing else to say, so a clean tree
- * reads as one character rather than as an empty gap that could equally be a broken script.
- *
- * The two gate marks are not git state and so get their own segment: `⊠` is a lock in force on
- * this branch, `⊡` a gate armed for a ticket whose branch is not cut yet, or for no ticket.
- * Single-width BMP symbols rather than a padlock emoji, because tmux and the emulator disagree on
- * an emoji's width and the rest of the line then lands a column off.
+ * They make ONE segment, space-separated, in a fixed order: `⚑` `‼` when present, then the two
+ * counts that are always drawn -- `↓n` behind the base, `↑n` unpushed -- then `⇣n` behind its
+ * upstream when it is, and `+` `~` `?` for staged, unstaged and untracked, present or absent and
+ * never counted. Always-drawn counts are what keep a clean tree from reading as an empty gap.
+ * Single-width BMP symbols only, because tmux and the emulator disagree on an emoji's width and
+ * the rest of the line then lands a column off.
  */
 const GLYPHS = {
-  clean: '✔',
-  staged: '✚',
-  modified: '✱',
+  staged: '+',
+  modified: '~',
   untracked: '?',
   conflict: '‼',
   inProgress: '⚑',
-  ahead: '⇡',
+  unpushed: '↑',
   behind: '⇣',
-  gateLocked: '⊠',
-  gateArmed: '⊡',
   baseBehind: '↓',
 } as const;
 
@@ -304,9 +300,9 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     `    rel="…$(printf '%s' "$rel" | cut -c$((\${#rel} - PATH_MAX + 2))-)"`,
     '  fi',
     '',
-    '  # One walk for the branch, the ahead/behind counts and every file state. See the header',
-    '  # for why --no-optional-locks is load-bearing rather than tidy.',
-    '  staged="" modified="" untracked="" conflict="" ahead="" behind="" head=""',
+    '  # One walk for the branch, the behind count and every file state. See the header for why',
+    '  # --no-optional-locks is load-bearing rather than tidy.',
+    '  staged="" modified="" untracked="" conflict="" behind="" head=""',
     '  status=$(git -C "$dir" --no-optional-locks status --porcelain=v1 -b 2>/dev/null) || status=""',
     '  # A here-document, not a pipe: a `while read` on the right of a pipe runs in a subshell in',
     '  # every POSIX shell, and each variable set below would be discarded at the `done`.',
@@ -315,7 +311,6 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '    "## "*)',
     '      head=${line#"## "}',
     '      head=${head%%...*}',
-    "      case \"$line\" in *'[ahead '*) n=${line#*'[ahead '}; n=${n%%,*}; ahead=${n%%]*} ;; esac",
     "      case \"$line\" in *'behind '*) n=${line#*'behind '}; behind=${n%%]*} ;; esac",
     '      ;;',
     '    "??"*) untracked=1 ;;',
@@ -338,53 +333,47 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '  *) branch=$head ;;',
     '  esac',
     '',
-    '  # A branch called `something_behind_x` would otherwise be read as a count. Both counts come',
-    '  # from the same line as the branch name, so both are checked rather than trusted.',
-    '  case "$ahead" in "" | *[!0-9]*) ahead="" ;; esac',
+    '  # A branch called `something_behind_x` would otherwise be read as a count: it comes from',
+    '  # the same line as the branch name, so it is checked rather than trusted.',
     '  case "$behind" in "" | *[!0-9]*) behind="" ;; esac',
+    '',
+    '  # Unpushed: commits HEAD has that no origin ref has, so a branch with no upstream yet',
+    '  # counts everything it would push. An unborn branch answers nothing, which is 0.',
+    '  unpushed=$(git -C "$dir" rev-list --count HEAD --not --remotes=origin 2>/dev/null) ||',
+    '    unpushed=0',
+    '  case "$unpushed" in "" | *[!0-9]*) unpushed=0 ;; esac',
     '',
     '  # A rebase or a merge is the state worth interrupting a glance for, so it leads.',
     '  git_dir=$(git -C "$dir" rev-parse --git-dir 2>/dev/null) || git_dir=""',
-    '  marks="" in_progress=""',
+    '  in_progress=""',
     '  if [ -n "$git_dir" ]; then',
     '    case "$git_dir" in /*) ;; *) git_dir="$dir/$git_dir" ;; esac',
     '    if [ -d "$git_dir/rebase-merge" ] || [ -d "$git_dir/rebase-apply" ] ||',
     '      [ -f "$git_dir/MERGE_HEAD" ]; then',
     '      in_progress=1',
-    `      marks="\${marks}${GLYPHS.inProgress}"`,
     '    fi',
     '  fi',
-    `  [ -n "$conflict" ] && marks="\${marks}${GLYPHS.conflict}"`,
-    `  [ -n "$staged" ] && marks="\${marks}${GLYPHS.staged}"`,
-    `  [ -n "$modified" ] && marks="\${marks}${GLYPHS.modified}"`,
-    `  [ -n "$untracked" ] && marks="\${marks}${GLYPHS.untracked}"`,
-    '  # Nothing to say IS the thing to say. An empty run of glyphs would read as a broken',
-    '  # script rather than as a clean tree, so a clean tree gets a character of its own -- and',
-    '  # it is decided BEFORE the arrows, because a tree that is clean and merely ahead of its',
-    '  # remote is clean, and a lone `⇡6` there reads as an answer with the first half missing.',
-    `  [ -n "$marks" ] || marks=${sq(GLYPHS.clean)}`,
-    `  [ -n "$ahead" ] && marks="\${marks}${GLYPHS.ahead}\${ahead}"`,
-    `  [ -n "$behind" ] && marks="\${marks}${GLYPHS.behind}\${behind}"`,
     '',
-    '  # The commit gate, from the state file `hangar-commit-gate` writes one key per line. Locked',
-    "  # counts only on the branch the lock names -- the same rule as the gate's own activeLock,",
-    '  # so a lock left on another branch is not shown as blocking this one. Armed names its',
-    '  # ticket, because an armed clone sits on the default branch, which does not -- and an arm',
-    '  # with no ticket (`C-b C-g` on the default branch) shows the mark alone.',
-    '  gate="" g_locked="" g_armed="" g_branch="" g_ticket=""',
+    '  # The commit gate, from the state file `hangar-commit-gate` writes one key per line, and',
+    '  # always drawn: `gate` when it is in force, struck through when it is not. Locked counts',
+    "  # only on the branch the lock names -- the same rule as the gate's own activeLock, so a",
+    '  # lock left on another branch is not shown as blocking this one. Armed counts as in',
+    '  # force: the next branch naming its ticket is locked the moment it is checked out. The',
+    "  # strike is a tmux style, which a job's output may carry; the hue and bold are kept.",
+    "  gate='#[strikethrough]gate#[nostrikethrough]'",
+    '  g_locked="" g_armed="" g_branch=""',
     '  if [ -f "$GATE_DIR/$clone.json" ]; then',
     '    while IFS= read -r line; do',
     '      case "$line" in',
     `      *'"locked": true'*) g_locked=1 ;;`,
     `      *'"armed": true'*) g_armed=1 ;;`,
     `      *'"branch": "'*) g_branch=\${line#*'"branch": "'}; g_branch=\${g_branch%'"'*} ;;`,
-    `      *'"ticket": "'*) g_ticket=\${line#*'"ticket": "'}; g_ticket=\${g_ticket%'"'*} ;;`,
     '      esac',
     '    done <"$GATE_DIR/$clone.json"',
     '    if [ -n "$g_locked" ]; then',
-    `      [ -n "$branch" ] && [ "$g_branch" = "$branch" ] && gate=${sq(`${GLYPHS.gateLocked}gate`)}`,
+    '      [ -n "$branch" ] && [ "$g_branch" = "$branch" ] && gate=gate',
     '    elif [ -n "$g_armed" ]; then',
-    `      gate="${GLYPHS.gateArmed}gate\${g_ticket:+ $g_ticket}"`,
+    '      gate=gate',
     '    fi',
     '  fi',
     '',
@@ -457,9 +446,18 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '  esac',
     '  out=" $label"',
     '  [ -n "$rel" ] && out="$out · $rel"',
-    '  out="$out · $marks"',
-    '  [ -n "$gate" ] && out="$out · $gate"',
-    '  [ -n "$sync" ] && out="$out · $sync"',
+    '  # The git state, one segment in a fixed order -- see `GLYPHS`.',
+    '  state=""',
+    '  add() { state="${state:+$state }$1"; }',
+    `  [ -n "$in_progress" ] && add ${sq(GLYPHS.inProgress)}`,
+    `  [ -n "$conflict" ] && add ${sq(GLYPHS.conflict)}`,
+    '  [ -n "$sync" ] && add "$sync"',
+    `  add "${GLYPHS.unpushed}$unpushed"`,
+    `  [ -n "$behind" ] && [ "$behind" -gt 0 ] && add "${GLYPHS.behind}$behind"`,
+    `  [ -n "$staged" ] && add ${sq(GLYPHS.staged)}`,
+    `  [ -n "$modified" ] && add ${sq(GLYPHS.modified)}`,
+    `  [ -n "$untracked" ] && add ${sq(GLYPHS.untracked)}`,
+    '  out="$out · $state · $gate"',
     '  # The branch is never shortened, and it is LAST for that reason: a name wider than the',
     '  # pane runs off its right edge, where tmux clips the border, and costs nothing else.',
     '  [ -n "$branch" ] && out="$out · $branch"',
