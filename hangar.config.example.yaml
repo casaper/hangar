@@ -184,7 +184,7 @@ forge:
   # prCacheTtlSeconds: 90
 
   # How many seconds may pass between two fetches of the base the clone footer counts a branch
-  # behind (`⇩12`): the default branch, and a stacked branch's PR target. The fetch is
+  # behind (`↓12`): the default branch, and a stacked branch's PR target. The fetch is
   # spawned detached from a redraw, moves only `refs/remotes/origin/<base>`, and never writes
   # FETCH_HEAD -- so a hangar nobody is looking at fetches nothing. Floor 30.
   # baseFetchTtlSeconds: 120

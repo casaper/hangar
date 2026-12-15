@@ -39,16 +39,16 @@ behind_of() {
   printf %s "$n"
 }
 
-# One stacked hop, on origin refs alone so every clone agrees: `⇩a ⇧b`, the commits of
-# origin/<base> that origin/<target> lacks and the other way round; `⇩?` when a ref is
+# One stacked hop, on origin refs alone so every clone agrees: `↓a ↑b`, the commits of
+# origin/<base> that origin/<target> lacks and the other way round; `↓?` when a ref is
 # missing.
 hop_of() {
   lr=$(git -C "$dir" rev-list --left-right --count \
     "refs/remotes/origin/$2...refs/remotes/origin/$1" 2>/dev/null) || lr=""
   a=${lr%%[!0-9]*} b=${lr##*[!0-9]}
-  case "$a" in "" | *[!0-9]*) printf '⇩?'; return 0 ;; esac
-  case "$b" in "" | *[!0-9]*) printf '⇩?'; return 0 ;; esac
-  printf '⇩%s ⇧%s' "$a" "$b"
+  case "$a" in "" | *[!0-9]*) printf '↓?'; return 0 ;; esac
+  case "$b" in "" | *[!0-9]*) printf '↓?'; return 0 ;; esac
+  printf '↓%s ↑%s' "$a" "$b"
 }
 
 # One base fetch, moving refs/remotes/origin/<base> and nothing else -- see the header.
@@ -178,7 +178,7 @@ EOF
   if [ -n "$on_branch" ] && [ -n "$DEFAULT_BRANCH" ] &&
     [ "$on_branch" != "$DEFAULT_BRANCH" ]; then
     n=$(behind_of HEAD "${target:-$DEFAULT_BRANCH}")
-    sync="⇩${n:-?}"
+    sync="↓${n:-?}"
     # A stacked branch: one more section per hop, each target against ITS stored target or
     # the default branch, until the default branch is reached. Four hops at most, so a
     # target pointing back into its own chain cannot loop.
@@ -242,7 +242,7 @@ EOF
   [ -n "$in_progress" ] && add '⚑'
   [ -n "$conflict" ] && add '‼'
   [ -n "$sync" ] && add "$sync"
-  add "⇧$unpushed"
+  add "↑$unpushed"
   [ -n "$behind" ] && [ "$behind" -gt 0 ] && add "⇣$behind"
   [ -n "$staged" ] && add '+'
   [ -n "$modified" ] && add '~'
