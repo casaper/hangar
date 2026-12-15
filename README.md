@@ -63,7 +63,7 @@ browser test run — that isolation is the entire reason the fleet exists.
   ```
    1 claude  2 shell                              ABC-1323  PR#1204  14:20
    $
-   1 · src/app · ↓0 ↑2 + ~ · gate · fixes/ABC-1323_i_can_close_the_browser_tab_even_changes_not_saved
+   1 | src/app | ↓0 ↑2 + ~ | ◇  | ● fixes/ABC-1323_i_can_close_the_browser_tab_even_changes_not_saved → master
   ```
 
   The same keys in the clone's VS Code window, macOS only, come from the hangar keys extension

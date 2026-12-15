@@ -103,18 +103,18 @@ nothing leaks into a sibling. `tmux show -w` is how to see what painted a window
 The bar is two lines. The top one is **neutral** -- a dark background with grey text -- with the
 window tabs on the left and the issue key, the pull request and the clock on the right; the
 current tab arrives on it as a **background block** in the clone's hue. The bottom line is the
-**footer**, drawn on the pane border: the clone's index, where in it the pane stands, its git
-state as one segment -- behind its base (`↓4`, `↓0` when in sync; a stored PR target is named,
-`↓4 feat-a`), unpushed (`↑2`), then `+` staged, `~` unstaged, `?` untracked -- the commit gate
-(`gate`, struck through when off) and the branch, never shortened, on a band of the clone's
-hue. The base is
+**footer**, drawn on the pane border as ` | `-separated sections: the clone's index, where in it
+the pane stands, the git state -- behind its target (`↓4`, `↓0` in sync), unpushed (`↑2`), then
+`+` staged, `~` unstaged, `?` untracked -- one more `↓a ↑b` per stacked hop, the commit gate
+(`◇` committing allowed, `◆B` blocked) and the branch, `●` targeting the default branch or `◐`
+stacked, then `branch → target`, never shortened, on a band of the clone's hue. The base is
 kept fresh by a background `git fetch` at most every `forge.baseFetchTtlSeconds` (120 s).
 
 ```
  1 claude   2 shell   3 app                      ABC-1323  ✎#862 ✗ ≈  10:11
 └─────────┘
  the window you are in: the hue, with an ink on it
- 1 · web/src · ↓4 ↑0 ~ ? · gate · ABC-1323-storefront-checkout
+1 | web/src | ↓4 ↑0 ~ ? | ◇  | ● ABC-1323-storefront-checkout → master
 └────────────────────────────────────────────────────────────────────────┘
  the footer: the clone's hue, edge to edge
 ```

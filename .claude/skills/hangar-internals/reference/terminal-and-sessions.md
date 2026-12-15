@@ -742,7 +742,7 @@ much width it needs:
 
 ```
  1 claude  2 shell                                       ABC-1376  ✎#862 ✗ ≈ 12:24
- 2 · angular/src/app · ↓0 ↑2 + ~ · gate · fixes/msd/ABC-1376_formly_column_selector
+2 | angular/src/app | ↓0 ↑2 + ~ | ◇  | ● fixes/msd/ABC-1376_formly_column_selector → master
 ```
 
 The top line is `status-right`, and the two facts on it are the two SHORT ones -- because they are
@@ -1347,53 +1347,58 @@ might check.
 | ----- | ----- | ---- |
 | `⚑` | a rebase or merge is half-applied | `rebase-merge`, `rebase-apply`, `MERGE_HEAD` |
 | `‼` | conflicts | a `U` on either side, or `AA`/`DD` |
-| `↓n` | the base has n commits the branch lacks, 0 when in sync | `rev-list --count HEAD..origin/<base>` |
+| `↓n` | the target has n commits the branch lacks, 0 when in sync | `rev-list --count HEAD..origin/<target>` |
 | `↑n` | unpushed: n commits no origin ref has, always drawn | `rev-list --count HEAD --not --remotes=origin` |
 | `⇣n` | behind its upstream, when it is | the `## ` line's `behind n` |
 | `+` | staged | a non-space index column |
 | `~` | changed and not staged | `M` or `D` in the work-tree column |
 | `?` | untracked | `??` |
-| `gate` | the commit gate is locked on this branch, or armed | the state file |
-| struck `gate` | the gate is off | no state file, or a lock naming another branch |
+| `◇` | committing is allowed | no state file, an arm, or a lock naming another branch |
+| `◆B` | the commit gate blocks commits here | a lock naming the checked-out branch |
+| `●` / `◐` | the pull request targets the default branch / is stacked | the stored PR target |
 
-All of it but the gate is ONE ` · ` segment, space-separated, in that order: `↓0 ↑2 + ~ ?`. The
-two counts are always drawn, which is also what keeps a clean tree from reading as an empty gap;
-the rest is presence only and never counted. `↑n` counts against every origin ref rather than the
-upstream, so a branch not yet pushed counts everything it would push.
+The footer is ` | `-separated sections: the clone's index, the pane's place in it, the git state,
+one section per stacked hop, the gate, and the branch -- `1 | ↓0 ↑2 + ~ | ↓3 ↑1 | ◇  | ◐ feat →
+feat-a`. The git state is space-separated in the table's order. The two counts are always drawn,
+which is also what keeps a clean tree from reading as an empty gap; the rest is presence only and
+never counted. `↑n` counts against every origin ref rather than the upstream, so a branch not yet
+pushed counts everything it would push.
 
-The gate is its own segment, right before the branch, and always drawn: `gate` in force, struck
-through with tmux's own `#[strikethrough]` style when not -- a job's output may carry `#[…]`, and
-the hue and bold around it survive. It is read from
+The gate is two columns in both states -- `◇` and a no-break space, or `◆B` -- so nothing after
+it moves when it flips. It is read from
 `.hangar/commit-gate/<clone>.json` (`HangarPaths.commitGateState`). The script greps the file
 rather than parsing JSON, which holds only because `hangar-commit-gate` writes it one key per line
 -- change `writeState`'s indent and the footer goes quiet. A lock counts only on the branch it
 names, `activeLock`'s own rule: the gate leaves a lock in place when its branch is checked out
-elsewhere, and an unstruck `gate` there would claim a block that is not happening. Armed counts
-as in force: the next branch naming its ticket is locked the moment it is checked out.
+elsewhere, and `◆B` there would claim a block that is not happening. An armed gate reads `◇`:
+`hangar-commit-gate` still lets commits through while armed, and locks the next branch naming
+its ticket.
+
+The branch section always names the target, `● feat → master` and on the default branch itself
+`● master → master`, so it has one shape everywhere.
 
 `⇣n` is checked to be digits before it is shown: it is parsed out of the same line as the branch
 name, so a branch called `something_behind_x` would otherwise be read as a count.
 
 ### The base mark, and the one fetch the footer starts
 
-In front of the branch, as its own ` · ` segment, the footer says how many commits of its BASE the
-branch lacks: `↓12` when `origin/master` holds twelve it does not have, and `↓0` when it has them
-all -- one shape for both, so the segment never changes form. The base is the stored PR target
-(`pr-target.ts`) when it is set and is not the default branch, and the default branch otherwise.
-Only a target is named after its count, since the default branch is the base nearly always; a
-stacked branch gets both hops, `↓3 feat-a ↓0` -- three behind its target, which itself has all
-of master. The target is read straight from the clone's git config, like the
-ticket binding, so it costs no cache file and no forge call. The default branch itself gets no
-mark: its `⇣n` against its own upstream already says it. A hop whose `refs/remotes/origin/<base>` is
-missing is left out rather than guessed, and a target with no ref falls back to `→ <target>`.
+The first count says how many commits of its TARGET the branch lacks -- the stored PR target
+(`pr-target.ts`) when it is set and is not the default branch, and the default branch otherwise:
+`↓12` when `origin/master` holds twelve it does not have, `↓0` when it has them all, `↓?` when the
+ref is missing. A stacked branch gets one more section per hop: each target against ITS stored
+target, or the default branch, as `↓a ↑b` -- the base's commits the target lacks and the other way
+round -- on origin refs alone, so every clone agrees. Four hops at most, so a chain pointing back
+into itself cannot loop. Targets are read straight from the clone's git config, like the ticket
+binding, so they cost no cache file and no forge call. The default branch itself gets no `↓`: its
+`⇣n` against its own upstream already says it.
 
 The counts are a local `rev-list` and cost nothing; what goes stale is the remote-tracking ref.
 So past `forge.baseFetchTtlSeconds` (120 by default) the footer spawns one detached
-`git fetch origin <default>`, then `<target>`, under the same `mkdir` lock, stale-lock sweep and
-epoch stamp as the `pr` field's refresh (`.hangar/base-fetch/<clone>`, `base-fetch.ts`), and draws
-the old count now. The stamp is written when the fetch STARTS, so a fetch that fails offline is
-retried a TTL later rather than at every redraw. It runs in clones people are working in, so it
-leaves everything but one ref alone:
+`git fetch origin <default>`, then each target in the chain, under the same `mkdir` lock,
+stale-lock sweep and epoch stamp as the `pr` field's refresh (`.hangar/base-fetch/<clone>`,
+`base-fetch.ts`), and draws the old count now. The stamp is written when the fetch STARTS, so a
+fetch that fails offline is retried a TTL later rather than at every redraw. It runs in clones
+people are working in, so it leaves everything but its refs alone:
 
 - `--no-write-fetch-head`: a developer's own `FETCH_HEAD` and `git pull` are not touched.
 - `--no-tags` and `--no-auto-maintenance`: no tag refs, and no `gc` behind anybody's back.
