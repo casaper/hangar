@@ -115,8 +115,8 @@ fresh by a background `git fetch` at most every `forge.baseFetchTtlSeconds` (120
  1 claude   2 shell   3 app                      ABC-1323  ✎#862 ✗ ≈  10:11
 └─────────┘
  the window you are in: the hue, with an ink on it
-1 ▌ web/src │ ↓4 ↑0 ~ ? │ ◇  │ ● ABC-1323-storefront-checkout → master
-└────────────────────────────────────────────────────────────────────────┘
+ 1 ▌ web/src │ ↓4 ↑0 ~ ? │ ◇  │ ● ABC-1323-storefront-checkout → master
+└─────────────────────────────────────────────────────────────────────────┘
  the footer: the clone's hue, edge to edge
 ```
 

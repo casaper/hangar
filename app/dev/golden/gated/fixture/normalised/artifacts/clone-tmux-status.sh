@@ -230,6 +230,8 @@ EOF
     while case "$label" in 0?*) true ;; *) false ;; esac; do label=${label#0}; done
     ;;
   esac
+  # Padded to two cells, so the half block stands in one column for clones 1 to 99.
+  [ ${#label} -lt 2 ] && label=" $label"
   # The clone number, bold -- the one bold thing on the footer, see `paneBorderFormat` -- and
   # set off by a half block rather than a line: it labels the line, it is not a section of it.
   # Then sections, each behind a thin `│`: where in the clone the pane stands, the git state, one
