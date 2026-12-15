@@ -48,11 +48,11 @@ import { singleQuoted } from '../shell-quote.ts';
  * ## The base mark, and the one fetch the bar starts
  *
  * First of the counts the footer says how many commits of its TARGET the branch lacks -- the
- * stored PR target (`pr-target.ts`), else the default branch: `↓12` when `origin/master` carries
- * twelve it does not have, `↓0` when it has them all, `↓?` when the ref is missing. The branch
+ * stored PR target (`pr-target.ts`), else the default branch: `⇩12` when `origin/master` carries
+ * twelve it does not have, `⇩0` when it has them all, `⇩?` when the ref is missing. The branch
  * section names the target (`● feat → master`, `◐` when stacked), so the count does not. A
- * stacked branch gets one more ` │ ` section per hop, `↓a ↑b` between each target and ITS stored
- * target (or the default branch), on origin refs alone so every clone agrees -- `↓0 ↑2 | ↓3 ↑1`
+ * stacked branch gets one more ` │ ` section per hop, `⇩a ⇧b` between each target and ITS stored
+ * target (or the default branch), on origin refs alone so every clone agrees -- `⇩0 ⇧2 | ⇩3 ⇧1`
  * is a branch on top of feat-a, which is three behind master and one ahead. Four hops at most.
  *
  * A local count is only as fresh as the remote-tracking ref, so past `forge.baseFetchTtlSeconds`
@@ -165,7 +165,7 @@ const PATH_MAX = 36;
  * The glyphs, and what each one means. Ink on the hue, never colour -- see the header.
  *
  * The git state is ONE ` │ ` section, space-separated, in a fixed order: `⚑` `‼` when present,
- * then the two counts that are always drawn -- `↓n` behind the target, `↑n` unpushed -- then `⇣n`
+ * then the two counts that are always drawn -- `⇩n` behind the target, `⇧n` unpushed -- then `⇣n`
  * behind its upstream when it is, and `+` `~` `?` for staged, unstaged and untracked, present or
  * absent and never counted. Always-drawn counts keep a clean tree from reading as an empty gap.
  *
@@ -181,9 +181,9 @@ const GLYPHS = {
   untracked: '?',
   conflict: '‼',
   inProgress: '⚑',
-  unpushed: '↑',
+  unpushed: '⇧',
   behind: '⇣',
-  baseBehind: '↓',
+  baseBehind: '⇩',
   gateOpen: '◇\u00a0',
   gateBlocked: '◆B',
   targetsDefault: '●',
@@ -270,8 +270,8 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '  printf %s "$n"',
     '}',
     '',
-    '# One stacked hop, on origin refs alone so every clone agrees: `↓a ↑b`, the commits of',
-    '# origin/<base> that origin/<target> lacks and the other way round; `↓?` when a ref is',
+    '# One stacked hop, on origin refs alone so every clone agrees: `⇩a ⇧b`, the commits of',
+    '# origin/<base> that origin/<target> lacks and the other way round; `⇩?` when a ref is',
     '# missing.',
     'hop_of() {',
     '  lr=$(git -C "$dir" rev-list --left-right --count \\',

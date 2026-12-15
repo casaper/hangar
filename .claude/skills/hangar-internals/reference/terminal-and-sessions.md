@@ -742,7 +742,7 @@ much width it needs:
 
 ```
  1 claude  2 shell                                       ABC-1376  ✎#862 ✗ ≈ 12:24
-2 ▌ angular/src/app │ ↓0 ↑2 + ~ │ ◇  │ ● fixes/msd/ABC-1376_formly_column_selector → master
+2 ▌ angular/src/app │ ⇩0 ⇧2 + ~ │ ◇  │ ● fixes/msd/ABC-1376_formly_column_selector → master
 ```
 
 The top line is `status-right`, and the two facts on it are the two SHORT ones -- because they are
@@ -1347,8 +1347,8 @@ might check.
 | ----- | ----- | ---- |
 | `⚑` | a rebase or merge is half-applied | `rebase-merge`, `rebase-apply`, `MERGE_HEAD` |
 | `‼` | conflicts | a `U` on either side, or `AA`/`DD` |
-| `↓n` | the target has n commits the branch lacks, 0 when in sync | `rev-list --count HEAD..origin/<target>` |
-| `↑n` | unpushed: n commits no origin ref has, always drawn | `rev-list --count HEAD --not --remotes=origin` |
+| `⇩n` | the target has n commits the branch lacks, 0 when in sync | `rev-list --count HEAD..origin/<target>` |
+| `⇧n` | unpushed: n commits no origin ref has, always drawn | `rev-list --count HEAD --not --remotes=origin` |
 | `⇣n` | behind its upstream, when it is | the `## ` line's `behind n` |
 | `+` | staged | a non-space index column |
 | `~` | changed and not staged | `M` or `D` in the work-tree column |
@@ -1359,12 +1359,12 @@ might check.
 
 The footer is the clone's index, set off by a `▌` because it labels the line rather than being a
 section of it, then ` │ `-separated sections: the pane's place in it, the git state, one section
-per stacked hop, the gate, and the branch -- `1 ▌ ↓0 ↑2 + ~ │ ↓3 ↑1 │ ◇  │ ◐ feat → feat-a`.
+per stacked hop, the gate, and the branch -- `1 ▌ ⇩0 ⇧2 + ~ │ ⇩3 ⇧1 │ ◇  │ ◐ feat → feat-a`.
 The number is drawn unpadded, as far left as it can go: tmux itself starts a pane-border format
 two columns in from the pane's edge (measured: column 3), and no option moves it.
 The git state is space-separated in the table's order. The two counts are always drawn, which is
 also what keeps a clean tree from reading as an empty gap; the rest is presence only and never
-counted. `↑n` counts against every origin ref rather than the upstream, so a branch not yet
+counted. `⇧n` counts against every origin ref rather than the upstream, so a branch not yet
 pushed counts everything it would push.
 
 The gate is two columns in both states -- `◇` and a no-break space, or `◆B` -- so nothing after
@@ -1389,12 +1389,12 @@ name, so a branch called `something_behind_x` would otherwise be read as a count
 
 The first count says how many commits of its TARGET the branch lacks -- the stored PR target
 (`pr-target.ts`) when it is set and is not the default branch, and the default branch otherwise:
-`↓12` when `origin/master` holds twelve it does not have, `↓0` when it has them all, `↓?` when the
+`⇩12` when `origin/master` holds twelve it does not have, `⇩0` when it has them all, `⇩?` when the
 ref is missing. A stacked branch gets one more section per hop: each target against ITS stored
-target, or the default branch, as `↓a ↑b` -- the base's commits the target lacks and the other way
+target, or the default branch, as `⇩a ⇧b` -- the base's commits the target lacks and the other way
 round -- on origin refs alone, so every clone agrees. Four hops at most, so a chain pointing back
 into itself cannot loop. Targets are read straight from the clone's git config, like the ticket
-binding, so they cost no cache file and no forge call. The default branch itself gets no `↓`: its
+binding, so they cost no cache file and no forge call. The default branch itself gets no `⇩`: its
 `⇣n` against its own upstream already says it.
 
 The counts are a local `rev-list` and cost nothing; what goes stale is the remote-tracking ref.

@@ -107,7 +107,7 @@ const forgeSchema = z.strictObject({
    * How many seconds may pass between two fetches of the base the clone bar compares a branch
    * against -- the default branch, and a stacked branch's stored PR target.
    *
-   * Like `prCacheTtlSeconds`, a ceiling on how stale the footer's `↓N` may be rather than
+   * Like `prCacheTtlSeconds`, a ceiling on how stale the footer's `⇩N` may be rather than
    * a poll: the fetch is spawned detached from a redraw, so a hangar nobody looks at fetches
    * nothing. The default is 120. The floor is 30 because each one is an SSH round trip per clone.
    */
