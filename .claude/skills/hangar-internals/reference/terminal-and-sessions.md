@@ -1162,8 +1162,10 @@ hangar's own `keys.palette` entries, whose names are one repo's business. The sl
 **Three palette behaviours with a reason each.** `open-plan` leads with, and marks in the picker,
 the plan the clone's newest session works on: `activePlanOf` reads the last `planFilePath` out of
 the final 4 MB of that transcript (a clone holds several unfinished plans, and the newest FILE is
-not always the session's). A `keys.palette` entry with `releaseGate: true` (session entries only)
-runs `hangar-commit-gate unlock` first when `status` says the gate is ACTIVE on this branch, which
+not always the session's). `open-active-plan` (`key active-plan`) opens that same plan
+directly, with no picker, and says so on the bar when the session has named none. A
+`keys.palette` entry with `releaseGate: true` (session entries only) runs
+`hangar-commit-gate unlock` first when `status` says the gate is ACTIVE on this branch, which
 the `granular-commits` skill needs in order to commit at all; the press is the user's, and the
 gate's own guard still refuses an agent running `key palette --entry`. `finder-any-dir` is
 `key finder-dir`: one list of the clone's directories (git's) and the hangar `tmp/` ones
