@@ -266,8 +266,8 @@ tool is the separate `<thing>_preview`.
   drawn; the last three only say whether there is any. They are glyphs rather than colours on
   purpose: the footer sits on the clone's hue, and a red mark on the red clone would be invisible.
 
-  **The commit gate shows there too**, right before the branch: `✗` means `git commit` is
-  blocked on this branch; `⊕` means committing is allowed -- the gate is off, armed for a ticket
+  **The commit gate shows there too**, right before the branch: `✘` means `git commit` is
+  blocked on this branch; `✔` means committing is allowed -- the gate is off, armed for a ticket
   whose branch is not cut yet, or locked on a branch that is not checked out.
   `hangar-commit-gate status` is the long form.
 

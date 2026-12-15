@@ -149,7 +149,7 @@ EOF
   # gate's own activeLock, so a lock left on another branch blocks nothing here. An armed
   # gate still lets commits through (it locks the next branch naming its ticket), so it
   # reads as allowed. The no-break space keeps both states the same width.
-  gate='⊕'
+  gate='✔'
   g_locked="" g_branch=""
   if [ -f "$GATE_DIR/$clone.json" ]; then
     while IFS= read -r line; do
@@ -159,7 +159,7 @@ EOF
       esac
     done <"$GATE_DIR/$clone.json"
     if [ -n "$g_locked" ] && [ -n "$branch" ] && [ "$g_branch" = "$branch" ]; then
-      gate='✗'
+      gate='✘'
     fi
   fi
 

@@ -106,7 +106,7 @@ current tab arrives on it as a **background block** in the clone's hue. The bott
 **footer**, drawn on the pane border: the clone's index and a `▌`, then ` │ `-separated
 sections: where in it the pane stands, the git state -- behind its target (`↓4`, `↓0` in sync),
 unpushed (`↑2`), then `+` staged, `~` unstaged, `?` untracked -- one more `↓a ↑b` per stacked
-hop, the commit gate (`⊕` committing allowed, `✗` blocked) and the branch, `●` targeting the
+hop, the commit gate (`✔` committing allowed, `✘` blocked) and the branch, `●` targeting the
 default branch or `◐` stacked, then `branch → target`, never shortened, on a band of the clone's
 hue. The clone number is bold and the target italic; the rest is normal weight. The base is kept
 fresh by a background `git fetch` at most every `forge.baseFetchTtlSeconds` (120 s).
@@ -115,7 +115,7 @@ fresh by a background `git fetch` at most every `forge.baseFetchTtlSeconds` (120
  1 claude   2 shell   3 app                      ABC-1323  ✎#862 ✗ ≈  10:11
 └─────────┘
  the window you are in: the hue, with an ink on it
-1 ▌ web/src │ ↓4 ↑0 ~ ? │ ⊕ │ ● ABC-1323-storefront-checkout → master
+1 ▌ web/src │ ↓4 ↑0 ~ ? │ ✔ │ ● ABC-1323-storefront-checkout → master
 └────────────────────────────────────────────────────────────────────────┘
  the footer: the clone's hue, edge to edge
 ```
