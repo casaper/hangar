@@ -32,12 +32,14 @@ pane_path=${3:-}
 dir="$ROOT/$clone"
 [ -d "$dir" ] || exit 0
 
-# One hop of the base mark: `↓N <base>` when <from> lacks N commits of origin/<base>, zero
-# included, and nothing when either ref is missing.
+# One hop of the base mark: `↓N` when <from> lacks N commits of origin/<base>, zero
+# included, and nothing when either ref is missing. Only a base that is not the default
+# branch is named after the count.
 base_hop() {
   n=$(git -C "$dir" rev-list --count "$1..refs/remotes/origin/$2" 2>/dev/null) || return 0
   case "$n" in "" | *[!0-9]*) return 0 ;; esac
-  printf '↓%s %s' "$n" "$2"
+  printf '↓%s' "$n"
+  [ "$2" = "$DEFAULT_BRANCH" ] || printf ' %s' "$2"
 }
 
 # One base fetch, moving refs/remotes/origin/<base> and nothing else -- see the header.

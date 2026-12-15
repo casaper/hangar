@@ -47,13 +47,13 @@ import { singleQuoted } from '../shell-quote.ts';
  *
  * ## The base mark, and the one fetch the bar starts
  *
- * In front of the branch the footer says how many commits of its BASE the branch lacks:
- * `↓12 master` when `origin/master` carries twelve it does not have, and `↓0 master` when it has
- * them all -- one shape for both, so the segment never changes form. The base is the stored PR
- * target when one is set (`pr-target.ts`) and the default branch otherwise, and a stacked branch
- * gets both hops -- `↓3 feat-a ↓0 master` is three behind its target, which itself has all of
- * master. The counts are a local `rev-list` against `refs/remotes/origin/…`, and a hop
- * whose ref is missing is left out rather than guessed.
+ * In front of the branch the footer says how many commits of its BASE the branch lacks: `↓12`
+ * when `origin/master` carries twelve it does not have, and `↓0` when it has them all -- one shape
+ * for both, so the segment never changes form. The default branch is the base nearly always, so it
+ * goes unnamed; a stored PR target (`pr-target.ts`) is named, and a stacked branch gets both hops
+ * -- `↓3 feat-a ↓0` is three behind its target, which itself has all of the default branch. The
+ * counts are a local `rev-list` against `refs/remotes/origin/…`, and a hop whose ref is missing is
+ * left out rather than guessed.
  *
  * A local count is only as fresh as the remote-tracking ref, so past `forge.baseFetchTtlSeconds`
  * the footer spawns ONE detached `git fetch origin <default>` (and then `<target>`), under the
@@ -267,12 +267,14 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     'dir="$ROOT/$clone"',
     '[ -d "$dir" ] || exit 0',
     '',
-    '# One hop of the base mark: `↓N <base>` when <from> lacks N commits of origin/<base>, zero',
-    '# included, and nothing when either ref is missing.',
+    '# One hop of the base mark: `↓N` when <from> lacks N commits of origin/<base>, zero',
+    '# included, and nothing when either ref is missing. Only a base that is not the default',
+    '# branch is named after the count.',
     'base_hop() {',
     '  n=$(git -C "$dir" rev-list --count "$1..refs/remotes/origin/$2" 2>/dev/null) || return 0',
     '  case "$n" in "" | *[!0-9]*) return 0 ;; esac',
-    `  printf '${GLYPHS.baseBehind}%s %s' "$n" "$2"`,
+    `  printf '${GLYPHS.baseBehind}%s' "$n"`,
+    '  [ "$2" = "$DEFAULT_BRANCH" ] || printf \' %s\' "$2"',
     '}',
     '',
     '# One base fetch, moving refs/remotes/origin/<base> and nothing else -- see the header.',
