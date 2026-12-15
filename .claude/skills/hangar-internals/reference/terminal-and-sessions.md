@@ -742,7 +742,7 @@ much width it needs:
 
 ```
  1 claude  2 shell                                       ABC-1376  ✎#862 ✗ ≈ 12:24
- 2 · angular/src/app · ✚✱⇡2 · ↓0 · fixes/msd/ABC-1376_formly_column_selector
+ 2 · angular/src/app · ↓0 ↑2 + ~ · gate · fixes/msd/ABC-1376_formly_column_selector
 ```
 
 The top line is `status-right`, and the two facts on it are the two SHORT ones -- because they are
@@ -816,7 +816,7 @@ prefix taken off.
 - **The border re-expands at `status-interval`, exactly as often as the status line does.** This
   is the one that decides whether the footer can carry a git state at all, and it had to be
   measured rather than assumed: a branch changes once an hour and would hide a format that only
-  redraws on a resize, while a `✱` changes on every save and would not. On a scratch socket with
+  redraws on a resize, while a `~` changes on every save and would not. On a scratch socket with
   one attached client, a counting `#()` job in `pane-border-format` and another in `status-right`
   ran 6 and 6 times at five seconds, 13 and 12 at fifteen, 19 and 19 at twenty-five. So no
   `refresh-client` plumbing is needed anywhere -- which is worth recording, because the obvious
@@ -1345,28 +1345,34 @@ might check.
 
 | glyph | means | from |
 | ----- | ----- | ---- |
-| `✔` | nothing else to say | no other mark applies |
 | `⚑` | a rebase or merge is half-applied | `rebase-merge`, `rebase-apply`, `MERGE_HEAD` |
 | `‼` | conflicts | a `U` on either side, or `AA`/`DD` |
-| `✚` | staged | a non-space index column |
-| `✱` | changed and not staged | `M` or `D` in the work-tree column |
-| `?` | untracked | `??` |
-| `⇡n` `⇣n` | ahead of, behind its upstream | the `## ` line's `[ahead n, behind n]` |
-| `⊠gate` | the commit gate blocks commits here | a lock naming the checked-out branch |
-| `⊡gate KEY` | the gate is armed for that ticket | `armed`, and no lock yet |
 | `↓n` | the base has n commits the branch lacks, 0 when in sync | `rev-list --count HEAD..origin/<base>` |
+| `↑n` | unpushed: n commits no origin ref has, always drawn | `rev-list --count HEAD --not --remotes=origin` |
+| `⇣n` | behind its upstream, when it is | the `## ` line's `behind n` |
+| `+` | staged | a non-space index column |
+| `~` | changed and not staged | `M` or `D` in the work-tree column |
+| `?` | untracked | `??` |
+| `gate` | the commit gate is locked on this branch, or armed | the state file |
+| struck `gate` | the gate is off | no state file, or a lock naming another branch |
 
-The two gate marks are their own ` · ` segment after the git state, read from
+All of it but the gate is ONE ` · ` segment, space-separated, in that order: `↓0 ↑2 + ~ ?`. The
+two counts are always drawn, which is also what keeps a clean tree from reading as an empty gap;
+the rest is presence only and never counted. `↑n` counts against every origin ref rather than the
+upstream, so a branch not yet pushed counts everything it would push.
+
+The gate is its own segment, right before the branch, and always drawn: `gate` in force, struck
+through with tmux's own `#[strikethrough]` style when not -- a job's output may carry `#[…]`, and
+the hue and bold around it survive. It is read from
 `.hangar/commit-gate/<clone>.json` (`HangarPaths.commitGateState`). The script greps the file
 rather than parsing JSON, which holds only because `hangar-commit-gate` writes it one key per line
 -- change `writeState`'s indent and the footer goes quiet. A lock counts only on the branch it
 names, `activeLock`'s own rule: the gate leaves a lock in place when its branch is checked out
-elsewhere, and a footer saying `⊠gate` there would claim a block that is not happening.
+elsewhere, and an unstruck `gate` there would claim a block that is not happening. Armed counts
+as in force: the next branch naming its ticket is locked the moment it is checked out.
 
-`✔` is decided BEFORE the arrows, so a tree that is clean and merely ahead reads `✔⇡6` rather than
-a lone `⇡6` that looks like an answer with its first half missing. Both counts are checked to be
-digits before they are shown: they are parsed out of the same line as the branch name, so a branch
-called `something_behind_x` would otherwise be read as a count.
+`⇣n` is checked to be digits before it is shown: it is parsed out of the same line as the branch
+name, so a branch called `something_behind_x` would otherwise be read as a count.
 
 ### The base mark, and the one fetch the footer starts
 

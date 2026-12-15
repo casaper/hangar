@@ -259,15 +259,15 @@ tool is the separate `<thing>_preview`.
   pull-request refresh all find no `node` and do nothing. `doctor` has a row for that one too, and
   `hangar colours sync` is the repair; it writes onto the running server with nothing restarted.
 
-  The git state is glyphs, and there are seven: `✔` nothing to report, `⚑` a half-applied rebase
-  or merge, `‼` conflicts, `✚` staged, `✱` changed and not staged, `?` untracked, and `⇡n` / `⇣n`
-  ahead of and behind the upstream. They combine, most urgent first — `⚑‼` is a merge you have to
-  finish, `✚✱?` is work in three states at once. They are glyphs rather than colours on purpose:
-  the footer sits on the clone's hue, and a red mark on the red clone would be invisible.
+  The git state is one segment of glyphs, in a fixed order: `⚑` a half-applied rebase or merge,
+  `‼` conflicts, `↓n` behind the base, `↑n` unpushed, `⇣n` behind the upstream, then `+` staged,
+  `~` changed and not staged, `?` untracked — `↓0 ↑2 + ~ ?`. The two counts are always drawn; the
+  last three only say whether there is any. They are glyphs rather than colours on purpose: the
+  footer sits on the clone's hue, and a red mark on the red clone would be invisible.
 
-  **The commit gate shows there too.** `⊠gate` means `git commit` is blocked on this branch right
-  now; `⊡gate ABC-1323` means the gate is armed and will lock the first branch naming that ticket.
-  Nothing shows when the gate is off, or when its lock names a branch that is not checked out.
+  **The commit gate shows there too**, right before the branch: `gate` means `git commit` is
+  blocked on this branch, or the gate is armed and will lock the first branch naming its ticket;
+  `gate` struck through means it is off, or its lock names a branch that is not checked out.
   `hangar-commit-gate status` is the long form.
 
   **The pull request says what it is doing, not just its number.** `✎#862 ✗ ≈` is draft, build
