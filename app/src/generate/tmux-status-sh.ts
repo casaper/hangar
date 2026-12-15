@@ -47,18 +47,18 @@ import { singleQuoted } from '../shell-quote.ts';
  *
  * ## The base mark, and the one fetch the bar starts
  *
- * First of the counts the footer says how many commits of its BASE the branch lacks: `↓12`
- * when `origin/master` carries twelve it does not have, and `↓0` when it has them all -- one shape
- * for both, so the segment never changes form. The default branch is the base nearly always, so it
- * goes unnamed; a stored PR target (`pr-target.ts`) is named, and a stacked branch gets both hops
- * -- `↓3 feat-a ↓0` is three behind its target, which itself has all of the default branch. The
- * counts are a local `rev-list` against `refs/remotes/origin/…`, and a hop whose ref is missing is
- * left out rather than guessed.
+ * First of the counts the footer says how many commits of its TARGET the branch lacks -- the
+ * stored PR target (`pr-target.ts`), else the default branch: `↓12` when `origin/master` carries
+ * twelve it does not have, `↓0` when it has them all, `↓?` when the ref is missing. The branch
+ * section names the target (`● feat → master`, `◐` when stacked), so the count does not. A
+ * stacked branch gets one more ` | ` section per hop, `↓a ↑b` between each target and ITS stored
+ * target (or the default branch), on origin refs alone so every clone agrees -- `↓0 ↑2 | ↓3 ↑1`
+ * is a branch on top of feat-a, which is three behind master and one ahead. Four hops at most.
  *
  * A local count is only as fresh as the remote-tracking ref, so past `forge.baseFetchTtlSeconds`
- * the footer spawns ONE detached `git fetch origin <default>` (and then `<target>`), under the
- * same `mkdir` lock and stale-lock sweep the `pr` field uses, and draws the old count now. It is
- * safe to run in a clone somebody is working in because of what it leaves alone:
+ * the footer spawns ONE detached `git fetch origin <default>` (then each target in the chain),
+ * under the same `mkdir` lock and stale-lock sweep the `pr` field uses, and draws the old count
+ * now. It is safe to run in a clone somebody is working in because of what it leaves alone:
  *
  * - `--no-write-fetch-head`: a developer's own `git pull` or `FETCH_HEAD` is not overwritten.
  * - `--no-tags`, `--no-auto-maintenance`: no tag refs and no `gc` started behind anybody's back.
@@ -67,11 +67,11 @@ import { singleQuoted } from '../shell-quote.ts';
  * - SSH in batch mode, unless the developer set their own ssh command: a key that needs a prompt
  *   fails silently instead of waiting on a terminal the job does not have.
  *
- * Two fetches rather than one, because a stacked branch's target vanishes from origin when its
- * pull request merges, and `git fetch origin master gone` fails as a WHOLE -- leaving
- * `origin/master` stale for as long as the target stays stored. The one race left is a fetch the
- * developer, or `hangar sync`, starts at the same moment in the same clone: git refuses one of
- * the two with "cannot lock ref", and `sync` unwinds that by restoring its stash.
+ * One fetch per ref rather than one for all, because a stacked branch's target vanishes from
+ * origin when its pull request merges, and `git fetch origin master gone` fails as a WHOLE --
+ * leaving `origin/master` stale for as long as the target stays stored. The one race left is a
+ * fetch the developer, or `hangar sync`, starts at the same moment in the same clone: git refuses
+ * one of the two with "cannot lock ref", and `sync` unwinds that by restoring its stash.
  *
  * ## The state is GLYPHS, never colour
  *
@@ -164,10 +164,14 @@ const PATH_MAX = 36;
 /**
  * The glyphs, and what each one means. Ink on the hue, never colour -- see the header.
  *
- * They make ONE segment, space-separated, in a fixed order: `⚑` `‼` when present, then the two
- * counts that are always drawn -- `↓n` behind the base, `↑n` unpushed -- then `⇣n` behind its
- * upstream when it is, and `+` `~` `?` for staged, unstaged and untracked, present or absent and
- * never counted. Always-drawn counts are what keep a clean tree from reading as an empty gap.
+ * The git state is ONE ` | ` section, space-separated, in a fixed order: `⚑` `‼` when present,
+ * then the two counts that are always drawn -- `↓n` behind the target, `↑n` unpushed -- then `⇣n`
+ * behind its upstream when it is, and `+` `~` `?` for staged, unstaged and untracked, present or
+ * absent and never counted. Always-drawn counts keep a clean tree from reading as an empty gap.
+ *
+ * The gate is two columns in both states: `◇` and a no-break space while commits are allowed,
+ * `◆B` while the gate blocks them. The branch section leads with `●` when the pull request
+ * targets the default branch and `◐` when it is stacked, so there is always exactly one.
  * Single-width BMP symbols only, because tmux and the emulator disagree on an emoji's width and
  * the rest of the line then lands a column off.
  */
@@ -180,6 +184,10 @@ const GLYPHS = {
   unpushed: '↑',
   behind: '⇣',
   baseBehind: '↓',
+  gateOpen: '◇\u00a0',
+  gateBlocked: '◆B',
+  targetsDefault: '●',
+  stacked: '◐',
 } as const;
 
 /**
@@ -253,14 +261,23 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     'dir="$ROOT/$clone"',
     '[ -d "$dir" ] || exit 0',
     '',
-    '# One hop of the base mark: `↓N` when <from> lacks N commits of origin/<base>, zero',
-    '# included, and nothing when either ref is missing. Only a base that is not the default',
-    '# branch is named after the count.',
-    'base_hop() {',
+    '# How many commits of origin/<base> <from> lacks, or nothing when either ref is missing.',
+    'behind_of() {',
     '  n=$(git -C "$dir" rev-list --count "$1..refs/remotes/origin/$2" 2>/dev/null) || return 0',
     '  case "$n" in "" | *[!0-9]*) return 0 ;; esac',
-    `  printf '${GLYPHS.baseBehind}%s' "$n"`,
-    '  [ "$2" = "$DEFAULT_BRANCH" ] || printf \' %s\' "$2"',
+    '  printf %s "$n"',
+    '}',
+    '',
+    '# One stacked hop, on origin refs alone so every clone agrees: `↓a ↑b`, the commits of',
+    '# origin/<base> that origin/<target> lacks and the other way round; `↓?` when a ref is',
+    '# missing.',
+    'hop_of() {',
+    '  lr=$(git -C "$dir" rev-list --left-right --count \\',
+    '    "refs/remotes/origin/$2...refs/remotes/origin/$1" 2>/dev/null) || lr=""',
+    '  a=${lr%%[!0-9]*} b=${lr##*[!0-9]}',
+    `  case "$a" in "" | *[!0-9]*) printf '${GLYPHS.baseBehind}?'; return 0 ;; esac`,
+    `  case "$b" in "" | *[!0-9]*) printf '${GLYPHS.baseBehind}?'; return 0 ;; esac`,
+    `  printf '${GLYPHS.baseBehind}%s ${GLYPHS.unpushed}%s' "$a" "$b"`,
     '}',
     '',
     '# One base fetch, moving refs/remotes/origin/<base> and nothing else -- see the header.',
@@ -354,26 +371,22 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '    fi',
     '  fi',
     '',
-    '  # The commit gate, from the state file `hangar-commit-gate` writes one key per line, and',
-    '  # always drawn: `gate` when it is in force, struck through when it is not. Locked counts',
-    "  # only on the branch the lock names -- the same rule as the gate's own activeLock, so a",
-    '  # lock left on another branch is not shown as blocking this one. Armed counts as in',
-    '  # force: the next branch naming its ticket is locked the moment it is checked out. The',
-    "  # strike is a tmux style, which a job's output may carry; the hue and bold are kept.",
-    "  gate='#[strikethrough]gate#[nostrikethrough]'",
-    '  g_locked="" g_armed="" g_branch=""',
+    '  # The commit gate, from the state file `hangar-commit-gate` writes one key per line: two',
+    '  # states, two columns each. Blocked is a lock on THIS branch -- the same rule as the',
+    "  # gate's own activeLock, so a lock left on another branch blocks nothing here. An armed",
+    '  # gate still lets commits through (it locks the next branch naming its ticket), so it',
+    '  # reads as allowed. The no-break space keeps both states the same width.',
+    `  gate=${sq(GLYPHS.gateOpen)}`,
+    '  g_locked="" g_branch=""',
     '  if [ -f "$GATE_DIR/$clone.json" ]; then',
     '    while IFS= read -r line; do',
     '      case "$line" in',
     `      *'"locked": true'*) g_locked=1 ;;`,
-    `      *'"armed": true'*) g_armed=1 ;;`,
     `      *'"branch": "'*) g_branch=\${line#*'"branch": "'}; g_branch=\${g_branch%'"'*} ;;`,
     '      esac',
     '    done <"$GATE_DIR/$clone.json"',
-    '    if [ -n "$g_locked" ]; then',
-    '      [ -n "$branch" ] && [ "$g_branch" = "$branch" ] && gate=gate',
-    '    elif [ -n "$g_armed" ]; then',
-    '      gate=gate',
+    '    if [ -n "$g_locked" ] && [ -n "$branch" ] && [ "$g_branch" = "$branch" ]; then',
+    `      gate=${sq(GLYPHS.gateBlocked)}`,
     '    fi',
     '  fi',
     '',
@@ -382,28 +395,28 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '  # base mark below is only for a real branch, so which one this is is kept.',
     '  on_branch=$branch',
     '  [ -n "$branch" ] || branch=$head',
-    "  # The branch's stored PR target (`pr-target.ts`). Shown only when it is not the default",
-    '  # branch: a stacked branch is the one worth a glance.',
+    "  # The branch's stored PR target (`pr-target.ts`); empty for the default branch itself.",
     `  target=$(git -C "$dir" config --get "branch.$branch.${PR_TARGET_KEY}" 2>/dev/null) || target=""`,
     '  [ "$target" = "$DEFAULT_BRANCH" ] && target=""',
     '',
-    '  # How far behind its base the branch is. Off local refs only, so it costs no network;',
-    '  # the fetch below is what keeps those refs worth reading.',
-    '  sync=""',
+    '  # How far behind its target -- the stored one, else the default branch -- the branch is.',
+    '  # Off local refs only, so it costs no network; the fetch below keeps them worth reading.',
+    '  sync="" stack="" chain=""',
     '  if [ -n "$on_branch" ] && [ -n "$DEFAULT_BRANCH" ] &&',
     '    [ "$on_branch" != "$DEFAULT_BRANCH" ]; then',
-    '    if [ -n "$target" ]; then',
-    '      sync=$(base_hop HEAD "$target")',
-    '      if [ -n "$sync" ]; then',
-    '        hop=$(base_hop "refs/remotes/origin/$target" "$DEFAULT_BRANCH")',
-    '        [ -n "$hop" ] && sync="$sync $hop"',
-    '      else',
-    '        # The target is not on origin as far as this clone knows: name it, as before.',
-    '        sync="→ $target"',
-    '      fi',
-    '    else',
-    '      sync=$(base_hop HEAD "$DEFAULT_BRANCH")',
-    '    fi',
+    '    n=$(behind_of HEAD "${target:-$DEFAULT_BRANCH}")',
+    `    sync="${GLYPHS.baseBehind}\${n:-?}"`,
+    '    # A stacked branch: one more section per hop, each target against ITS stored target or',
+    '    # the default branch, until the default branch is reached. Four hops at most, so a',
+    '    # target pointing back into its own chain cannot loop.',
+    '    t=$target hops=0',
+    '    while [ -n "$t" ] && [ "$t" != "$DEFAULT_BRANCH" ] && [ "$hops" -lt 4 ]; do',
+    `      next=$(git -C "$dir" config --get "branch.$t.${PR_TARGET_KEY}" 2>/dev/null) || next=""`,
+    '      [ -n "$next" ] || next=$DEFAULT_BRANCH',
+    '      stack="$stack | $(hop_of "$t" "$next")"',
+    '      chain="$chain $t"',
+    '      t=$next hops=$((hops + 1))',
+    '    done',
     '  fi',
     '',
     "  # Keep those refs fresh: past the TTL, one detached fetch per clone -- the `pr` field's",
@@ -427,7 +440,7 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '        # Every descriptor closed, as for the `pr` refresh: tmux waits for EOF on a job.',
     '        (',
     '          base_fetch "$DEFAULT_BRANCH"',
-    '          [ -n "$target" ] && base_fetch "$target"',
+    '          for t in $chain; do base_fetch "$t"; done',
     '          rm -rf "$lock"',
     '        ) </dev/null >/dev/null 2>&1 &',
     '      fi',
@@ -444,9 +457,11 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     '    while case "$label" in 0?*) true ;; *) false ;; esac; do label=${label#0}; done',
     '    ;;',
     '  esac',
-    '  out=" $label"',
-    '  [ -n "$rel" ] && out="$out · $rel"',
-    '  # The git state, one segment in a fixed order -- see `GLYPHS`.',
+    '  # Sections, each behind a pipe: the clone, where in it the pane stands, the git state, one',
+    '  # per stacked hop, the commit gate, and the branch with what it targets.',
+    '  out=$label',
+    '  [ -n "$rel" ] && out="$out | $rel"',
+    '  # The git state, one section in a fixed order -- see `GLYPHS`.',
     '  state=""',
     '  add() { state="${state:+$state }$1"; }',
     `  [ -n "$in_progress" ] && add ${sq(GLYPHS.inProgress)}`,
@@ -457,10 +472,18 @@ export const tmuxStatusArtifact = (hangar: Hangar): Artifact => ({
     `  [ -n "$staged" ] && add ${sq(GLYPHS.staged)}`,
     `  [ -n "$modified" ] && add ${sq(GLYPHS.modified)}`,
     `  [ -n "$untracked" ] && add ${sq(GLYPHS.untracked)}`,
-    '  out="$out · $state · $gate"',
-    '  # The branch is never shortened, and it is LAST for that reason: a name wider than the',
-    '  # pane runs off its right edge, where tmux clips the border, and costs nothing else.',
-    '  [ -n "$branch" ] && out="$out · $branch"',
+    '  out="$out | $state$stack | $gate"',
+    '  # The branch: whether it targets the default branch or is stacked, its name, and its',
+    '  # target always -- the default branch included, and on the default branch itself. Never',
+    '  # shortened, and LAST for that reason: a name wider than the pane runs off its right edge,',
+    '  # where tmux clips the border, and costs nothing else.',
+    `  mark=${sq(GLYPHS.targetsDefault)}`,
+    `  [ -n "$target" ] && mark=${sq(GLYPHS.stacked)}`,
+    '  if [ -n "$on_branch" ] && [ -n "$DEFAULT_BRANCH" ]; then',
+    '    out="$out | $mark $branch → ${target:-$DEFAULT_BRANCH}"',
+    '  elif [ -n "$branch" ]; then',
+    '    out="$out | $mark $branch"',
+    '  fi',
     '  printf \'%s \' "$out"',
     '  ;;',
     'ticket)',

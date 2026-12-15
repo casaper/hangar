@@ -185,7 +185,7 @@ test('a hangar with no tracker is told so, rather than being handed a keyless li
   assert.match(link.why, /no tracker/);
 });
 
-test('the footer strikes the commit gate through exactly when the gate would not act', () => {
+test('the footer shows the commit gate blocked exactly when the gate itself would block', () => {
   /*
    * The footer arm, run for real against a throwaway hangar: a clone that is a git repo on a
    * branch, and the state file `bin/hangar-commit-gate` writes, in the shape `writeState` writes
@@ -226,36 +226,31 @@ test('the footer strikes the commit gate through exactly when the gate would not
       return execFileSync('sh', [script, 'footer', clone.name, clone.path], { encoding: 'utf8' });
     };
 
-    assert.ok(footer().startsWith(' 1 · '), `the clone by its bare index: ${footer()}`);
-    const STRUCK = ' · #[strikethrough]gate#[nostrikethrough] · ';
-    const ACTIVE = ' · gate · feature/BE-1323';
+    assert.ok(footer().startsWith('1 | '), `the clone by its bare index: ${footer()}`);
+    const OPEN = ' | ◇\u00a0 | ';
+    const BLOCKED = ' | ◆B | ● feature/BE-1323_close_the_tab → trunk ';
     // No origin, so no base count; the one commit is unpushed, and the tree is clean.
-    assert.ok(footer().includes(' 1 · ↑1 · '), `counts always, nothing else: ${footer()}`);
-    assert.ok(footer().includes(STRUCK), `no state file, struck through: ${footer()}`);
+    assert.ok(footer().startsWith('1 | ↓? ↑1 | '), `counts always, nothing else: ${footer()}`);
+    assert.ok(footer().includes(OPEN), `no state file, committing allowed: ${footer()}`);
     const locked = footer({
       locked: true,
       branch: 'feature/BE-1323_close_the_tab',
       ticket: 'BE-1323',
       locked_at: '2026-01-01T00:00:00.000Z',
     });
-    assert.ok(locked.includes(ACTIVE), locked);
+    assert.ok(locked.endsWith(BLOCKED), locked);
     const elsewhere = footer({ locked: true, branch: 'feature/BE-7_other', ticket: 'BE-7' });
-    assert.ok(
-      elsewhere.includes(STRUCK),
-      `a lock on another branch is not this one's: ${elsewhere}`,
-    );
+    assert.ok(elsewhere.includes(OPEN), `a lock on another branch is not this one's: ${elsewhere}`);
     const armed = footer({ armed: true, ticket: 'BE-1323', armed_at: '2026-01-01T00:00:00.000Z' });
-    assert.ok(armed.includes(ACTIVE), armed);
-    // `C-b C-g` on the default branch arms with no ticket; that is in force too.
-    const anyBranch = footer({ armed: true, ticket: null, armed_at: '2026-01-01T00:00:00.000Z' });
-    assert.ok(anyBranch.includes(ACTIVE), anyBranch);
+    // Armed still lets commits through: it locks the next branch naming its ticket.
+    assert.ok(armed.includes(OPEN), armed);
 
     // Staged, unstaged and untracked: present or absent, never counted, in that order.
     writeFileSync(join(clone.path, 'a.txt'), 'a\n');
     git('add', 'a.txt');
     writeFileSync(join(clone.path, 'a.txt'), 'b\n');
     writeFileSync(join(clone.path, 'b.txt'), 'b\n');
-    assert.ok(footer().includes(' 1 · ↑1 + ~ ? · '), footer());
+    assert.ok(footer().startsWith('1 | ↓? ↑1 + ~ ? | '), footer());
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -323,14 +318,17 @@ test('the footer says how far behind its base a branch is, and fetches only past
     };
 
     fresh();
-    assert.ok(footer().includes(' 1 · ↓0 ↑0 · '), footer());
+    assert.ok(
+      footer() === '1 | ↓0 ↑0 | ◇\u00a0 | ● feature/BE-1323_close_the_tab → trunk ',
+      footer(),
+    );
     advance('trunk', 2);
     assert.ok(
-      footer().includes(' 1 · ↓0 ↑0 · '),
+      footer().startsWith('1 | ↓0 ↑0 | '),
       'no fetch yet, so the local ref still says in sync',
     );
     run(clone.path, 'fetch', '-q', 'origin');
-    assert.ok(footer().includes(' 1 · ↓2 ↑0 · '), footer());
+    assert.ok(footer().startsWith('1 | ↓2 ↑0 | '), footer());
 
     // Stacked: the branch is compared with its target, and the target with trunk.
     run(other, 'checkout', '-q', '-b', 'feat-a', 'origin/trunk~2');
@@ -338,14 +336,23 @@ test('the footer says how far behind its base a branch is, and fetches only past
     advance('feat-a', 1);
     run(clone.path, 'fetch', '-q', 'origin');
     run(clone.path, 'config', 'branch.feature/BE-1323_close_the_tab.hangarPrTarget', 'feat-a');
-    assert.ok(footer().includes(' 1 · ↓1 feat-a ↓2 ↑0 · '), footer());
+    // Its own section per hop: the branch against feat-a, then feat-a against trunk on origin.
+    assert.ok(
+      footer() === '1 | ↓1 ↑0 | ↓2 ↑1 | ◇\u00a0 | ◐ feature/BE-1323_close_the_tab → feat-a ',
+      footer(),
+    );
+    // feat-a's own stored target is followed, one section per hop, a missing ref as `↓?`.
+    run(clone.path, 'config', 'branch.feat-a.hangarPrTarget', 'gone2');
+    assert.ok(footer().startsWith('1 | ↓1 ↑0 | ↓? | ↓? | '), footer());
+    run(clone.path, 'config', '--unset', 'branch.feat-a.hangarPrTarget');
     // A target this clone has no ref for is named, never counted.
     run(clone.path, 'config', 'branch.feature/BE-1323_close_the_tab.hangarPrTarget', 'gone');
-    assert.ok(footer().includes(' 1 · → gone ↑0 · '), footer());
+    assert.ok(footer().startsWith('1 | ↓? ↑0 | ↓? | '), footer());
 
     // The default branch itself gets no mark: its `⇣n` against upstream says it already.
     run(clone.path, 'checkout', '-q', 'trunk');
-    assert.ok(!/↓\d/.test(footer()), footer());
+    assert.ok(footer().startsWith('1 | ↑0 | '), footer());
+    assert.ok(footer().endsWith(' | ● trunk → trunk '), footer());
 
     // Past the TTL the footer takes the lock, stamps the start and fetches in the background.
     rmSync(stamp);
@@ -358,7 +365,7 @@ test('the footer says how far behind its base a branch is, and fetches only past
     const deadline = Date.now() + 10_000;
     while (existsSync(lock) && Date.now() < deadline) execFileSync('sleep', ['0.1']);
     assert.ok(!existsSync(lock), 'the fetch releases its lock');
-    assert.ok(footer().includes(' 1 · ↓3 ↑0 · '), footer());
+    assert.ok(footer().startsWith('1 | ↓3 ↑0 | '), footer());
     assert.ok(
       !existsSync(join(clone.path, '.git', 'FETCH_HEAD')),
       'the bar never writes FETCH_HEAD',

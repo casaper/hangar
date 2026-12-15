@@ -32,14 +32,23 @@ pane_path=${3:-}
 dir="$ROOT/$clone"
 [ -d "$dir" ] || exit 0
 
-# One hop of the base mark: `↓N` when <from> lacks N commits of origin/<base>, zero
-# included, and nothing when either ref is missing. Only a base that is not the default
-# branch is named after the count.
-base_hop() {
+# How many commits of origin/<base> <from> lacks, or nothing when either ref is missing.
+behind_of() {
   n=$(git -C "$dir" rev-list --count "$1..refs/remotes/origin/$2" 2>/dev/null) || return 0
   case "$n" in "" | *[!0-9]*) return 0 ;; esac
-  printf '↓%s' "$n"
-  [ "$2" = "$DEFAULT_BRANCH" ] || printf ' %s' "$2"
+  printf %s "$n"
+}
+
+# One stacked hop, on origin refs alone so every clone agrees: `↓a ↑b`, the commits of
+# origin/<base> that origin/<target> lacks and the other way round; `↓?` when a ref is
+# missing.
+hop_of() {
+  lr=$(git -C "$dir" rev-list --left-right --count \
+    "refs/remotes/origin/$2...refs/remotes/origin/$1" 2>/dev/null) || lr=""
+  a=${lr%%[!0-9]*} b=${lr##*[!0-9]}
+  case "$a" in "" | *[!0-9]*) printf '↓?'; return 0 ;; esac
+  case "$b" in "" | *[!0-9]*) printf '↓?'; return 0 ;; esac
+  printf '↓%s ↑%s' "$a" "$b"
 }
 
 # One base fetch, moving refs/remotes/origin/<base> and nothing else -- see the header.
@@ -135,26 +144,22 @@ EOF
     fi
   fi
 
-  # The commit gate, from the state file `hangar-commit-gate` writes one key per line, and
-  # always drawn: `gate` when it is in force, struck through when it is not. Locked counts
-  # only on the branch the lock names -- the same rule as the gate's own activeLock, so a
-  # lock left on another branch is not shown as blocking this one. Armed counts as in
-  # force: the next branch naming its ticket is locked the moment it is checked out. The
-  # strike is a tmux style, which a job's output may carry; the hue and bold are kept.
-  gate='#[strikethrough]gate#[nostrikethrough]'
-  g_locked="" g_armed="" g_branch=""
+  # The commit gate, from the state file `hangar-commit-gate` writes one key per line: two
+  # states, two columns each. Blocked is a lock on THIS branch -- the same rule as the
+  # gate's own activeLock, so a lock left on another branch blocks nothing here. An armed
+  # gate still lets commits through (it locks the next branch naming its ticket), so it
+  # reads as allowed. The no-break space keeps both states the same width.
+  gate='◇ '
+  g_locked="" g_branch=""
   if [ -f "$GATE_DIR/$clone.json" ]; then
     while IFS= read -r line; do
       case "$line" in
       *'"locked": true'*) g_locked=1 ;;
-      *'"armed": true'*) g_armed=1 ;;
       *'"branch": "'*) g_branch=${line#*'"branch": "'}; g_branch=${g_branch%'"'*} ;;
       esac
     done <"$GATE_DIR/$clone.json"
-    if [ -n "$g_locked" ]; then
-      [ -n "$branch" ] && [ "$g_branch" = "$branch" ] && gate=gate
-    elif [ -n "$g_armed" ]; then
-      gate=gate
+    if [ -n "$g_locked" ] && [ -n "$branch" ] && [ "$g_branch" = "$branch" ]; then
+      gate='◆B'
     fi
   fi
 
@@ -163,28 +168,28 @@ EOF
   # base mark below is only for a real branch, so which one this is is kept.
   on_branch=$branch
   [ -n "$branch" ] || branch=$head
-  # The branch's stored PR target (`pr-target.ts`). Shown only when it is not the default
-  # branch: a stacked branch is the one worth a glance.
+  # The branch's stored PR target (`pr-target.ts`); empty for the default branch itself.
   target=$(git -C "$dir" config --get "branch.$branch.hangarPrTarget" 2>/dev/null) || target=""
   [ "$target" = "$DEFAULT_BRANCH" ] && target=""
 
-  # How far behind its base the branch is. Off local refs only, so it costs no network;
-  # the fetch below is what keeps those refs worth reading.
-  sync=""
+  # How far behind its target -- the stored one, else the default branch -- the branch is.
+  # Off local refs only, so it costs no network; the fetch below keeps them worth reading.
+  sync="" stack="" chain=""
   if [ -n "$on_branch" ] && [ -n "$DEFAULT_BRANCH" ] &&
     [ "$on_branch" != "$DEFAULT_BRANCH" ]; then
-    if [ -n "$target" ]; then
-      sync=$(base_hop HEAD "$target")
-      if [ -n "$sync" ]; then
-        hop=$(base_hop "refs/remotes/origin/$target" "$DEFAULT_BRANCH")
-        [ -n "$hop" ] && sync="$sync $hop"
-      else
-        # The target is not on origin as far as this clone knows: name it, as before.
-        sync="→ $target"
-      fi
-    else
-      sync=$(base_hop HEAD "$DEFAULT_BRANCH")
-    fi
+    n=$(behind_of HEAD "${target:-$DEFAULT_BRANCH}")
+    sync="↓${n:-?}"
+    # A stacked branch: one more section per hop, each target against ITS stored target or
+    # the default branch, until the default branch is reached. Four hops at most, so a
+    # target pointing back into its own chain cannot loop.
+    t=$target hops=0
+    while [ -n "$t" ] && [ "$t" != "$DEFAULT_BRANCH" ] && [ "$hops" -lt 4 ]; do
+      next=$(git -C "$dir" config --get "branch.$t.hangarPrTarget" 2>/dev/null) || next=""
+      [ -n "$next" ] || next=$DEFAULT_BRANCH
+      stack="$stack | $(hop_of "$t" "$next")"
+      chain="$chain $t"
+      t=$next hops=$((hops + 1))
+    done
   fi
 
   # Keep those refs fresh: past the TTL, one detached fetch per clone -- the `pr` field's
@@ -208,7 +213,7 @@ EOF
         # Every descriptor closed, as for the `pr` refresh: tmux waits for EOF on a job.
         (
           base_fetch "$DEFAULT_BRANCH"
-          [ -n "$target" ] && base_fetch "$target"
+          for t in $chain; do base_fetch "$t"; done
           rm -rf "$lock"
         ) </dev/null >/dev/null 2>&1 &
       fi
@@ -225,9 +230,11 @@ EOF
     while case "$label" in 0?*) true ;; *) false ;; esac; do label=${label#0}; done
     ;;
   esac
-  out=" $label"
-  [ -n "$rel" ] && out="$out · $rel"
-  # The git state, one segment in a fixed order -- see `GLYPHS`.
+  # Sections, each behind a pipe: the clone, where in it the pane stands, the git state, one
+  # per stacked hop, the commit gate, and the branch with what it targets.
+  out=$label
+  [ -n "$rel" ] && out="$out | $rel"
+  # The git state, one section in a fixed order -- see `GLYPHS`.
   state=""
   add() { state="${state:+$state }$1"; }
   [ -n "$in_progress" ] && add '⚑'
@@ -238,10 +245,18 @@ EOF
   [ -n "$staged" ] && add '+'
   [ -n "$modified" ] && add '~'
   [ -n "$untracked" ] && add '?'
-  out="$out · $state · $gate"
-  # The branch is never shortened, and it is LAST for that reason: a name wider than the
-  # pane runs off its right edge, where tmux clips the border, and costs nothing else.
-  [ -n "$branch" ] && out="$out · $branch"
+  out="$out | $state$stack | $gate"
+  # The branch: whether it targets the default branch or is stacked, its name, and its
+  # target always -- the default branch included, and on the default branch itself. Never
+  # shortened, and LAST for that reason: a name wider than the pane runs off its right edge,
+  # where tmux clips the border, and costs nothing else.
+  mark='●'
+  [ -n "$target" ] && mark='◐'
+  if [ -n "$on_branch" ] && [ -n "$DEFAULT_BRANCH" ]; then
+    out="$out | $mark $branch → ${target:-$DEFAULT_BRANCH}"
+  elif [ -n "$branch" ]; then
+    out="$out | $mark $branch"
+  fi
   printf '%s ' "$out"
   ;;
 ticket)
