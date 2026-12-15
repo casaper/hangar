@@ -742,7 +742,7 @@ much width it needs:
 
 ```
  1 claude  2 shell                                       ABC-1376  ✎#862 ✗ ≈ 12:24
-2 | angular/src/app | ↓0 ↑2 + ~ | ◇  | ● fixes/msd/ABC-1376_formly_column_selector → master
+2 ▌ angular/src/app │ ↓0 ↑2 + ~ │ ◇  │ ● fixes/msd/ABC-1376_formly_column_selector → master
 ```
 
 The top line is `status-right`, and the two facts on it are the two SHORT ones -- because they are
@@ -1357,11 +1357,12 @@ might check.
 | `◆B` | the commit gate blocks commits here | a lock naming the checked-out branch |
 | `●` / `◐` | the pull request targets the default branch / is stacked | the stored PR target |
 
-The footer is ` | `-separated sections: the clone's index, the pane's place in it, the git state,
-one section per stacked hop, the gate, and the branch -- `1 | ↓0 ↑2 + ~ | ↓3 ↑1 | ◇  | ◐ feat →
-feat-a`. The git state is space-separated in the table's order. The two counts are always drawn,
-which is also what keeps a clean tree from reading as an empty gap; the rest is presence only and
-never counted. `↑n` counts against every origin ref rather than the upstream, so a branch not yet
+The footer is the clone's index, set off by a `▌` because it labels the line rather than being a
+section of it, then ` │ `-separated sections: the pane's place in it, the git state, one section
+per stacked hop, the gate, and the branch -- `1 ▌ ↓0 ↑2 + ~ │ ↓3 ↑1 │ ◇  │ ◐ feat → feat-a`.
+The git state is space-separated in the table's order. The two counts are always drawn, which is
+also what keeps a clean tree from reading as an empty gap; the rest is presence only and never
+counted. `↑n` counts against every origin ref rather than the upstream, so a branch not yet
 pushed counts everything it would push.
 
 The gate is two columns in both states -- `◇` and a no-break space, or `◆B` -- so nothing after
@@ -1375,7 +1376,9 @@ elsewhere, and `◆B` there would claim a block that is not happening. An armed 
 its ticket.
 
 The branch section always names the target, `● feat → master` and on the default branch itself
-`● master → master`, so it has one shape everywhere.
+`● master → master`, so it has one shape everywhere; the target is in italics. The clone number
+is the one bold thing on the line: the rest is normal weight, a chosen trade against
+`palette.ts`'s floor, which is above APCA's bold threshold and below its normal-weight one.
 
 `⇣n` is checked to be digits before it is shown: it is parsed out of the same line as the branch
 name, so a branch called `something_behind_x` would otherwise be read as a count.

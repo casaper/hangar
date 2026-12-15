@@ -35,7 +35,7 @@ tool is the separate `<thing>_preview`.
   `--set <branch>` stores one by hand for a stacked branch that has no pull request yet (origin
   must have that branch); `--clear` forgets it. Local only. `status` shows it as `pr target`;
   `list` appends `→ <target>` when it is not the default branch; the footer counts the branch
-  against it, adds a section per hop up to the default branch (`↓0 ↑2 | ↓3 ↑1`), and shows
+  against it, adds a section per hop up to the default branch (`↓0 ↑2 │ ↓3 ↑1`), and shows
   `◐ branch → target`.
 - **`hangar push [clone]` is the push on its own.** It pushes only a fast-forward: a branch origin
   lacks, or one ahead of origin. Behind is reported and nothing is pushed (`sync` brings it up to
@@ -260,7 +260,7 @@ tool is the separate `<thing>_preview`.
   pull-request refresh all find no `node` and do nothing. `doctor` has a row for that one too, and
   `hangar colours sync` is the repair; it writes onto the running server with nothing restarted.
 
-  The git state is one ` | ` section of glyphs, in a fixed order: `⚑` a half-applied rebase or
+  The git state is one ` │ ` section of glyphs, in a fixed order: `⚑` a half-applied rebase or
   merge, `‼` conflicts, `↓n` behind the target, `↑n` unpushed, `⇣n` behind the upstream, then
   `+` staged, `~` changed and not staged, `?` untracked — `↓0 ↑2 + ~ ?`. The two counts are always
   drawn; the last three only say whether there is any. They are glyphs rather than colours on
