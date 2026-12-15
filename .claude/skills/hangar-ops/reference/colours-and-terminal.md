@@ -104,15 +104,15 @@ The bar is two lines. The top one is **neutral** -- a dark background with grey 
 window tabs on the left and the issue key, the pull request and the clock on the right; the
 current tab arrives on it as a **background block** in the clone's hue. The bottom line is the
 **footer**, drawn on the pane border: the clone, where in it the pane stands, its git state, how
-far behind its base the branch is (`↓4 master`, `↓0 master` when in sync) and the branch, on a
-band of the clone's hue. The base is kept fresh by a background `git fetch` at most every
-`forge.baseFetchTtlSeconds` (120 s).
+far behind its base the branch is (`↓4`, `↓0` when in sync; a stored PR target is named,
+`↓4 feat-a`) and the branch, on a band of the clone's hue. The base is kept fresh by a background
+`git fetch` at most every `forge.baseFetchTtlSeconds` (120 s).
 
 ```
  1 claude   2 shell   3 app                      ABC-1323  ✎#862 ✗ ≈  10:11
 └─────────┘
  the window you are in: the hue, with an ink on it
- clone_01 · web/src · ✱? · ↓4 master · ABC-1323-storefront-checkout
+ clone_01 · web/src · ✱? · ↓4 · ABC-1323-storefront-checkout
 └────────────────────────────────────────────────────────────────────────┘
  the footer: the clone's hue, edge to edge
 ```

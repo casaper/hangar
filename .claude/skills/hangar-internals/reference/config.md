@@ -141,7 +141,7 @@ asking constantly, and the schema is shaped so the two cannot be confused.
 this key is shown to be READ — a fixture agreeing with the default proves only that a default
 exists. `terminal-and-sessions.md` has the refresh architecture, the lock and the negative cache.
 
-## `forge.baseFetchTtlSeconds` — how stale the footer's `↓N master` may be
+## `forge.baseFetchTtlSeconds` — how stale the footer's `↓N` may be
 
 How many seconds may pass between two fetches of the base the clone footer counts a branch behind:
 the default branch, and a stacked branch's stored PR target. Optional, 120 when absent, floor 30.
