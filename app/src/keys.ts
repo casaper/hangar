@@ -284,6 +284,15 @@ export const PALETTE_ONLY: readonly PaletteCommand[] = [
     vscode: 'line',
   },
   {
+    name: 'open-active-plan',
+    does: "open the plan this clone's newest Claude Code session works on, without a picker",
+    argv: ['key', 'active-plan'],
+    clone: true,
+    waits: false,
+    acts: false,
+    vscode: 'line',
+  },
+  {
     name: 'dev-browser-default',
     does: "open this clone's dev server in the default browser, starting it first if it is not running",
     argv: ['key', 'dev-browser', 'default'],

@@ -28,6 +28,7 @@ import {
   keyPr,
   keyPaste,
   keyPlan,
+  keyActivePlan,
   keyFinderDir,
   keyCompare,
   keyDevBrowser,
@@ -1480,6 +1481,18 @@ key
   .action(async (clone: string, options: { list?: boolean }) => {
     await holdOnFailure(() => {
       keyPlan(requireHangar(), clone, options);
+    });
+  });
+
+key
+  .command('active-plan')
+  .description(
+    "Open the plan a clone's newest Claude Code session works on, without a picker (palette: open-active-plan)",
+  )
+  .argument('<clone>', 'clone name, e.g. clone_02 (or just 2)')
+  .action(async (clone: string) => {
+    await holdOnFailure(() => {
+      keyActivePlan(requireHangar(), clone);
     });
   });
 

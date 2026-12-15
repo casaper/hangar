@@ -1225,6 +1225,24 @@ export const keyPlan = (
   });
 };
 
+/**
+ * `open-active-plan`: open the plan the clone's newest session works on, with no picker -- the
+ * same `activePlanOf` answer `keyPlan` marks, taken directly.
+ */
+export const keyActivePlan = (hangar: Hangar, ref: string): void => {
+  const clone = requireClone(hangar, ref);
+  const active = activePlanOf(clone);
+  if (active === undefined) {
+    say(hangar, clone, `${clone.name}: no active plan -- its newest session has named none`);
+    return;
+  }
+  if (!existsSync(join(clone.path, active))) {
+    say(hangar, clone, `${clone.name}: the active plan ${active} is gone from disk`);
+    return;
+  }
+  say(hangar, clone, openPicked(hangar, clone, active));
+};
+
 // ---- the runner: C-b C-n --------------------------------------------------------------------
 
 /** The panes of the windows a runner row owns: the role window for a server, `run:<name>` otherwise. */

@@ -821,6 +821,7 @@ keys:
   paletteOrder:
     - file-pick
     - open-plan
+    - open-active-plan
     - implement-pr
     - fetch
     - pr-ready

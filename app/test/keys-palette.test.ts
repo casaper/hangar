@@ -115,6 +115,7 @@ test('a built-in palette command is a report, or one of those that act on purpos
         'key response',
         'key compare',
         'key dev-browser',
+        'key active-plan',
         'key target',
       ].includes(command.argv.slice(0, 2).join(' '))
     )
