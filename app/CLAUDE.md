@@ -313,9 +313,10 @@ The rule, and the two halves it splits into:
 
 Four consequences worth knowing before editing the files they touch:
 
-- **`hangar.config.example.yaml` is a superset of the live config EXCEPT for seven keys.**
+- **`hangar.config.example.yaml` is a superset of the live config EXCEPT for the site-local keys.**
   `displayName`, `profile`, `forge.originUrl`, `forge.webBaseUrl`, `tracker.baseUrl`,
-  `ci.baseUrl` and `forge.readyReviewers` (people's account ids) are site-local, and `configDrift` in `config/drift.ts` excludes exactly those
+  `ci.baseUrl` and `forge.readyReviewers` (people's account ids) are site-local, and
+  `configDrift` in `config/drift.ts` excludes exactly those
   from the example-vs-live comparison. Everything else is still held equal — `forge.defaultBranch`
   included, which is the line that comparison was written for after the pair silently drifted.
 - **The live config's `keyPrefixes` value never appears as a literal in the tree.** The guards
