@@ -169,8 +169,8 @@ const PATH_MAX = 36;
  * behind its upstream when it is, and `+` `~` `?` for staged, unstaged and untracked, present or
  * absent and never counted. Always-drawn counts keep a clean tree from reading as an empty gap.
  *
- * The gate is two columns in both states: `◇` and a no-break space while commits are allowed,
- * `◆B` while the gate blocks them. The branch section leads with `●` when the pull request
+ * The gate is one column in both states: `⊕` while commits are allowed, `✗` while the gate
+ * blocks them. The branch section leads with `●` when the pull request
  * targets the default branch and `◐` when it is stacked, so there is always exactly one.
  * Single-width BMP symbols only, because tmux and the emulator disagree on an emoji's width and
  * the rest of the line then lands a column off.
@@ -184,8 +184,8 @@ const GLYPHS = {
   unpushed: '⇧',
   behind: '⇣',
   baseBehind: '⇩',
-  gateOpen: '◇\u00a0',
-  gateBlocked: '◆B',
+  gateOpen: '⊕',
+  gateBlocked: '✗',
   targetsDefault: '●',
   stacked: '◐',
   cloneEdge: '▌',

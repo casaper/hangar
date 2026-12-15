@@ -742,7 +742,7 @@ much width it needs:
 
 ```
  1 claude  2 shell                                       ABC-1376  ✎#862 ✗ ≈ 12:24
-2 ▌ angular/src/app │ ⇩0 ⇧2 + ~ │ ◇  │ ● fixes/msd/ABC-1376_formly_column_selector → master
+2 ▌ angular/src/app │ ⇩0 ⇧2 + ~ │ ⊕ │ ● fixes/msd/ABC-1376_formly_column_selector → master
 ```
 
 The top line is `status-right`, and the two facts on it are the two SHORT ones -- because they are
@@ -1353,13 +1353,13 @@ might check.
 | `+` | staged | a non-space index column |
 | `~` | changed and not staged | `M` or `D` in the work-tree column |
 | `?` | untracked | `??` |
-| `◇` | committing is allowed | no state file, an arm, or a lock naming another branch |
-| `◆B` | the commit gate blocks commits here | a lock naming the checked-out branch |
+| `⊕` | committing is allowed | no state file, an arm, or a lock naming another branch |
+| `✗` | the commit gate blocks commits here | a lock naming the checked-out branch |
 | `●` / `◐` | the pull request targets the default branch / is stacked | the stored PR target |
 
 The footer is the clone's index, set off by a `▌` because it labels the line rather than being a
 section of it, then ` │ `-separated sections: the pane's place in it, the git state, one section
-per stacked hop, the gate, and the branch -- `1 ▌ ⇩0 ⇧2 + ~ │ ⇩3 ⇧1 │ ◇  │ ◐ feat → feat-a`.
+per stacked hop, the gate, and the branch -- `1 ▌ ⇩0 ⇧2 + ~ │ ⇩3 ⇧1 │ ⊕ │ ◐ feat → feat-a`.
 The number is drawn unpadded, as far left as it can go: tmux itself starts a pane-border format
 two columns in from the pane's edge (measured: column 3), and no option moves it.
 The git state is space-separated in the table's order. The two counts are always drawn, which is
@@ -1367,13 +1367,13 @@ also what keeps a clean tree from reading as an empty gap; the rest is presence 
 counted. `⇧n` counts against every origin ref rather than the upstream, so a branch not yet
 pushed counts everything it would push.
 
-The gate is two columns in both states -- `◇` and a no-break space, or `◆B` -- so nothing after
-it moves when it flips. It is read from
+The gate is one column in both states -- `⊕` or `✗` -- so nothing after it moves when it
+flips. It is read from
 `.hangar/commit-gate/<clone>.json` (`HangarPaths.commitGateState`). The script greps the file
 rather than parsing JSON, which holds only because `hangar-commit-gate` writes it one key per line
 -- change `writeState`'s indent and the footer goes quiet. A lock counts only on the branch it
 names, `activeLock`'s own rule: the gate leaves a lock in place when its branch is checked out
-elsewhere, and `◆B` there would claim a block that is not happening. An armed gate reads `◇`:
+elsewhere, and `✗` there would claim a block that is not happening. An armed gate reads `⊕`:
 `hangar-commit-gate` still lets commits through while armed, and locks the next branch naming
 its ticket.
 

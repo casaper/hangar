@@ -230,8 +230,8 @@ test('the footer shows the commit gate blocked exactly when the gate itself woul
       footer().startsWith('#[bold]1#[nobold] ▌ '),
       `the clone by its bare index: ${footer()}`,
     );
-    const OPEN = ' │ ◇\u00a0 │ ';
-    const BLOCKED = ' │ ◆B │ ● feature/BE-1323_close_the_tab → #[italics]trunk#[noitalics] ';
+    const OPEN = ' │ ⊕ │ ';
+    const BLOCKED = ' │ ✗ │ ● feature/BE-1323_close_the_tab → #[italics]trunk#[noitalics] ';
     // No origin, so no base count; the one commit is unpushed, and the tree is clean.
     assert.ok(
       footer().startsWith('#[bold]1#[nobold] ▌ ⇩? ⇧1 │ '),
@@ -326,7 +326,7 @@ test('the footer says how far behind its base a branch is, and fetches only past
     fresh();
     assert.ok(
       footer() ===
-        '#[bold]1#[nobold] ▌ ⇩0 ⇧0 │ ◇\u00a0 │ ● feature/BE-1323_close_the_tab → #[italics]trunk#[noitalics] ',
+        '#[bold]1#[nobold] ▌ ⇩0 ⇧0 │ ⊕ │ ● feature/BE-1323_close_the_tab → #[italics]trunk#[noitalics] ',
       footer(),
     );
     advance('trunk', 2);
@@ -346,7 +346,7 @@ test('the footer says how far behind its base a branch is, and fetches only past
     // Its own section per hop: the branch against feat-a, then feat-a against trunk on origin.
     assert.ok(
       footer() ===
-        '#[bold]1#[nobold] ▌ ⇩1 ⇧0 │ ⇩2 ⇧1 │ ◇\u00a0 │ ◐ feature/BE-1323_close_the_tab → #[italics]feat-a#[noitalics] ',
+        '#[bold]1#[nobold] ▌ ⇩1 ⇧0 │ ⇩2 ⇧1 │ ⊕ │ ◐ feature/BE-1323_close_the_tab → #[italics]feat-a#[noitalics] ',
       footer(),
     );
     // feat-a's own stored target is followed, one section per hop, a missing ref as `⇩?`.
