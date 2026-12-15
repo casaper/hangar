@@ -63,6 +63,7 @@ cd app && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 # pnpm test summarises as `ℹ pass N` / `ℹ fail N`, not TAP's `# pass`: grep for that
 # never pipe a gate into `tail`/`grep` in a commit chain: the pipe's exit is tail's, so red passes
 pnpm golden && git diff --exit-code dev/golden/gated   # the regression net; see below
+# test + golden together can pass 5 min: run them with run_in_background, not a 2-min call
 pnpm scan     # both hygiene gates; see **Nothing in here names one organisation**
 pnpm hooks    # ONCE per clone of this repo: installs the pre-commit hook. See Commit messages
 ```
@@ -150,7 +151,13 @@ asserts per file mid-run leaves the tree half-edited, and that half is live flee
 since no gate measures comment or skill-prose line length.
 
 **A tmux probe of a `#()` job or the bar needs an attached client**: run it under `script(1)`;
-a detached server never runs the job, so the probe proves nothing.
+a detached server never runs the job, so the probe proves nothing. Grep the `script(1)` output
+file for the SGR code (`ESC[9m`, `ESC[3m`) to prove a `#[…]` style from a job renders.
+
+**A comment inside a generated script is generated text**: `generic-text.test.ts` refuses
+`clone_0` in it like anywhere else, so say "its directory name".
+
+**Never regex-replace `|` across a doc**: Markdown table rows are pipes too. Edit by exact anchor.
 
 **The hook command's dry run (`tmp merge -n`) is a read-only smoke test
 against the real fleet** — run them after touching what a `SessionEnd` hook runs.
