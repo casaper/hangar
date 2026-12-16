@@ -80,8 +80,11 @@ Then the transitive sweep, which is also what lands audit fixes:
 pnpm update                     # bare: leaves the manifest alone; pnpm 12 rejects --depth
 pnpm peers check                # expect no unmet peers
 git diff --stat                 # package.json and pnpm-lock.yaml, nothing else
-git diff pnpm-lock.yaml | grep -E '^[-+]  [@a-z]' | sort -u   # what moved, for the commit body
+git diff pnpm-lock.yaml | grep -E "^[-+]  '?[@a-z]" | sort -u   # what moved, for the commit body
 ```
+
+pnpm quotes a scoped key (`'@scope/name@1.2.3':`), hence the `'?`. A pnpm bump also adds its
+`@pnpm/exe.*` platform entries, because the lockfile pins pnpm itself.
 
 A new unmet peer is a finding: undo the package that introduced it (step 4's recovery) and
 report it.

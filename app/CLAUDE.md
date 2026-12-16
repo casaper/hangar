@@ -78,8 +78,8 @@ a low-entropy pasted password that the second one catches
 `hangar-updates` skill runs one end to end — `pnpm add` per package, peer ceilings, the
 `minimumReleaseAge` floor in `pnpm-workspace.yaml`, audit fixes, the standing peer warning — and
 `pnpm deps:survey` measures it. Even for a one-package bump, load the skill rather than working
-from memory. The one fact it does not carry: the `packageManager` pin ignores the floor, so
-check pnpm's own publish dates with `npm view pnpm time`. The commit is `chore(deps)`.
+from memory. It measures the `packageManager` pin against the floor too, which corepack itself
+ignores. The commit is `chore(deps)`.
 
 `pnpm` is not assumed to be on PATH: the hangar root's `.envrc` runs `hangar_use_pnpm` (defined
 in `.envrc.hangar`), which has corepack write its shims into the gitignored `.hangar/pnpm-bin/`
