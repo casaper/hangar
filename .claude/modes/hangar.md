@@ -165,6 +165,9 @@ someone else's — leave it out of your commit.
 The message format is `app/CLAUDE.md`'s **Commit messages**. Nothing checks it, so it is yours to
 get right.
 
+**Before saying `main` is ahead, count it fresh**: `git fetch -q origin && git rev-list --count
+origin/main..main`, at the moment you say it. The user may have pushed since your last count.
+
 ## This mode maintains itself
 
 `.claude/modes/hangar.md`, `hangar.settings.json` and both skills are writable here. When you
