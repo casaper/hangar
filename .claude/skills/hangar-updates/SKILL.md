@@ -132,9 +132,16 @@ Co-Authored-By: …
 
 The body is the regression record, so make it specific. Wrap at 100, and never start a line with
 a lone word and a colon (`Held:`), because a Conventional Commits parser reads that as a footer.
-**Never push.** End
-by telling the user that `main` is ahead and that pushing is theirs:
-`! git -C <hangar root> push`.
+**Never push.** End by counting what is unpushed, fresh, at the moment you say it. The user may
+have pushed since, and the `origin/main` ref goes stale:
+
+```bash
+git fetch -q origin && git rev-list --count origin/main..main
+```
+
+Name that count and say that pushing is theirs: `! git -C <hangar root> push`. If it is 0, say
+nothing is unpushed. Never repeat a count from earlier in the session, a sweep that found
+nothing to take included.
 
 ## 6. Record
 
